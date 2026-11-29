@@ -7,7 +7,7 @@ const platform = createPlatformServer();
  * Works as-is as a Next.js route handler, a Hono/Workers/Deno/Bun fetch handler.
  */
 export const POST = platform.webhooks.createHandler({
-  // Your workspace's public keys. Pass both during a key rotation; missing or malformed keys answer 500.
+  // The public keys from the endpoint's key URL. Pass both during a key rotation; missing or malformed keys answer 500.
   publicKeys: process.env.BASE44_WEBHOOK_PUBLIC_KEYS!,
   on: {
     "app.deleted.v1": async event => {
