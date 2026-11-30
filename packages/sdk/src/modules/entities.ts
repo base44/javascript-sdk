@@ -7,6 +7,7 @@ import {
   EntityAggregateSpec,
   EntityDistinctOptions,
   EntityFilterQuery,
+  EntityGetExtraFields,
   EntityHandler,
   EntityListOptions,
   EntityPage,
@@ -157,8 +158,8 @@ function createEntityHandler<T = any>(
     },
 
     // Get entity by ID
-    async get(id: string): Promise<T> {
-      return axios.get(`${baseURL}/${id}`) as Promise<T>;
+    async get(id: string): Promise<T & EntityGetExtraFields> {
+      return axios.get(`${baseURL}/${id}`) as Promise<T & EntityGetExtraFields>;
     },
 
     // Create new entity

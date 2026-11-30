@@ -154,11 +154,141 @@ export type ExtractDataFromUploadedFileResult = object;
 export interface UploadPrivateFileParams {
   /** The file object to upload. */
   file: File;
+  /**
+   * Name of the file bucket to store the file in, up to 100 characters. Omit it to upload the file the same way as before file buckets.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  bucket?: string;
+  /**
+   * Folder inside the bucket, such as `"2026/Q3"`. Omit it to store the file at the bucket's root. Only used with `bucket`.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  folder?: string;
+  /**
+   * Your app's own JSON object to store with the file. Only used with `bucket`. It can be up to 16,384 bytes as JSON and up to 8 levels deep. Keys must be non-empty, can't contain `.`, and can't start with `$`. The SDK sends it as JSON text.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  data?: Record<string, unknown>;
 }
 
 export interface UploadPrivateFileResult {
   /** URI of the uploaded private file, used to create a signed URL. */
   file_uri: string;
+}
+
+/**
+ * A file stored in a file bucket.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface PrivateFileItem {
+  /** URI of the file. It never changes, even when the file moves to another folder. */
+  file_uri: string;
+  /** Name of the bucket the file is in. */
+  bucket: string;
+  /** Folder the file is in. */
+  folder: string;
+  /** File name. */
+  name: string;
+  /** File size in bytes. */
+  size: number;
+  /** MIME type of the file, such as `"application/pdf"`. */
+  content_type: string;
+  /** ISO 8601 timestamp in UTC when the file was uploaded. */
+  created_date: string;
+  /** ID of the app user who uploaded the file. */
+  created_by_id: string;
+  /** Your app's own JSON object stored with the file. */
+  data: Record<string, unknown>;
+}
+
+/**
+ * Parameters for the UpdatePrivateFile function.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface UpdatePrivateFileParams {
+  /** URI of the bucket file to update. */
+  file_uri: string;
+  /** Folder to move the file to, inside the same bucket. Omit it to keep the file where it is. */
+  folder?: string;
+  /** Your app's own JSON object to store with the file. It replaces the stored object. Omit it to keep the stored object. The limits are the same as for [`UploadPrivateFile()`](#uploadprivatefile). */
+  data?: Record<string, unknown>;
+}
+
+/**
+ * Parameters for the DeletePrivateFile function.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface DeletePrivateFileParams {
+  /** URI of the bucket file to delete. */
+  file_uri: string;
+}
+
+/**
+ * Result of the DeletePrivateFile function.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface DeletePrivateFileResult {
+  /** URI of the deleted file. */
+  file_uri: string;
+  /** Always `true`. */
+  deleted: true;
+}
+
+/**
+ * Parameters for the ListPrivateFiles function.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface ListPrivateFilesParams {
+  /** Name of the bucket to list. */
+  bucket: string;
+  /** Folder to list. Omit it to list the bucket's root. */
+  folder?: string;
+  /** If set to `true`, the file list also includes files in folders below `folder`.
+   * @default false
+   */
+  include_subfolders?: boolean;
+  /** Maximum number of files and of folders to return, between `1` and `200`.
+   * @default 100
+   */
+  limit?: number;
+  /** The `next_cursor` or `folders_next_cursor` from a previous page. A cursor continues only its own list, and works only with the same `bucket`, `folder`, and `include_subfolders`. */
+  cursor?: string;
+}
+
+/**
+ * A folder directly inside the listed folder.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface PrivateFileFolder {
+  /** Last segment of the folder, such as `"Q3"`. */
+  name: string;
+  /** Full folder text, such as `"2026/Q3"`. Pass it as `folder` to list this folder. */
+  folder: string;
+}
+
+/**
+ * Result of the ListPrivateFiles function.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface ListPrivateFilesResult {
+  /** Files in the folder, newest first. No links are included. */
+  files: PrivateFileItem[];
+  /** Cursor for the next page of files, or `null` when there are no more. */
+  next_cursor: string | null;
+  /** Folders directly inside the folder, sorted by name. */
+  folders: PrivateFileFolder[];
+  /** Cursor for the next page of folders, or `null` when there are no more. */
+  folders_next_cursor: string | null;
 }
 
 /**
@@ -382,8 +512,15 @@ export interface CoreIntegrations {
    *
    * Create a signed URL to access uploaded files using the {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()} function.
    *
+   * To store the file in a file bucket, set `bucket`, and optionally `folder` and `data`. You can then list bucket files with [`ListPrivateFiles()`](#listprivatefiles), update them with [`UpdatePrivateFile()`](#updateprivatefile), and delete them with [`DeletePrivateFile()`](#deleteprivatefile). File buckets are a developer preview and require file buckets to be enabled for the app. Without `bucket`, the call works the same way as before file buckets.
+   *
    * @param params - Parameters for private file upload
-   * @returns Promise resolving to an object with a `file_uri` used to create a signed URL to access the uploaded file.
+   * @returns Promise resolving to an object with a `file_uri` used to create a signed URL to access the uploaded file. When you set `bucket`, it rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws).
+   * @throws `file_buckets_not_enabled`: File buckets aren't enabled for the app.
+   * @throws `file_bucket_access_denied`: The caller can't access the bucket or file.
+   * @throws `invalid_inputs`: An input is invalid. The error's `data.error.details.field` names the input.
+   * @throws `file_bucket_unavailable`: File storage is temporarily unavailable. Retry the call.
+   * @throws `file_record_unavailable`: The file record store is temporarily unavailable. Retry the call.
    *
    * @example
    * ```typescript
@@ -411,6 +548,17 @@ export interface CoreIntegrations {
    *   console.log(signed_url); // Temporary URL to access the private file
    * };
    * ```
+   *
+   * @example
+   * ```typescript
+   * // Upload a file to a folder in a file bucket, with your own data
+   * const { file_uri } = await base44.integrations.Core.UploadPrivateFile({
+   *   file,
+   *   bucket: "invoices",
+   *   folder: "2026/Q3",
+   *   data: { customer_id: "cus_123", status: "unpaid" }
+   * });
+   * ```
    */
   UploadPrivateFile(
     params: UploadPrivateFileParams,
@@ -437,6 +585,121 @@ export interface CoreIntegrations {
   CreateFileSignedUrl(
     params: CreateFileSignedUrlParams,
   ): Promise<CreateFileSignedUrlResult>;
+
+  /**
+   * Moves a bucket file to another folder, replaces its data, or both.
+   *
+   * The file stays in the same bucket, and its `file_uri` never changes. Set `folder`, `data`, or both. A new `data` object replaces the stored one.
+   *
+   * File buckets are a developer preview and require file buckets to be enabled for the app.
+   *
+   * @alpha
+   * @param params - Parameters for updating the file
+   * @returns Promise resolving to the updated file. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-2).
+   * @throws `file_buckets_not_enabled`: File buckets aren't enabled for the app.
+   * @throws `file_bucket_access_denied`: The caller can't access the bucket or file.
+   * @throws `not_a_bucket_file`: The file isn't in a file bucket, or the update would move it to another bucket.
+   * @throws `file_not_found`: No file has this `file_uri`.
+   * @throws `invalid_inputs`: An input is invalid. The error's `data.error.details.field` names the input.
+   * @throws `file_bucket_unavailable`: File storage is temporarily unavailable. Retry the call.
+   * @throws `file_record_unavailable`: The file record store is temporarily unavailable. Retry the call.
+   *
+   * @example
+   * ```typescript
+   * // Move a file to another folder and replace its data
+   * const updated = await base44.integrations.Core.UpdatePrivateFile({
+   *   file_uri,
+   *   folder: "2026/Q4",
+   *   data: { customer_id: "cus_123", status: "paid" }
+   * });
+   * console.log(updated.folder); // "2026/Q4"
+   * ```
+   */
+  UpdatePrivateFile(
+    params: UpdatePrivateFileParams,
+  ): Promise<PrivateFileItem>;
+
+  /**
+   * Deletes a bucket file.
+   *
+   * File buckets are a developer preview and require file buckets to be enabled for the app.
+   *
+   * @alpha
+   * @param params - Parameters for deleting the file
+   * @returns Promise resolving to the deleted file's `file_uri` and `deleted: true`. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-3).
+   * @throws `file_buckets_not_enabled`: File buckets aren't enabled for the app.
+   * @throws `file_bucket_access_denied`: The caller can't access the bucket or file.
+   * @throws `not_a_bucket_file`: The file isn't in a file bucket.
+   * @throws `file_not_found`: No file has this `file_uri`.
+   * @throws `invalid_inputs`: An input is invalid. The error's `data.error.details.field` names the input.
+   * @throws `file_bucket_unavailable`: File storage is temporarily unavailable. Retry the call.
+   * @throws `file_record_unavailable`: The file record store is temporarily unavailable. Retry the call.
+   *
+   * @example
+   * ```typescript
+   * // Delete a bucket file
+   * const { deleted } = await base44.integrations.Core.DeletePrivateFile({ file_uri });
+   * ```
+   */
+  DeletePrivateFile(
+    params: DeletePrivateFileParams,
+  ): Promise<DeletePrivateFileResult>;
+
+  /**
+   * Lists the files and folders in a folder of a file bucket.
+   *
+   * Files are sorted newest first. Folders are the ones directly inside the listed folder, sorted by name. The first call returns a page of each list. To get more files, call again with `cursor` set to `next_cursor`. To get more folders, call again with `cursor` set to `folders_next_cursor`. A cursor continues only its own list and works only with the same `bucket`, `folder`, and `include_subfolders`.
+   *
+   * The result has no links to the files. To read a file, create a link with {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()}.
+   *
+   * File buckets are a developer preview and require file buckets to be enabled for the app.
+   *
+   * @alpha
+   * @param params - Parameters for listing files
+   * @returns Promise resolving to a page of files and a page of folders, each with a cursor for its next page. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-4).
+   * @throws `file_buckets_not_enabled`: File buckets aren't enabled for the app.
+   * @throws `file_bucket_access_denied`: The caller can't access the bucket or file.
+   * @throws `invalid_inputs`: An input is invalid. The error's `data.error.details.field` names the input.
+   * @throws `invalid_cursor`: The cursor isn't valid, or it came from a call with a different `bucket`, `folder`, or `include_subfolders`.
+   * @throws `file_bucket_unavailable`: File storage is temporarily unavailable. Retry the call.
+   * @throws `file_record_unavailable`: The file record store is temporarily unavailable. Retry the call.
+   *
+   * @example
+   * ```typescript
+   * // List a folder and create a link for the newest file
+   * const { files, folders } = await base44.integrations.Core.ListPrivateFiles({
+   *   bucket: "invoices",
+   *   folder: "2026",
+   *   limit: 50
+   * });
+   * console.log(folders.map((f) => f.folder)); // ["2026/Q3", "2026/Q4"]
+   *
+   * if (files.length > 0) {
+   *   const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({
+   *     file_uri: files[0].file_uri
+   *   });
+   * }
+   * ```
+   *
+   * @example
+   * ```typescript
+   * // Get every file in a bucket, including subfolders
+   * const allFiles = [];
+   * let cursor: string | undefined;
+   * do {
+   *   const page = await base44.integrations.Core.ListPrivateFiles({
+   *     bucket: "invoices",
+   *     include_subfolders: true,
+   *     cursor
+   *   });
+   *   allFiles.push(...page.files);
+   *   cursor = page.next_cursor ?? undefined;
+   * } while (cursor);
+   * ```
+   */
+  ListPrivateFiles(
+    params: ListPrivateFilesParams,
+  ): Promise<ListPrivateFilesResult>;
 }
 
 /**
