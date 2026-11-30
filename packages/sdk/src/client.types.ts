@@ -175,6 +175,8 @@ export interface Base44Client {
    *
    * Requests are restricted to your app's own origin, which is what keeps these credentials inside your app: pass a relative path beginning with a single `/`, such as `/api/orders`. An absolute URL, a protocol-relative `//host`, or anything else a URL parser would read as another origin throws. To call a Base44 backend function, use {@linkcode FunctionsModule.fetch | functions.fetch()}; for another origin, use plain `fetch()`.
    *
+   * Redirects are followed the way `fetch()` follows them. When a redirect leads to another origin, the request continues without the caller's token, the service credential, and the signed `Base44-State`, so they stay inside your app. Set `redirect` in `init` to handle redirects yourself.
+   *
    * Two routes that need the same logic should call a shared function rather than each other — cheaper than an HTTP round trip, and it needs no headers at all. Hop when the hop is the point: rendering a page server-side, or going through a route for its own caching and route rules.
    *
    * @param path - A relative path on your app's own origin, such as `/api/orders`.
