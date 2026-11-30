@@ -29,6 +29,30 @@ describe("Payments module", () => {
     nock.cleanAll();
   });
 
+  test("createCheckout sends the shipping fee, tax, and discount as given", async () => {
+    const params = {
+      items: [{ name: "T-shirt", amount: 2500, quantity: 1, shippable: true }],
+      success_path: "/thank-you",
+      presentation: "embedded" as const,
+      shipping: { amount: 500 },
+      tax: 120,
+      discount: 200,
+    };
+    const response = {
+      checkout_id: "order_1",
+      currency: "usd",
+      amount_total: 2920,
+      redirect_url: null,
+      embedded: null,
+    };
+    scope.post(`${base}/checkout-sessions`, params).reply(200, response);
+
+    const checkout = await base44.asServiceRole.payments.createCheckout(params);
+
+    expect(checkout).toEqual(response);
+    expect(scope.isDone()).toBe(true);
+  });
+
   test("createCheckout posts the snake_case body with the service token", async () => {
     const params = {
       items: [{ name: "T-shirt", amount: 2500, quantity: 2 }],

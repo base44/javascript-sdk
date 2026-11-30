@@ -69,3 +69,16 @@ base44.asServiceRole.payments.createCheckout({ items: [], success_path: "/thank-
 
 // @ts-expect-error A billing address needs a country, like a shipping address.
 base44.asServiceRole.payments.createCheckout({ items: [], success_path: "/thank-you", billing: { address: { name: "Ada Lovelace", line1: "1 Main St" } } });
+
+// Base44 Payments takes a shipping fee, tax, and a discount as integers in minor units.
+base44.asServiceRole.payments.createCheckout({
+  items: [{ name: "T-shirt", amount: 2500, quantity: 1, shippable: true }],
+  success_path: "/thank-you",
+  presentation: "embedded",
+  shipping: { amount: 500 },
+  tax: 120,
+  discount: 200,
+});
+
+// @ts-expect-error Charges are integers in minor units, not decimal strings.
+base44.asServiceRole.payments.createCheckout({ items: [], success_path: "/thank-you", tax: "1.20" });

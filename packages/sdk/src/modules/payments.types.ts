@@ -130,7 +130,7 @@ export interface CreateCheckoutParams {
   /** How the buyer pays. Defaults to `'redirect'`. PayPal apps must pass `'embedded'`. */
   presentation?: CheckoutPresentation;
   /**
-   * Shipping address and fee. Allowed only when at least one item is `shippable`. Supported for PayPal one-time checkouts only. Other providers and subscriptions reject it with [`invalid_request`](#paymentserrorcode).
+   * Shipping address and fee. Allowed only when at least one item is `shippable`. Supported for PayPal one-time checkouts. Base44 Payments (Wix) embedded checkouts take `amount` and reject `address`. Other providers and subscriptions reject it with [`invalid_request`](#paymentserrorcode).
    *
    * Compute the fee in a backend function, never in the browser. When the fee depends on the address, such as by distance or zone, collect the address in your app and pass it in `address`. PayPal shows the address to the buyer locked, so the order ships to the address you computed the fee for. When the fee doesn't depend on the address, pass only `amount` and PayPal asks the buyer for the address.
    */
@@ -139,6 +139,18 @@ export interface CreateCheckoutParams {
    * Buyer's billing address. Supported only by Base44 Payments (Wix) embedded checkouts; other providers reject it with [`invalid_request`](#paymentserrorcode).
    */
   billing?: CheckoutBilling;
+  /**
+   * Tax as an integer in minor units, shown to the buyer as its own line and added to the total. Must be greater than `0`. Supported only by Base44 Payments (Wix) embedded checkouts. Other providers reject it with [`invalid_request`](#paymentserrorcode).
+   *
+   * Compute the tax in a backend function, never in the browser.
+   */
+  tax?: number;
+  /**
+   * Discount as an integer in minor units, shown to the buyer as its own line and subtracted from the total. Must be greater than `0`. Supported for PayPal one-time checkouts and Base44 Payments (Wix) embedded checkouts. Other providers and subscriptions reject it with [`invalid_request`](#paymentserrorcode).
+   *
+   * For PayPal, the discount must be less than the items' total. For Base44 Payments, it must be less than the items' total plus shipping and tax. Compute the discount in a backend function, never in the browser.
+   */
+  discount?: number;
 }
 
 /**
@@ -197,7 +209,7 @@ export interface CreateCheckoutResult {
   checkout_id: string;
   /** Three-letter ISO currency code of the checkout, in lowercase. */
   currency: string;
-  /** Amount the buyer pays now, in minor units. It's `0` for a subscription that starts with a free trial. */
+  /** Amount the buyer pays now, in minor units, including shipping and tax and minus any discount. It's `0` for a subscription that starts with a free trial. */
   amount_total: number;
   /** Absolute URL of the provider's hosted checkout page, for redirect checkouts. */
   redirect_url: string | null;
