@@ -140,13 +140,13 @@ export interface CreateCheckoutParams {
    */
   billing?: CheckoutBilling;
   /**
-   * Tax as an integer in minor units, added to the total. Must be greater than `0`. Supported only by Base44 Payments (Wix) embedded checkouts. Other providers reject it with [`invalid_request`](#paymentserrorcode).
+   * Tax as an integer in minor units, added to the total. Must be `0` or more, and `0` is the same as not setting it. Supported only by Base44 Payments (Wix) embedded checkouts. Other providers reject it with [`invalid_request`](#paymentserrorcode).
    *
    * Compute the tax in a backend function, never in the browser. The Base44 Payments (Wix) payment element shows no order or charge breakdown, so show the tax in your app.
    */
   tax?: number;
   /**
-   * Discount as an integer in minor units, subtracted from the total. Must be greater than `0`. Supported for PayPal one-time checkouts and Base44 Payments (Wix) embedded checkouts. Other providers and subscriptions reject it with [`invalid_request`](#paymentserrorcode).
+   * Discount as an integer in minor units, subtracted from the total. Must be `0` or more, and `0` is the same as not setting it. Supported for PayPal one-time checkouts and Base44 Payments (Wix) embedded checkouts. Other providers and subscriptions reject it with [`invalid_request`](#paymentserrorcode).
    *
    * For PayPal, the discount must be less than the items' total. For Base44 Payments, it must be less than the items' total plus shipping and tax. Compute the discount in a backend function, never in the browser. PayPal shows the discount to the buyer as its own line. The Base44 Payments (Wix) payment element shows no order or charge breakdown, so show the discount in your app.
    */
