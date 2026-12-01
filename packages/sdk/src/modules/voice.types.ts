@@ -97,26 +97,24 @@ export interface VoiceSession {
 }
 
 /**
- * Voice module for managing live voice conversations between your app's users and a voice agent.
+ * Voice module for managing live voice sessions.
  *
- * A voice session is a live conversation between a user and a voice agent. Audio flows directly between the frontend client and the voice agent over [WebRTC](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API), a browser API used to stream and capture realtime media. You can give a voice agent access to your app's tools and data with an [MCP profile](/developers/app-code/overview/project-structure#mcp-config), a named list of the tools the voice agent can use.
+ * A voice session is a live conversation between a user and a voice agent. You can give a voice agent access to your app's tools and data with an [MCP profile](/developers/app-code/overview/project-structure#mcp-config), a named list of the tools the voice agent can use.
  *
- * The voice module provides the backend functionality to:
+ * The voice module provides the following backend functionality:
+ *  - {@link createSession | Create} a live voice session and configure a voice agent 
+ *  - {@link endSession | End} a live voice session.
  *
- * - **Start a session:** {@link createSession | Create} a live voice session from a backend function, using the frontend client's offer and your voice agent configuration.
- * - **End a session:** {@link endSession | End} a session when the current user leaves.
+ * The frontend client and the voice agent connect using the Session Description Protocol (SDP), text that describes the audio connection. You can manage the audio streams between them using [WebRTC](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API), a browser API used to stream and capture realtime media.
  *
  * ## How a voice session works
  *
- * A voice session involves three components:
+ * A voice session requires you to configure and manage audio streaming and your voice agent session across the following:
  *
- * - **Frontend client:** The part of your app that runs in the current user's browser. You set it up to capture the microphone, play the voice agent's audio, and exchange the offer and answer.
- * - **Backend function:** A Base44 backend function that you write. You set up two, one to start sessions and one to end them. They call `createSession()` and `endSession()`, and they keep your voice agent configuration out of the frontend client.
- * - **Base44:** Creates and ends the session, and runs the voice agent. You don't set anything up here except the MCP profile that lists the tools the voice agent can use.
+ * - **Frontend client:** You must set up your frontend client to capture microphone audio, play the voice agent's audio, and exchange the SDP offer and answer.
+ * - **Backend:** Invoke {@linkcode createSession | createSession()} and {@linkcode endSession | endSession()} from backend functions to handle the SDP exchange between the frontend client and a Voice agent, as well as, configure the voice agent. 
  *
- * To set up a session, the frontend client and Base44 exchange an offer and an answer using the Session Description Protocol, or SDP. Both are blocks of plain text that describe a realtime media connection. Your backend function carries them between the two.
- *
- * The following diagram shows the full flow, from the frontend client's offer to the end of the session.
+ * The following diagram shows the flow, from the frontend client's offer to the end of the session.
  *
  * ```mermaid
  * sequenceDiagram
