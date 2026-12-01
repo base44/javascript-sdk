@@ -23,8 +23,8 @@ export interface FetchWithAuthInit extends RequestInit {
  * one route, so a handler in the same worker already runs with that authority;
  * reaching it through a route hop is the privilege it would have had by
  * importing a shared function. What must never happen is a credential leaving
- * the app, and the relative-path rule, not a shorter header list, is what
- * prevents that.
+ * the app, and the relative-path rule and the redirect guard below, not a
+ * shorter header list, are what prevent that.
  *
  * @param axios - The user-scoped instance. Its `Authorization` default is the
  * live token: it follows `setToken()` and is deleted on `logout()`, so a
@@ -90,8 +90,82 @@ export function createFetchWithAuth({
     // dispatches in-process (Nitro's `fetch`) expects. `host` is deliberately
     // never sent — such a runtime synthesizes the sub-request's origin from it,
     // so forwarding the inbound one would point the hop at another host.
-    return transport(path, { ...requestInit, headers });
+    const guarded = SERVER_CREDENTIAL_HEADERS.some((name) => headers.has(name));
+    if (!guarded || requestInit.redirect !== undefined) {
+      return transport(path, { ...requestInit, headers });
+    }
+    return followKeepingCredentialsInOrigin(transport, path, {
+      ...requestInit,
+      headers,
+    });
   };
+}
+
+// A browser client holds neither, and `redirect: "manual"` there returns an
+// opaque response that cannot be followed, so only these turn the guard on.
+const SERVER_CREDENTIAL_HEADERS = ["Base44-Service-Authorization", "Base44-State"];
+const CREDENTIAL_HEADERS = ["Authorization", ...SERVER_CREDENTIAL_HEADERS];
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const MAX_REDIRECTS = 20;
+const BODY_HEADERS = [
+  "Content-Type",
+  "Content-Length",
+  "Content-Encoding",
+  "Content-Language",
+  "Content-Location",
+];
+
+/**
+ * Follows redirects as `fetch` would, except that a hop to another origin goes
+ * without the credentials. `fetch` only drops `Authorization` there, so the
+ * service credential, being a custom header, would otherwise follow the
+ * redirect out of the app.
+ */
+async function followKeepingCredentialsInOrigin(
+  transport: NonNullable<FetchWithAuthInit["fetch"]>,
+  path: string,
+  init: RequestInit & { headers: Headers }
+): Promise<Response> {
+  let target = path;
+  for (let hop = 0; ; hop++) {
+    const response = await transport(target, { ...init, redirect: "manual" });
+    const location = response.headers.get("Location");
+    // No `url` means an in-process dispatcher (Nitro's `fetch`) built the
+    // response: it follows nothing, so the redirect is the caller's to handle.
+    if (!REDIRECT_STATUSES.has(response.status) || !location || !response.url) {
+      return response;
+    }
+    if (hop === MAX_REDIRECTS) {
+      throw new TypeError("fetchWithAuth() stopped after too many redirects.");
+    }
+
+    const from = new URL(response.url);
+    const to = new URL(location, from);
+    if (to.protocol !== "http:" && to.protocol !== "https:") return response;
+
+    const method = (init.method ?? "GET").toUpperCase();
+    const toGet =
+      (response.status === 303 && method !== "GET" && method !== "HEAD") ||
+      ((response.status === 301 || response.status === 302) && method === "POST");
+    if (toGet) {
+      init = { ...init, method: "GET", body: undefined };
+      for (const name of BODY_HEADERS) init.headers.delete(name);
+    } else if (
+      typeof ReadableStream !== "undefined" &&
+      init.body instanceof ReadableStream
+    ) {
+      throw new TypeError(
+        "fetchWithAuth() cannot follow a redirect that needs a streamed body sent again."
+      );
+    }
+
+    // Never restored: a later hop back to the app is still the other origin's
+    // choice of destination.
+    if (to.origin !== from.origin) {
+      for (const name of CREDENTIAL_HEADERS) init.headers.delete(name);
+    }
+    target = to.href;
+  }
 }
 
 function assertOwnOriginPath(path: string): void {

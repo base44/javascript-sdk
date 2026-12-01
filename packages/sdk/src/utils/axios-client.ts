@@ -166,6 +166,14 @@ export function createAxiosClient({
       Accept: "application/json",
       ...headers,
     },
+    // Node only: on a redirect to another origin axios drops these, where it
+    // would otherwise keep every custom header and, on a subdomain, Authorization.
+    sensitiveHeaders: [
+      "Authorization",
+      "on-behalf-of",
+      "Base44-Service-Authorization",
+      "Base44-State",
+    ],
   });
 
   // Add token to requests if available
