@@ -3,8 +3,8 @@
 never imported or run), and print them as JSON for sync-sdk.mjs.
 
   models       InvokeLLM model presets apper offers: the RuntimeModel enum minus
-               _LEGACY_RUNTIME_MODELS, the flag-gated _LAUNCH_PREVIEW_RUNTIME_MODELS
-               and "automatic", in enum order
+               _LEGACY_RUNTIME_MODELS and "automatic", in enum order. Launch previews
+               (_LAUNCH_PREVIEW_RUNTIME_MODELS) count as offered: the docs list them.
   tool-status  values of the status Literal on apper's ToolCall model
   connectors   connectors in the seed catalog that aren't behind a feature flag or in beta
 
@@ -41,38 +41,30 @@ def module(apper: pathlib.Path, rel: str) -> tuple[str, ast.Module]:
         raise SystemExit(f"Can't parse {rel}") from None
 
 
-def assigned(tree: ast.Module, name: str, required: bool = True) -> ast.expr | None:
+def assigned(tree: ast.Module, name: str) -> ast.expr:
     for node in tree.body:
         target = node.target if isinstance(node, ast.AnnAssign) else node.targets[0] if isinstance(node, ast.Assign) else None
         if isinstance(target, ast.Name) and target.id == name:
             return node.value
-    if required:
-        raise SystemExit(f"No module-level {name}")
-    return None
+    raise SystemExit(f"No module-level {name}")
 
 
 def models(apper: pathlib.Path) -> dict:
     text, tree = module(apper, MODELS_FILE)
-    # The only gate the check knows is _LAUNCH_PREVIEW_RUNTIME_MODELS, left out below. Any
-    # other flag in this file's code means a gate it can't read, so it stops rather than
-    # publish a gated model in the public SDK. Comments don't count: they describe the gate.
+    # A flag in this file's code means a gate the check can't read, so it stops rather than
+    # publish a gated model in the public SDK. Comments don't count: the one on the launch
+    # previews names their launch flag, and those are documented.
     code = "".join(t.string for t in tokenize.generate_tokens(io.StringIO(text).readline) if t.type != tokenize.COMMENT)
     if FLAG_CHECK.search(code):
         raise SystemExit(f"{MODELS_FILE} now mentions feature flags; update extract_apper.py to leave gated models out")
     enum = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "RuntimeModel")
     members = {s.targets[0].id: s.value.value for s in enum.body if isinstance(s, ast.Assign) and isinstance(s.value, ast.Constant)}
-    left_out = set()
-    # Launch previews come and go, so that set may be missing.
-    for name, required in (("_LEGACY_RUNTIME_MODELS", True), ("_LAUNCH_PREVIEW_RUNTIME_MODELS", False)):
-        node = assigned(tree, name, required)
-        if node is None:
-            continue
-        listed = {e.attr for e in node.args[0].elts}  # frozenset({RuntimeModel.X, ...})
-        unknown = listed - members.keys()
-        if unknown:
-            raise SystemExit(f"{name} names members RuntimeModel doesn't have: {sorted(unknown)}")
-        left_out |= listed
-    return {"offered": [v for k, v in members.items() if k not in left_out and v != "automatic"]}
+    legacy_node = assigned(tree, "_LEGACY_RUNTIME_MODELS")
+    legacy = {e.attr for e in legacy_node.args[0].elts}  # frozenset({RuntimeModel.X, ...})
+    unknown = legacy - members.keys()
+    if unknown:
+        raise SystemExit(f"_LEGACY_RUNTIME_MODELS names members RuntimeModel doesn't have: {sorted(unknown)}")
+    return {"offered": [v for k, v in members.items() if k not in legacy and v != "automatic"]}
 
 
 def tool_status(apper: pathlib.Path) -> dict:
