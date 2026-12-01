@@ -179,6 +179,36 @@ export interface CreateFileSignedUrlResult {
 }
 
 /**
+ * Parameters for the MakeFilesPrivate function.
+ */
+export interface MakeFilesPrivateParams {
+  /** URLs of the public files to make private, such as the `file_url` returned by [`UploadFile()`](#uploadfile). Accepts between `1` and `20` URLs. Files uploaded by other apps are reported as `unsupported_file`. */
+  file_urls: string[];
+}
+
+/**
+ * Outcome for one file passed to the MakeFilesPrivate function.
+ */
+export interface MakeFilesPrivateFileResult {
+  /** The URL that was passed in. */
+  file_url: string;
+  /** URI of the private file, used to create a signed URL. `null` when the file wasn't moved. */
+  file_uri: string | null;
+  /**
+   * Why the file wasn't moved, or `null` when it was.
+   *
+   * - `unsupported_file`: The URL isn't a public file that this app stores with Base44.
+   * - `move_failed`: File storage couldn't move the file. Call the function again with the same URL.
+   */
+  error: "unsupported_file" | "move_failed" | null;
+}
+
+export interface MakeFilesPrivateResult {
+  /** One outcome per URL, in the order the URLs were passed. */
+  results: MakeFilesPrivateFileResult[];
+}
+
+/**
  * Core package containing built-in Base44 integration functions.
  */
 export interface CoreIntegrations {
@@ -437,6 +467,57 @@ export interface CoreIntegrations {
   CreateFileSignedUrl(
     params: CreateFileSignedUrlParams,
   ): Promise<CreateFileSignedUrlResult>;
+
+  /**
+   * Moves public files to private storage.
+   *
+   * Use this to migrate files that were uploaded with [`UploadFile()`](#uploadfile) and should no longer be public. Base44 moves each file to private storage and deletes the public copy, so the old URL stops working everywhere it's used. There's no way to make a file public again. Save the returned `file_uri` in place of the old URL, and use {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()} to access the file.
+   *
+   * A file that can't be moved doesn't stop the others, so check `error` on every result. Calling the function again with a URL that was already moved returns the same `file_uri`.
+   *
+   * Requires [service role authentication](/developers/references/sdk/getting-started/client#service-role) (`base44.asServiceRole.integrations`), so call it from backend code.
+   *
+   * @param params - Parameters for making files private
+   * @returns Promise resolving to an object with one result per URL. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is the value under [Throws](#throws).
+   * @throws `service_role_required`: The client isn't using service role authentication.
+   *
+   * @example
+   * ```typescript
+   * // Make two public files private
+   * const { results } = await base44.asServiceRole.integrations.Core.MakeFilesPrivate({
+   *   file_urls: [document.file_url, invoice.file_url]
+   * });
+   * console.log(results[0].file_uri); // "mp/private/app123/document.pdf"
+   * ```
+   *
+   * @example
+   * ```typescript
+   * // Migrate the files stored on an entity's records
+   * const records = await base44.asServiceRole.entities.Document.list();
+   * const withFiles = records.filter((record) => record.file_url);
+   *
+   * // Move up to 20 files per call
+   * for (let i = 0; i < withFiles.length; i += 20) {
+   *   const batch = withFiles.slice(i, i + 20);
+   *   const { results } = await base44.asServiceRole.integrations.Core.MakeFilesPrivate({
+   *     file_urls: batch.map((record) => record.file_url)
+   *   });
+   *
+   *   // Replace the public URL with the private file URI on each moved record
+   *   for (const [index, result] of results.entries()) {
+   *     if (result.file_uri) {
+   *       await base44.asServiceRole.entities.Document.update(batch[index].id, {
+   *         file_url: null,
+   *         file_uri: result.file_uri
+   *       });
+   *     }
+   *   }
+   * }
+   * ```
+   */
+  MakeFilesPrivate(
+    params: MakeFilesPrivateParams,
+  ): Promise<MakeFilesPrivateResult>;
 }
 
 /**

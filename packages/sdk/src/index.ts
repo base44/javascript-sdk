@@ -89,6 +89,9 @@ export type {
   UploadPrivateFileResult,
   CreateFileSignedUrlParams,
   CreateFileSignedUrlResult,
+  MakeFilesPrivateParams,
+  MakeFilesPrivateFileResult,
+  MakeFilesPrivateResult,
 } from "./modules/integrations.types.js";
 
 export type {
