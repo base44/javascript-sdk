@@ -73,7 +73,7 @@ export interface VoiceSessionOptions {
  */
 export interface VoiceSession {
   /**
-   * Opaque session identifier issued to your app.
+   * Unique session identifier issued to your app.
    *
    * Pass the ID unchanged to [`endSession()`](#endsession) to end the session.
    */
@@ -186,7 +186,16 @@ export interface VoiceSession {
  * await pc.setRemoteDescription({ type: 'answer', sdp: data.sdp });
  * ```
  *
- * Keep the instructions, models, and MCP profile ID in a backend function. When you start a session, only the offer comes from the frontend client.
+ * ## Configure a voice agent
+ *
+ * You configure the voice agent in your backend function, in the options you pass to [`createSession()`](#createsession). You can set the following:
+ *
+ * - **Instructions:** `voiceInstructions` sets how the voice model speaks with the current user, such as its persona and tone. `agentInstructions` sets how the agent model uses your app's tools to answer and act.
+ * - **Models and voice:** `voiceModel`, `agentModel`, and `voice` choose the models and the built-in voice. They default to Base44's defaults.
+ * - **Starting context:** `initialMessages` adds a text conversation before the session starts.
+ * - **Tools:** `mcpProfileId` sets which tools the voice agent can use.
+ *
+ * To expose tools to a voice agent, add an [MCP profile](/developers/app-code/overview/project-structure#mcp-config) to your app's `base44/mcp/config.json` file. List the entities, agents, and custom tools the voice agent can use, then pass the profile's `id` as `mcpProfileId`. If you don't pass a valid profile ID, the voice agent has no tools.
  *
  * ## Limits
  *
@@ -212,7 +221,7 @@ export interface VoiceModule {
    * Each call creates a new session, which uses credits from the workspace that owns the app. The session ends on its own when it's idle or reaches the 30-minute limit. To end it sooner, call {@linkcode endSession | endSession()} from a later request, such as when the current user leaves the session.
    *
    * @param options - The frontend client's SDP offer and the voice agent configuration.
-   * @returns Promise resolving to the new voice session. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws).
+   * @returns Promise resolving to the new voice session. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) Learn more about common [errors](#throws).
    * @throws `insufficient_credits`: The workspace is out of credits.
    * @throws `authentication_required`: The app requires a current user, and the request had none.
    * @throws `test_data_requires_user`: The session uses test data, which requires a current user, and the request had none.
