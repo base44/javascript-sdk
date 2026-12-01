@@ -179,17 +179,19 @@ export interface CreateFileSignedUrlResult {
 }
 
 /**
- * Parameters for the MakeFilesPrivate function.
+ * Parameters for the SetFilesVisibility function.
  */
-export interface MakeFilesPrivateParams {
-  /** URLs of the public files to make private, such as the `file_url` returned by [`UploadFile()`](#uploadfile). Accepts between `1` and `20` URLs. Files uploaded by other apps are reported as `unsupported_file`. */
+export interface SetFilesVisibilityParams {
+  /** URLs of the files to change, such as the `file_url` returned by [`UploadFile()`](#uploadfile). Accepts between `1` and `20` URLs. Files uploaded by other apps are reported as `unsupported_file`. */
   file_urls: string[];
+  /** The visibility to set. Only `"private"` is supported. */
+  visibility: "private";
 }
 
 /**
- * Outcome for one file passed to the MakeFilesPrivate function.
+ * Outcome for one file passed to the SetFilesVisibility function.
  */
-export interface MakeFilesPrivateFileResult {
+export interface SetFilesVisibilityFileResult {
   /** The URL that was passed in. */
   file_url: string;
   /** URI of the private file, used to create a signed URL. `null` when the file wasn't moved. */
@@ -203,9 +205,9 @@ export interface MakeFilesPrivateFileResult {
   error: "unsupported_file" | "move_failed" | null;
 }
 
-export interface MakeFilesPrivateResult {
+export interface SetFilesVisibilityResult {
   /** One outcome per URL, in the order the URLs were passed. */
-  results: MakeFilesPrivateFileResult[];
+  results: SetFilesVisibilityFileResult[];
 }
 
 /**
@@ -469,23 +471,24 @@ export interface CoreIntegrations {
   ): Promise<CreateFileSignedUrlResult>;
 
   /**
-   * Moves public files to private storage.
+   * Sets the visibility of uploaded files.
    *
-   * Use this to migrate files that were uploaded with [`UploadFile()`](#uploadfile) and should no longer be public. Base44 moves each file to private storage and deletes the public copy, so the old URL stops working everywhere it's used. There's no way to make a file public again. Save the returned `file_uri` in place of the old URL, and use {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()} to access the file.
+   * Only `"private"` is supported. Use this to migrate files that were uploaded with [`UploadFile()`](#uploadfile) and should no longer be public. Base44 moves each file to private storage and deletes the public copy, so the old URL stops working everywhere it's used. There's no way to make a file public again. Save the returned `file_uri` in place of the old URL, and use {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()} to access the file.
    *
    * A file that can't be moved doesn't stop the others, so check `error` on every result. Calling the function again with a URL that was already moved returns the same `file_uri`.
    *
    * Requires [service role authentication](/developers/references/sdk/getting-started/client#service-role) (`base44.asServiceRole.integrations`), so call it from backend code.
    *
-   * @param params - Parameters for making files private
+   * @param params - Parameters for setting file visibility
    * @returns Promise resolving to an object with one result per URL. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is the value under [Throws](#throws).
    * @throws `service_role_required`: The client isn't using service role authentication.
    *
    * @example
    * ```typescript
    * // Make two public files private
-   * const { results } = await base44.asServiceRole.integrations.Core.MakeFilesPrivate({
-   *   file_urls: [document.file_url, invoice.file_url]
+   * const { results } = await base44.asServiceRole.integrations.Core.SetFilesVisibility({
+   *   file_urls: [document.file_url, invoice.file_url],
+   *   visibility: "private"
    * });
    * console.log(results[0].file_uri); // "mp/private/app123/document.pdf"
    * ```
@@ -499,8 +502,9 @@ export interface CoreIntegrations {
    * // Move up to 20 files per call
    * for (let i = 0; i < withFiles.length; i += 20) {
    *   const batch = withFiles.slice(i, i + 20);
-   *   const { results } = await base44.asServiceRole.integrations.Core.MakeFilesPrivate({
-   *     file_urls: batch.map((record) => record.file_url)
+   *   const { results } = await base44.asServiceRole.integrations.Core.SetFilesVisibility({
+   *     file_urls: batch.map((record) => record.file_url),
+   *     visibility: "private"
    *   });
    *
    *   // Replace the public URL with the private file URI on each moved record
@@ -515,9 +519,9 @@ export interface CoreIntegrations {
    * }
    * ```
    */
-  MakeFilesPrivate(
-    params: MakeFilesPrivateParams,
-  ): Promise<MakeFilesPrivateResult>;
+  SetFilesVisibility(
+    params: SetFilesVisibilityParams,
+  ): Promise<SetFilesVisibilityResult>;
 }
 
 /**
