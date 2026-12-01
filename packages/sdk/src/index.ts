@@ -90,6 +90,7 @@ export type {
   CreateFileSignedUrlParams,
   CreateFileSignedUrlResult,
   SetFilesVisibilityParams,
+  SetFilesVisibilityFileError,
   SetFilesVisibilityFileResult,
   SetFilesVisibilityResult,
 } from "./modules/integrations.types.js";

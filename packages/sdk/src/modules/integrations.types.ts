@@ -189,6 +189,21 @@ export interface SetFilesVisibilityParams {
 }
 
 /**
+ * Why the SetFilesVisibility function didn't move a file.
+ */
+export interface SetFilesVisibilityFileError {
+  /**
+   * Stable code for the failure.
+   *
+   * - `unsupported_file`: The URL isn't a public file that this app stores with Base44.
+   * - `move_failed`: File storage couldn't move the file. Call the function again with the same URL.
+   */
+  code: "unsupported_file" | "move_failed";
+  /** Description of the failure, for people to read. */
+  message: string;
+}
+
+/**
  * Outcome for one file passed to the SetFilesVisibility function.
  */
 export interface SetFilesVisibilityFileResult {
@@ -196,13 +211,8 @@ export interface SetFilesVisibilityFileResult {
   file_url: string;
   /** URI of the private file, used to create a signed URL. `null` when the file wasn't moved. */
   file_uri: string | null;
-  /**
-   * Why the file wasn't moved, or `null` when it was.
-   *
-   * - `unsupported_file`: The URL isn't a public file that this app stores with Base44.
-   * - `move_failed`: File storage couldn't move the file. Call the function again with the same URL.
-   */
-  error: "unsupported_file" | "move_failed" | null;
+  /** Why the file wasn't moved, or `null` when it was. */
+  error: SetFilesVisibilityFileError | null;
 }
 
 export interface SetFilesVisibilityResult {
