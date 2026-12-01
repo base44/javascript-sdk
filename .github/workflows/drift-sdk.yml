@@ -18,6 +18,11 @@ permissions:
   contents: read
   issues: write
 
+env:
+  # Comma-separated GitHub users asked to review each drift PR when it's opened.
+  # mintlify-docs' drift PRs take theirs from its drift.toml.
+  REVIEWERS: sam-prais
+
 jobs:
   sync:
     name: ${{ matrix.check }}
@@ -113,6 +118,7 @@ jobs:
           body-path: ${{ runner.temp }}/pr-body.md
           commit-message: ${{ matrix.title }}
           labels: drift
+          reviewers: ${{ env.REVIEWERS }}
 
       - name: Report
         env:

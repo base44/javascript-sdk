@@ -41,6 +41,10 @@ inputs:
     description: Comma-separated labels for the pull request (created if missing)
     required: false
     default: ""
+  reviewers:
+    description: Comma-separated GitHub users asked to review the pull request when it's opened
+    required: false
+    default: ""
 
 outputs:
   operation:
@@ -66,4 +70,5 @@ runs:
         BODY_PATH: ${{ inputs.body-path }}
         COMMIT_MESSAGE: ${{ inputs.commit-message }}
         LABELS: ${{ inputs.labels }}
+        REVIEWERS: ${{ inputs.reviewers }}
       run: bash "$GITHUB_ACTION_PATH/open-or-update-pr.sh"

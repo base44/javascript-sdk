@@ -195,6 +195,17 @@ jobs:
             --apply \
             --summary "$RUNNER_TEMP/summary.md"
 
+      # The same reviewers as mintlify-docs' own drift PRs.
+      - name: Reviewers from mintlify-docs' drift.toml
+        id: reviewers
+        run: |
+          python3 -I - "$GITHUB_WORKSPACE/$DOCS_DIR/.github/scripts/drift.toml" >> "$GITHUB_OUTPUT" <<'EOF'
+          import pathlib, sys, tomllib
+          path = pathlib.Path(sys.argv[1])
+          config = tomllib.loads(path.read_text()) if path.exists() else {}
+          print("list=" + ",".join(config.get("reviewers", [])))
+          EOF
+
       - name: Compose PR body
         env:
           HEAD: ${{ steps.range.outputs.head }}
@@ -244,6 +255,7 @@ jobs:
 
             Source: https://github.com/base44/javascript-sdk/commit/${{ steps.range.outputs.head }}
           labels: drift, waits-for:sdk-release
+          reviewers: ${{ steps.reviewers.outputs.list }}
 
       - name: Report
         env:

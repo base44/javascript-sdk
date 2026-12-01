@@ -96,6 +96,10 @@ if [ -n "$pr_number" ]; then
 else
   url="$(gh pr create --head "$BRANCH" --base "$BASE" --title "$TITLE" --body-file "$BODY_PATH")"
   [ ${#label_args[@]} -gt 0 ] && gh pr edit "$url" ${label_args[@]+"${label_args[@]}"} >/dev/null
+  # Separate from create, so a reviewer GitHub refuses doesn't fail a run whose PR is already open.
+  if [ -n "$REVIEWERS" ]; then
+    gh pr edit "$url" --add-reviewer "$REVIEWERS" >/dev/null || echo "::warning::Couldn't request a review from ${REVIEWERS} on ${url}"
+  fi
   out operation created
   out url "$url"
 fi
