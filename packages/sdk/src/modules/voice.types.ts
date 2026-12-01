@@ -61,7 +61,7 @@ export interface VoiceSessionOptions {
   /**
    * Text conversation placed before the session starts, oldest first.
    *
-   * Use it to give the voice agent context, or to continue a conversation the current user started in text.
+   * Use this property to give the voice agent context, or to continue a conversation the current user started in text.
    *
    * Limited to 128 messages and 8,192 tokens in total.
    */
@@ -90,8 +90,8 @@ export interface VoiceSession {
    * Where the voice agent's tools come from.
    *
    * - `'live'`: The published MCP profile.
-   * - `'draft'`: The current draft of the MCP profile. Base44 uses it when the app's owner or an editor starts the session from the app editor preview, so voice works before the app is published.
-   * - `'deployed'`: The MCP profile of a non-production environment. Base44 uses it when the backend function that starts the session runs in that environment.
+   * - `'draft'`: The current draft of the MCP profile. Base44 uses this value when the app's owner or an editor starts the session from the app editor preview, so voice works before the app is published.
+   * - `'deployed'`: The MCP profile of a non-production environment. Base44 uses this value when the backend function that starts the session runs in that environment.
    */
   environment: "live" | "draft";
 }
@@ -99,12 +99,12 @@ export interface VoiceSession {
 /**
  * Voice module for managing live voice conversations between your app's users and a voice agent.
  *
- * A voice session is a live conversation between a user and a voice agent. Audio flows directly between the frontend client and the voice agent over [WebRTC](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API), a Browser API used to stream and capture realtime media. You can give a voice agent access to your app's tools and data with an [MCP profile](/developers/app-code/overview/project-structure#mcp-config), a named list of the tools the voice agent can use.
+ * A voice session is a live conversation between a user and a voice agent. Audio flows directly between the frontend client and the voice agent over [WebRTC](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API), a browser API used to stream and capture realtime media. You can give a voice agent access to your app's tools and data with an [MCP profile](/developers/app-code/overview/project-structure#mcp-config), a named list of the tools the voice agent can use.
  *
  * The voice module provides the backend functionality to:
  *
- * - **Start a session**: {@link createSession | Create} a live voice session from a backend function, using the frontend client's offer and your voice agent configuration.
- * - **End a session**: {@link endSession | End} a session when the current user leaves.
+ * - **Start a session:** {@link createSession | Create} a live voice session from a backend function, using the frontend client's offer and your voice agent configuration.
+ * - **End a session:** {@link endSession | End} a session when the current user leaves.
  *
  * ## How a voice session works
  *
@@ -135,7 +135,7 @@ export interface VoiceSession {
  *
  * The steps work as follows:
  *
- * 1. In the frontend client, [set up a connection](#set-up-the-frontend-client). Call [`createOffer()`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/createOffer) to generate a offer, [`setLocalDescription()`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/setLocalDescription) to save the offer on a connection, and [`base44.functions.invoke()`](/developers/references/sdk/docs/interfaces/functions#invoke) to send the offer to your backend function.
+ * 1. In the frontend client, [set up a connection](#managing-audio-from-a-frontend-client). Call [`createOffer()`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/createOffer) to generate an offer, [`setLocalDescription()`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/setLocalDescription) to save the offer on a connection, and [`base44.functions.invoke()`](/developers/references/sdk/docs/interfaces/functions#invoke) to send the offer to your backend function.
  * 2. In your backend function, call {@linkcode createSession | createSession()} to create a session with the SDP offer, the voice agent configuration, and the MCP profile ID.
  * 3. Base44 returns the session ID, an SDP answer, and the time the session expires.
  * 4. In your backend function, return the SDP answer and the session ID to the frontend client. The frontend client reads them from the `data` property of the `invoke()` response.
@@ -143,28 +143,21 @@ export interface VoiceSession {
  * 6. When the current user leaves the session, call [`base44.functions.invoke()`](/developers/references/sdk/docs/interfaces/functions#invoke) in the frontend client to send the session ID to your second backend function.
  * 7. In your second backend function, call {@linkcode endSession | endSession()} to end the session.
  *
- * ## Set up the frontend client
+ * ## Managing audio from a frontend client
  *
- * Use the [WebRTC API](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API) to connect the frontend client to the voice agent. The frontend client should the following:
+ * To set up the frontend client, you can use the [WebRTC API](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API) to establish and maintain a connection with the voice agent. Over this connection, the frontend client streams audio in both directions and receives events, such as captions and errors. Make sure to handle the following:
  *
- * - **Capturing audio:** Accessing a frontend clients microphone requires certain permissions. [Ask for](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) the microphone, handle a declined request, and add the audio track it records to the connection with [`addTrack()`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/addTrack) before you create the offer, or the offer has no audio.
- * - **Playing audio:** To play audio, listen for the connection's [`track`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/track_event) event, and set an audio element's [`srcObject`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/srcObject) to the stream.
+ * - **Capturing audio:** Accessing the current user's microphone requires their permission. [Ask for](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) the microphone, handle a declined request, and add the audio track it records to the connection with [`addTrack()`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/addTrack) before you create the offer, or the offer has no audio.
  * - **Receiving events:** Captions and errors arrive on a data channel, a connection for text messages that runs next to the audio. Open one with [`createDataChannel()`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/createDataChannel) before you create the offer, and listen for its [`message`](https://developer.mozilla.org/en-US/docs/Web/API/RTCDataChannel/message_event) events.
- * - **Finding network routes:** The frontend client and the voice model require a network path to each other. After you save the offer with `setLocalDescription()`, the browser finds the paths it can be reached on, a process called ICE gathering. Wait until [`iceGatheringState`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/iceGatheringState) is `complete`, then send `localDescription.sdp`, the connection's saved copy of the offer with those paths added. Base44 exchanges one offer and one answer, so the offer must already include the routes.
+ * - **Finding network routes:** The frontend client and the voice model require a network path to each other. After you save the offer with `setLocalDescription()`, the browser finds the paths it can be reached on, a process called Interactive Connectivity Establishment (ICE) gathering. Wait until [`iceGatheringState`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/iceGatheringState) is `complete`, then send `localDescription.sdp`, the connection's saved copy of the offer with those paths added. Base44 exchanges one offer and one answer, so the offer must already include the routes.
+ * - **Playing audio:** To play audio, listen for the connection's [`track`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/track_event) event before you save the answer, and set an audio element's [`srcObject`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/srcObject) to the stream.
  * - **Monitoring the connection:** Listen for [`connectionstatechange`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/connectionstatechange_event) events to detect a failed connection, so you can tell the current user and end the session.
- * - **Close a session:** When the session ends, stop the microphone's tracks with [`stop()`](https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack/stop) to turn the microphone off, and close the connection with [`close()`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/close).
+ * - **Closing a session:** When the session ends, stop the microphone's tracks with [`stop()`](https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack/stop) to turn the microphone off, and close the connection with [`close()`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/close).
  *
  * The following example handles audio, events, and network routes, then exchanges the offer and answer with your backend function:
  *
  * ```typescript
  * const pc = new RTCPeerConnection();
- *
- * // Play the voice agent's audio.
- * const audio = new Audio();
- * audio.autoplay = true;
- * pc.ontrack = (event) => {
- *   audio.srcObject = event.streams[0];
- * };
  *
  * // Add the microphone and a data channel before you create the offer.
  * const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -181,6 +174,13 @@ export interface VoiceSession {
  *   };
  * });
  *
+ * // Play the voice agent's audio when it arrives.
+ * const audio = new Audio();
+ * audio.autoplay = true;
+ * pc.ontrack = (event) => {
+ *   audio.srcObject = event.streams[0];
+ * };
+ *
  * // Send the offer to your backend function, then save the answer it returns.
  * const { data } = await base44.functions.invoke('startVoiceSession', {
  *   sdp: pc.localDescription.sdp,
@@ -188,7 +188,7 @@ export interface VoiceSession {
  * await pc.setRemoteDescription({ type: 'answer', sdp: data.sdp });
  * ```
  *
- * Keep the instructions, models, and MCP profile ID in a backend function. When you start a session, only the offer should come from the frontend client.
+ * Keep the instructions, models, and MCP profile ID in a backend function. When you start a session, only the offer comes from the frontend client.
  *
  * ## Limits
  *
@@ -260,7 +260,7 @@ export interface VoiceModule {
    * @example
    * ```typescript
    * // Choose models, voice, and context
-   * // Uses sdp and VOICE_PROFILE_ID from the previous example.
+   * // Uses base44, sdp, and VOICE_PROFILE_ID from the previous example.
    * const session = await base44.asServiceRole.voice.createSession({
    *   sdp,
    *   mcpProfileId: VOICE_PROFILE_ID,
@@ -283,7 +283,7 @@ export interface VoiceModule {
   /**
    * Ends a voice session created by your app.
    *
-   * Call it from a later request, such as when the frontend client reports that the current user left the session. Ending a session that has already ended succeeds, so it's safe to call more than once.
+   * Call this method from a later request, such as when the frontend client reports that the current user left the session. Ending a session that has already ended succeeds, so it's safe to call more than once.
    *
    * @param sessionId - The `sessionId` returned by {@linkcode createSession | createSession()}.
    * @returns Promise that resolves when Base44 accepts the request. The session closes in the background. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-2).
