@@ -4,6 +4,24 @@
   "description": "JavaScript SDK for Base44 API",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./iap": {
+      "types": "./dist/iap/index.d.ts",
+      "default": "./dist/iap/index.js"
+    },
+    "./dist/*.js": "./dist/*.js",
+    "./dist/*.d.ts": "./dist/*.d.ts",
+    "./dist/*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./package.json": "./package.json",
+    "./*": "./*"
+  },
   "imports": {
     "#build-commit-source": {
       "module": "./dist/utils/build-commit-source.js",
@@ -32,6 +50,7 @@
     "create-docs:process": "node scripts/mintlify-post-processing/file-processing/file-processing.js"
   },
   "dependencies": {
+    "@apple/app-store-server-library": "3.1.0",
     "axios": "^1.20.0",
     "partysocket": "^0.0.23",
     "socket.io-client": "^4.8.3",

@@ -1,0 +1,88 @@
+import { Buffer } from "node:buffer";
+import { describe, expect, it } from "vitest";
+import { appAccountTokenFor, createApplePurchaseVerifier } from "../../src/iap/index.js";
+import { createVerifier } from "../../src/iap/verifier.js";
+import fixture from "./fixtures/apple-one-time-purchases.json";
+
+const account = fixture.claims.appAccountToken;
+const config = {
+  bundleId: "com.example.store",
+  environment: "Sandbox",
+  products: { "com.example.credits": "Consumable", "com.example.unlock": "Non-Consumable" },
+} as const;
+
+// The synthetic chain has no private keys in the repo. Only this test trusts its root.
+const roots = [Buffer.from(fixture.header.x5c[2], "base64")];
+const verifyPurchase = createVerifier(config, roots, false);
+const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+
+function proof(sample: keyof typeof fixture.samples = "paid") {
+  const { claims, signature } = fixture.samples[sample];
+  return {
+    signedTransaction: [encode(fixture.header), encode({ ...fixture.claims, ...claims }), signature].join("."),
+    appAccountToken: account,
+  };
+}
+
+describe("one-time iOS purchase verification", () => {
+  it("keeps the existing UUIDv5 mapping for the exact app user ID", () => {
+    expect(appAccountTokenFor("example-iap-member")).toBe("315ebeec-72fd-5cd6-a94d-995bf45120a5");
+    expect(appAccountTokenFor("Example-Iap-Member")).not.toBe(account);
+  });
+
+  it.each(["Xcode", "LocalTesting"])("rejects unsigned Apple test environment %s", environment => {
+    // @ts-expect-error JavaScript callers can supply an unsupported environment.
+    expect(() => createApplePurchaseVerifier({ ...config, environment })).toThrow();
+  });
+
+  it("returns the same signed transaction and quantity on recovery", async () => {
+    const request = { ...proof(), appAccountToken: account.toUpperCase() };
+    const expected = {
+      transactionId: "2000000123456789", productId: "com.example.credits", quantity: 3,
+      type: "Consumable", environment: "Sandbox",
+    };
+    await expect(verifyPurchase(request)).resolves.toEqual(expected);
+    await expect(verifyPurchase(request)).resolves.toEqual(expected);
+  });
+
+  it("accepts a signed permanent unlock in the merchant's catalog", async () => {
+    await expect(verifyPurchase(proof("permanent"))).resolves.toMatchObject({
+      productId: "com.example.unlock", type: "Non-Consumable", quantity: 1,
+    });
+  });
+
+  it("rejects another account's purchase and a catalog type mismatch", async () => {
+    await expect(verifyPurchase({
+      ...proof(), appAccountToken: appAccountTokenFor("another-member"),
+    })).rejects.toThrow();
+
+    const wrongType = createVerifier({
+      ...config, products: { "com.example.credits": "Non-Consumable" },
+    }, roots, false);
+    await expect(wrongType(proof())).rejects.toThrow();
+  });
+
+  it("requires the configured bundle, environment, and product", async () => {
+    for (const other of [
+      { ...config, bundleId: "com.example.other" },
+      { ...config, environment: "Production" as const, appAppleId: 123456789 },
+      { ...config, products: { "com.example.other": "Consumable" as const } },
+    ]) {
+      await expect(createVerifier(other, roots, false)(proof())).rejects.toThrow();
+    }
+  });
+
+  it.each(["revoked", "familyShared", "noUnits", "fractional", "missingId", "subscription"] as const)(
+    "rejects the signed %s transaction",
+    async (sample) => { await expect(verifyPurchase(proof(sample))).rejects.toThrow(); },
+  );
+
+  it("verifies the signature and pins Apple's trust roots in the public entry point", async () => {
+    const request = proof();
+    const [header, payload] = request.signedTransaction.split(".");
+    await expect(verifyPurchase({
+      ...request, signedTransaction: [header, payload, fixture.samples.revoked.signature].join("."),
+    })).rejects.toThrow();
+    await expect(createApplePurchaseVerifier(config)(request)).rejects.toThrow();
+  });
+});

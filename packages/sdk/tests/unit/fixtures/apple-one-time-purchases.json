@@ -1,0 +1,72 @@
+{
+  "header": {
+    "alg": "ES256",
+    "x5c": [
+      "MIIBZDCCAQqgAwIBAgIUMlClyD3z+0dwdtFsJSaHv6zV6XEwCgYIKoZIzj0EAwIwIzEhMB8GA1UEAwwYU0RLIGZpeHR1cmUgaW50ZXJtZWRpYXRlMB4XDTI0MDEwMTAwMDAwMFoXDTM2MDEwMTAwMDAwMFowHTEbMBkGA1UEAwwSU0RLIGZpeHR1cmUgc2lnbmVyMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEoNJ6CqSDNpRKeN8F4QaMFnjb1/ewQPC+jRQt1P3Fdm7djyiNa8+0+yDxQZBNMPIFvomDa5mAn652PbWLALxb0qMiMCAwDAYDVR0TAQH/BAIwADAQBgoqhkiG92NkBgsBBAIFADAKBggqhkjOPQQDAgNIADBFAiBdzKCJQXQanArA7ByBKvElLRGlXZ77yQOcBhqS2cFyUAIhAOf1hWGWyXmseczFW+YheXbSPKytmq5ThxG/gjYA1Ebn",
+      "MIIBhjCCAQugAwIBAgIUUVGDHaX/jlnqVcoccfavqoy4nhgwCgYIKoZIzj0EAwIwGzEZMBcGA1UEAwwQU0RLIGZpeHR1cmUgcm9vdDAeFw0yNDAxMDEwMDAwMDBaFw0zNjAxMDEwMDAwMDBaMCMxITAfBgNVBAMMGFNESyBmaXh0dXJlIGludGVybWVkaWF0ZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABISefYuXTHDXaNrTpPLMireANDIzYUvr3NJFnxxbqrM2bsESjcgszh2px+A0g2xZeAA6+gArrYZ9/+madv0NyUmjJTAjMA8GA1UdEwEB/wQFMAMBAf8wEAYKKoZIhvdjZAYCAQQCBQAwCgYIKoZIzj0EAwIDaQAwZgIxAMksu1181CFAQx4UQcBaRd4JSxSwH1upKpSqwVOth8I5OEB4eD/HGx5GlW0/34iyKwIxAOh6zRW3fmIITqwic8ewhDQUgV+PK94lVLgKwrGTXY6pQ/bXIs+wCJ480r9hru324w==",
+      "MIIBiTCCAQ6gAwIBAgIUXAYkIVynB13yLepxKq3Cesch9YwwCgYIKoZIzj0EAwIwGzEZMBcGA1UEAwwQU0RLIGZpeHR1cmUgcm9vdDAeFw0yNDAxMDEwMDAwMDBaFw0zNjAxMDEwMDAwMDBaMBsxGTAXBgNVBAMMEFNESyBmaXh0dXJlIHJvb3QwdjAQBgcqhkjOPQIBBgUrgQQAIgNiAATLJ32Ve4YnQMagt4zSJvZ7VJ26TZxmHENWPauPos/2xoOMypDyOw0eWMsGDZvr7P85jurmzs4j+kKI3hfpqirfpPHLS6Ho76mF5iQ7WzxSpUs2nrgy62tDlRq55Uzh+tKjEzARMA8GA1UdEwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDaQAwZgIxAIfO7aOT2GgH2V9ghH7uLuACIGlI42d2cDe5dooVatcQa33MIAK9lorrM+gjeMSb8wIxAP5ZX0uFdKma8yLkgH326wRQw09JP6pio6a5ZRCMxE+k7ha8SAlh7roMHPukhF4vCg=="
+    ]
+  },
+  "claims": {
+    "environment": "Sandbox",
+    "bundleId": "com.example.store",
+    "transactionId": "2000000123456789",
+    "productId": "com.example.credits",
+    "appAccountToken": "315ebeec-72fd-5cd6-a94d-995bf45120a5",
+    "inAppOwnershipType": "PURCHASED",
+    "type": "Consumable",
+    "quantity": 3,
+    "purchaseDate": 1767225500000,
+    "signedDate": 1767225600000
+  },
+  "samples": {
+    "paid": {
+      "claims": {},
+      "signature": "l9RuZaD4cTD4w6O3U6zrWY6SFIUAzuBL75b0YXhw2Qppo1KN91L2YZ_VEM3K6KKb6A3auW8jSzHUFKhgGZzRkg"
+    },
+    "permanent": {
+      "claims": {
+        "productId": "com.example.unlock",
+        "type": "Non-Consumable",
+        "quantity": 1
+      },
+      "signature": "TLnN-52T1ACHy91V0vkB0F4tcY4XO3oEZwIPu20VL7rPAhpcxB_miST3t2fKryvQSXeKdIycR0KnmC42ECFaAw"
+    },
+    "revoked": {
+      "claims": {
+        "revocationDate": 1767225540000
+      },
+      "signature": "CR7G_SlENNCqy5UiN3aKCQLw16r70e4tn_DkSNvOyf8Sy1MgNJAlwwv_W9FkAcBY5kILhydB-XcBnSfWzUb1qQ"
+    },
+    "familyShared": {
+      "claims": {
+        "inAppOwnershipType": "FAMILY_SHARED"
+      },
+      "signature": "0-N-hb-UcbU0NqggfJM5rhzQdHPcT_ARdvXwJvxxizT4HRBtzy6eld8Cwu19VwkNJMXvaP1fFYfjXpSOEYHoIA"
+    },
+    "noUnits": {
+      "claims": {
+        "quantity": 0
+      },
+      "signature": "Iifa6hKzp6LKjaXkVVrPyhiwdQ0dI6LD-qwSsaCHRzmPGVPrgrIDRrRWQOZWApUnueYat4w8Qsoyb0k4PW3mZQ"
+    },
+    "fractional": {
+      "claims": {
+        "quantity": 1.5
+      },
+      "signature": "O_cdQASXrjDfNNK5KGUnSjjRm-COA_PYWDRg8gTDElR7dLskvkGRUDVwVSF3EXKBUgmaDvzLnE0fHy-7zfIUkA"
+    },
+    "missingId": {
+      "claims": {
+        "transactionId": ""
+      },
+      "signature": "cFjSWsXqDpNN7Hwu-n-SKZw9czDcg3_hRW7JezxudvJA5cndiW8rBsDkFcatSA-TZeA9nlm7fZUyNS1KdfaR6A"
+    },
+    "subscription": {
+      "claims": {
+        "type": "Auto-Renewable Subscription"
+      },
+      "signature": "Mhz3vRj6D9L4ZLei7OiMN6wm-7pYTzNS-ypjZOrgTARLPIO_LCtSidaowctGJXpH7B5eN5GUVBJZwyGMHvbsHQ"
+    }
+  }
+}

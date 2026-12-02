@@ -31,6 +31,19 @@ The SDK provides access to Base44's functionality through the following modules:
 - **[`integrations`](https://docs.base44.com/developers/references/sdk/docs/type-aliases/integrations)**: Access pre-built and third-party integrations.
 - **[`payments`](https://docs.base44.com/developers/references/sdk/docs/interfaces/payments)**: Embed checkouts, look up purchases, and handle refunds and subscriptions with the service role.
 
+## One-time iOS purchases
+
+In a branded iOS app, the hosted paywall uses `window.base44NativeBridge.iap` for Apple checkout.
+Import `appAccountTokenFor` and `createApplePurchaseVerifier` from `@base44/sdk/iap` in the
+app's authenticated backend functions. Use the current user's ID to derive the account token
+and configure the verifier with the app's bundle ID, environment, and one-time product catalog.
+Production also requires the numeric App Store app ID. Keep TestFlight grants in a separate sandbox store.
+
+After verification, record the Apple transaction ID and grant the verified product and quantity
+in one durable operation. A retry for that ID should return the original acknowledgment.
+The paywall calls `finishTransaction` only after the backend acknowledges delivery of that ID.
+For later refunds or revocations, reconcile with [App Store Server Notifications](https://developer.apple.com/documentation/appstoreservernotifications).
+
 ## Quickstarts
 
 How you get started depends on whether you're working inside a Base44-generated app or building your own.

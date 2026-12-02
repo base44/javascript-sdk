@@ -228,3 +228,7 @@ export type {
   RemoveAccessTokenOptions,
   GetLoginUrlOptions,
 } from "./utils/auth-utils.types.js";
+
+// Expose the IAP types to the reference generator. The runtime is server-only.
+export type { appAccountTokenFor, createApplePurchaseVerifier } from "./iap/index.js";
+export type { AppleOneTimeProductType, ApplePurchaseConfig, ApplePurchaseInput, VerifiedApplePurchase } from "./iap/types.js";
