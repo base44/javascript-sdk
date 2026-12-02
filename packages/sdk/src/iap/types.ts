@@ -1,16 +1,19 @@
 /** StoreKit product types that can be delivered as a one-time purchase. */
 export type AppleOneTimeProductType = "Consumable" | "Non-Consumable";
 
-/** Server-owned app identity and product catalog for one App Store environment. */
-export type ApplePurchaseConfig = {
-  /** Bundle identifier of the branded iOS app. */
+/** App Store identity shared by server-side purchase verification and subscription lookups. */
+export type AppleAppIdentity = {
   bundleId: string;
-  /** App Store Connect product IDs mapped to their expected product types. */
-  products: Readonly<Record<string, AppleOneTimeProductType>>;
 } & (
   | { environment: "Production"; appAppleId: number }
   | { environment: "Sandbox"; appAppleId?: never }
 );
+
+/** Server-owned app identity and catalog of one-time products. */
+export type ApplePurchaseConfig = AppleAppIdentity & {
+  /** App Store Connect product IDs mapped to their expected product types. */
+  products: Readonly<Record<string, AppleOneTimeProductType>>;
+};
 
 /** Input for verifying one StoreKit transaction on the server. */
 export interface ApplePurchaseInput {
@@ -28,4 +31,56 @@ export interface VerifiedApplePurchase {
   quantity: number;
   type: AppleOneTimeProductType;
   environment: ApplePurchaseConfig["environment"];
+}
+
+/** Server configuration for auto-renewable subscriptions in one branded iOS app. */
+export type AppleSubscriptionConfig = AppleAppIdentity & {
+  /** Auto-renewable product IDs that grant access to this app's plans. */
+  productIds: readonly string[];
+  /** App Store Connect issuer ID, In-App Purchase key ID, and private key PEM. Keep the key server-side. */
+  issuerId: string;
+  keyId: string;
+  signingKey: string;
+};
+
+/** The verified account's subscription lineage, used for later server-side lookups. */
+export interface VerifiedAppleSubscription {
+  transactionId: string;
+  originalTransactionId: string;
+  productId: string;
+  environment: AppleAppIdentity["environment"];
+}
+
+/** A server-side entitlement decision. Active access ends at an Apple-signed timestamp in epoch milliseconds. */
+export type AppleSubscriptionAccess =
+  | { active: true; status: "active" | "gracePeriod"; productId: string; accessUntil: number }
+  | { active: false; status: "expired" | "revoked" | "billingRetry" | "inactive"; productId: string | null; accessUntil: null };
+
+/** Verifies subscription enrollment and refreshes a user's current access from Apple. */
+export interface AppleSubscriptionService {
+  /**
+   * Verifies the signed purchase against the current user and product catalog before binding the subscription.
+   * @param purchase - StoreKit transaction JWS and the account token derived by the authenticated backend.
+   * @returns The transaction ID and original transaction ID to persist for that user.
+   * @throws When Apple verification fails or the signed transaction does not match the user and catalog.
+   * @example
+   * ```typescript
+   * // Bind a new subscription to the current user
+   * const enrollment = await subscriptions.verifyPurchase({ signedTransaction, appAccountToken });
+   * ```
+   */
+  verifyPurchase(purchase: ApplePurchaseInput): Promise<VerifiedAppleSubscription>;
+  /**
+   * Gets the latest status for the stored original transaction and verifies the signed evidence from Apple.
+   * @param subscription - Server-stored original transaction ID and the current user's expected account token.
+   * @returns Current product, access status, and the signed access deadline when active.
+   * @throws When Apple cannot be reached or the evidence cannot be verified. Retry before granting or extending access.
+   * @example
+   * ```typescript
+   * // Check access to a protected feature
+   * const access = await subscriptions.getStatus({ originalTransactionId, appAccountToken });
+   * if (access.active) await openMemberArea();
+   * ```
+   */
+  getStatus(subscription: { originalTransactionId: string; appAccountToken: string }): Promise<AppleSubscriptionAccess>;
 }
