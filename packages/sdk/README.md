@@ -31,6 +31,34 @@ The SDK provides access to Base44's functionality through the following modules:
 - **[`integrations`](https://docs.base44.com/developers/references/sdk/docs/type-aliases/integrations)**: Access pre-built and third-party integrations.
 - **[`payments`](https://docs.base44.com/developers/references/sdk/docs/interfaces/payments)**: Embed checkouts, look up purchases, and handle refunds and subscriptions with the service role.
 
+## iOS in-app purchases
+
+In a branded iOS app, the hosted paywall uses `window.base44NativeBridge.iap` for Apple checkout.
+Import `appAccountTokenFor` and `createApplePurchaseVerifier` from `@base44/sdk/iap` in the
+app's authenticated backend functions. This integration verifies direct purchases for the current user. Configure products with Family Sharing off.
+Use the current user's ID to derive the account token
+and configure the verifier with the app's bundle ID, environment, and one-time product catalog.
+Production also requires the numeric App Store app ID. Keep TestFlight grants in a separate sandbox store.
+
+After verification, record the Apple transaction ID and grant the verified product and quantity
+in one durable operation. A retry for that ID should return the original acknowledgment.
+The paywall calls `finishTransaction` only after the backend acknowledges delivery of that ID.
+For later refunds or revocations, reconcile with [App Store Server Notifications](https://developer.apple.com/documentation/appstoreservernotifications).
+
+### Auto-renewable subscriptions
+
+Use `createAppleSubscriptionService` from `@base44/sdk/iap` with the app identity, subscription product IDs,
+and an App Store Connect In-App Purchase signing key configured in backend secrets. After purchase or restore,
+call `verifyPurchase` with the signed transaction and the current user's expected account token.
+Persist the returned original transaction ID for that account before acknowledging delivery.
+
+For protected access, call `getStatus` with the stored original transaction ID and account token. It retrieves
+the latest subscription status from Apple and verifies its signed evidence. Use `active` to decide access.
+Turning off auto-renewal keeps access through the paid term. Billing grace lasts until Apple's signed deadline.
+Expiration, revocation, and billing retry outside grace disable access. If Apple is unavailable, retry without
+extending the previous grant. Use [App Store Server Notifications](https://developer.apple.com/documentation/appstoreservernotifications)
+when the app also needs background updates between access checks.
+
 ## Quickstarts
 
 How you get started depends on whether you're working inside a Base44-generated app or building your own.
