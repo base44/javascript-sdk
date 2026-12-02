@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { appAccountTokenFor, createApplePurchaseVerifier } from "../../src/iap/index.js";
 import { createVerifier } from "../../src/iap/verifier.js";
 import fixture from "./fixtures/apple-one-time-purchases.json";
@@ -25,6 +25,24 @@ function proof(sample: keyof typeof fixture.samples = "paid") {
 }
 
 describe("one-time iOS purchase verification", () => {
+  it("loads Apple's library during verification so the factory can run at Worker startup", async ({ onTestFinished }) => {
+    vi.resetModules();
+    let appleLoaded = false;
+    vi.doMock(import("@apple/app-store-server-library"), async importOriginal => {
+      appleLoaded = true;
+      return importOriginal();
+    });
+    onTestFinished(() => {
+      vi.doUnmock("@apple/app-store-server-library");
+      vi.resetModules();
+    });
+    const sdk = await import("../../src/iap/index.js");
+    const verify = sdk.createApplePurchaseVerifier(config);
+    expect(appleLoaded).toBe(false);
+    await expect(verify(proof())).rejects.toThrow();
+    expect(appleLoaded).toBe(true);
+  });
+
   it("keeps the existing UUIDv5 mapping for the exact app user ID", () => {
     expect(appAccountTokenFor("example-iap-member")).toBe("315ebeec-72fd-5cd6-a94d-995bf45120a5");
     expect(appAccountTokenFor("Example-Iap-Member")).not.toBe(account);
