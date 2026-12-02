@@ -11,7 +11,10 @@ export interface CloudEvent<TType extends string, TData> {
   specversion: "1.0";
   /** Unique event ID, starting with `evt_`. A redelivery keeps the same ID, so use it to skip events you already handled. */
   id: string;
-  /** URL of the workspace the event happened in. */
+  /**
+   * URL of the workspace the event happened in. An event about an app carries the app's workspace,
+   * including when it's sent to the app's own endpoint.
+   */
   source: string;
   /** Event type, including its version. */
   type: TType;
@@ -82,7 +85,12 @@ export type WebhookPublicKeys = string | string[];
 /** Options for {@linkcode WebhooksModule.verifyEvent | verifyEvent()}. */
 export interface VerifyEventOptions {
   /**
-   * Your workspace's public keys.
+   * Public keys of the workspace or app that owns the endpoint.
+   *
+   * A workspace's endpoint verifies with the workspace's key set, even for events about one of its
+   * apps. An app's endpoint verifies with the app's own key set. Each set is served without
+   * authentication, at `https://app.base44.com/api/v1/outbound-webhooks/workspaces/<workspace ID>/keys`
+   * and `https://app.base44.com/api/v1/outbound-webhooks/apps/<app ID>/keys`.
    *
    * Pass both the old and the new key while a key rotation is in progress. Missing or malformed keys
    * reject with `WebhookConfigurationError`.
@@ -140,13 +148,18 @@ export interface CreateHandlerOptions extends VerifyEventOptions {
  * [event types](https://docs.base44.com/developers/references/outbound-webhooks/get-started/event-types)
  * for what each one means.
  *
+ * An endpoint belongs to a workspace or to one app. A workspace's endpoint can receive every event
+ * type, for the workspace and all its apps. An app's endpoint can receive only the `app.*` and
+ * `chat.*` event types, and only for that app. An event about an app goes to both the app's endpoints
+ * and its workspace's endpoints that selected its type, as a separate delivery to each.
+ *
  * A deprecated event type's `data` interface and its `WebhookEventMap` entry are marked `@deprecated`.
  * Editors don't flag a `case` label or a handler key, so `verifyEvent()` also logs a warning the
  * first time each deprecated type arrives, saying what replaces it.
  *
- * The module verifies each delivery's signature with your workspace's public keys and returns the
- * event with a typed payload. It runs on Node.js 20 and later and on edge runtimes, and makes
- * no network requests.
+ * The module verifies each delivery's signature with the public keys of the workspace or app that owns
+ * the endpoint, and returns the event with a typed payload. It runs on Node.js 20 and later and on
+ * edge runtimes, and makes no network requests.
  *
  * Use {@linkcode createHandler | createHandler()} for a ready-made route handler, or
  * {@linkcode verifyEvent | verifyEvent()} to handle the request yourself. Base44 delivers each event at

@@ -2,7 +2,7 @@ import { createPlatformServer, WebhookConfigurationError, WebhookVerificationErr
 
 const platform = createPlatformServer();
 
-// Your workspace's public keys. Pass both during a key rotation.
+// Public keys of the workspace or app that owns the endpoint. Pass both during a key rotation.
 const publicKeys = process.env.BASE44_WEBHOOK_PUBLIC_KEYS!;
 
 /** verifyEvent + switch: full control over the response. See server-webhooks-handler.ts for the managed variant. */
