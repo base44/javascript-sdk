@@ -505,27 +505,27 @@ export interface CoreIntegrations {
    *
    * @example
    * ```typescript
-   * // Migrate the files stored on an entity's records
-   * const records = await base44.asServiceRole.entities.Document.list();
-   * const withFiles = records.filter((record) => record.file_url);
+   * // Migrate the files stored on an entity's records, 20 records at a time
+   * let page = await base44.asServiceRole.entities.Document.list({ sort: 'created_date', limit: 20 });
+   * while (true) {
+   *   const withFiles = page.items.filter((record) => record.file_url);
+   *   if (withFiles.length > 0) {
+   *     const { results } = await base44.asServiceRole.integrations.Core.SetFilesVisibility({
+   *       file_urls: withFiles.map((record) => record.file_url),
+   *       visibility: "private"
+   *     });
    *
-   * // Move up to 20 files per call
-   * for (let i = 0; i < withFiles.length; i += 20) {
-   *   const batch = withFiles.slice(i, i + 20);
-   *   const { results } = await base44.asServiceRole.integrations.Core.SetFilesVisibility({
-   *     file_urls: batch.map((record) => record.file_url),
-   *     visibility: "private"
-   *   });
-   *
-   *   // Replace the public URL with the private file URI on each moved record
-   *   for (const [index, result] of results.entries()) {
-   *     if (result.file_uri) {
-   *       await base44.asServiceRole.entities.Document.update(batch[index].id, {
-   *         file_url: null,
-   *         file_uri: result.file_uri
-   *       });
+   *     // Replace the public URL with the private file URI on every moved record, in one request
+   *     const updates = results.flatMap((result, index) =>
+   *       result.file_uri ? [{ id: withFiles[index].id, file_url: null, file_uri: result.file_uri }] : []
+   *     );
+   *     if (updates.length > 0) {
+   *       await base44.asServiceRole.entities.Document.bulkUpdate(updates);
    *     }
    *   }
+   *
+   *   if (!page.has_more) break;
+   *   page = await base44.asServiceRole.entities.Document.list({ cursor: page.next_cursor, limit: 20 });
    * }
    * ```
    */
