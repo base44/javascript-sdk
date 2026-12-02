@@ -32,6 +32,11 @@ jobs:
       - name: Run unit tests
         run: npm run test:unit -w @base44/sdk
 
+      - name: Test the built iOS purchase entry point
+        run: |
+          npm run build -w @base44/sdk
+          node --test packages/sdk/tests/package/iap.test.mjs
+
       - name: Check the Platform SDK event types match asyncapi.json
         run: npm run check:events -w @base44/platform
 

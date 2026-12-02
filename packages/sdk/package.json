@@ -4,6 +4,11 @@
   "description": "JavaScript SDK for Base44 API",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "iap": ["dist/iap/index.d.ts"]
+    }
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -11,7 +16,7 @@
     },
     "./iap": {
       "types": "./dist/iap/index.d.ts",
-      "default": "./dist/iap/index.js"
+      "default": "./dist/iap/index.cjs"
     },
     "./dist/*.js": "./dist/*.js",
     "./dist/*.d.ts": "./dist/*.d.ts",
@@ -33,7 +38,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/build-iap.mjs",
     "test": "npm run test:types && vitest run",
     "test:types": "tsc --noEmit -p tsconfig.type-tests.json",
     "test:unit": "vitest run tests/unit",
