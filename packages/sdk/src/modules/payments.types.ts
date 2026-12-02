@@ -64,6 +64,22 @@ export interface CheckoutBuyer {
 }
 
 /**
+ * Ad-click match keys for one checkout. The platform keeps them with the checkout and adds them to the
+ * Purchase event it sends to Meta when the payment completes, so the sale is matched to the ad click.
+ * Every field is optional, and a value in the wrong format is rejected.
+ */
+export interface CheckoutAttribution {
+  /** Meta browser ID, the `_fbp` cookie, such as `'fb.1.1700000000000.1234567890'`. */
+  fbp?: string;
+  /** Meta click ID, the `_fbc` cookie or one built from the landing page's `fbclid`, such as `'fb.1.1700000000000.AbCdEf'`. */
+  fbc?: string;
+  /** Buyer's public IP address. The platform never reads it from the request, so pass it only when your app has it. */
+  client_ip_address?: string;
+  /** Buyer's browser user agent, up to 512 characters. */
+  client_user_agent?: string;
+}
+
+/**
  * A shipping address. Returned on a purchase whether your app or the provider collected it.
  */
 export interface ShippingAddress {
@@ -151,6 +167,11 @@ export interface CreateCheckoutParams {
    * For PayPal, the discount must be less than the items' total. For Base44 Payments, it must be less than the items' total plus shipping and tax. Compute the discount in a backend function, never in the browser. PayPal shows the discount to the buyer as its own line. The Base44 Payments (Wix) payment element shows no order or charge breakdown, so show the discount in your app.
    */
   discount?: number;
+  /**
+   * Ad-click match keys for the buyer, kept with the checkout and sent with the Purchase event the platform reports to Meta.
+   * Call `createCheckout` from a backend function and pass the values the browser sent you.
+   */
+  attribution?: CheckoutAttribution;
 }
 
 /**

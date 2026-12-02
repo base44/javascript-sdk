@@ -156,6 +156,7 @@ export type {
   PaymentsRecurringFrequency,
   CheckoutBilling,
   CheckoutBuyer,
+  CheckoutAttribution,
   CheckoutFreeTrial,
   CheckoutItem,
   CheckoutItemRecurring,
