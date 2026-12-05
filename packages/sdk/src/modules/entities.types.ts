@@ -341,6 +341,43 @@ interface ServerEntityFields {
 }
 
 /**
+ * Signed links to the files stored in a record's file fields.
+ *
+ * When the app has file buckets enabled, a record read by ID with [`get()`](#get) can carry these links in `_file_links`. Records returned by list calls never carry them. Each link lasts 300 seconds. To make a new link for a file, call [`CreateFileSignedUrl()`](/developers/references/sdk/docs/type-aliases/integrations#createfilesignedurl).
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ *
+ * @example
+ * ```typescript
+ * // Show the link for a record's file field
+ * const invoice = await base44.entities.Invoice.get('invoice-123');
+ * const pdfLink = invoice._file_links?.fields.pdf;
+ * ```
+ */
+export interface EntityFileLinks {
+  /** ISO 8601 timestamp in UTC, ending in `Z`, when the links expire. */
+  expires_at: string;
+  /**
+   * Links keyed by the name of each entity field with `"format": "file"`. A single file field gives one link. An array field gives an array in the same order as the stored addresses, with `null` where no link was made.
+   */
+  fields: Record<string, string | (string | null)[]>;
+}
+
+/**
+ * Fields that the server can add to a record read by ID.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface EntityGetExtraFields {
+  /**
+   * Signed links to the record's files. Only present when the app has file buckets enabled and the record was read by ID. Records returned by list calls never carry it. Each link lasts 300 seconds.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  _file_links?: EntityFileLinks;
+}
+
+/**
  * Registry mapping entity names to their TypeScript types. The [`types generate`](/developers/references/cli/commands/types-generate) command fills this registry, then [`EntityRecord`](#entityrecord) adds server fields.
  */
 export interface EntityTypeRegistry {}
@@ -683,8 +720,10 @@ export interface EntityHandler<T = any> {
    *
    * Retrieves a specific record using its unique identifier.
    *
+   * When the app has file buckets enabled, the record can also carry `_file_links`, with signed links to the files in its file fields. File buckets are a developer preview.
+   *
    * @param id - The unique identifier of the record.
-   * @returns Promise resolving to the record.
+   * @returns Promise resolving to the record, with your entity's fields and the server fields. The properties listed here are the extra ones only this method can add.
    *
    * @example
    * ```typescript
@@ -692,8 +731,15 @@ export interface EntityHandler<T = any> {
    * const record = await base44.entities.MyEntity.get('entity-123');
    * console.log(record.name);
    * ```
+   *
+   * @example
+   * ```typescript
+   * // Read the signed link for a file field (requires file buckets)
+   * const invoice = await base44.entities.Invoice.get('invoice-123');
+   * const pdfLink = invoice._file_links?.fields.pdf;
+   * ```
    */
-  get(id: string): Promise<T>;
+  get(id: string): Promise<T & EntityGetExtraFields>;
 
   /**
    * Creates a new record.
