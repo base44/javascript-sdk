@@ -82,7 +82,8 @@ export async function POST(request: Request) {
     throw error; // missing/malformed keys: a 500. Base44 retries any non-2xx answer
   }
   switch (event.type) {
-    case "webhook.test.v1": return Response.json({ challenge: event.data.challenge }); // activates the endpoint
+    case "webhook.test.v1":
+    case "webhook.test.v2": return Response.json({ challenge: event.data.challenge }); // activates the endpoint
     case "app.deleted.v1": await forget(event.data.app_id); break;
   }
   return new Response(null, { status: 204 });
