@@ -1,4 +1,10 @@
-import type { Base44Client, EntityFileLinks, EntityHandler } from "../../src/index.js";
+import type {
+  Base44Client,
+  EntityFileLinks,
+  EntityHandler,
+  EntityPage,
+  EntityReadExtraFields,
+} from "../../src/index.js";
 
 declare const base44: Base44Client;
 
@@ -6,11 +12,12 @@ interface Invoice {
   id: string;
   title: string;
   pdf: string;
+  status: "paid" | "unpaid";
 }
 
 declare const invoices: EntityHandler<Invoice>;
 
-async function fileLinks() {
+async function fileLinksOnGet() {
   // A record read by ID keeps the user's own fields and can carry _file_links.
   const invoice = await invoices.get("invoice-123");
   const title: string = invoice.title;
@@ -25,11 +32,59 @@ async function fileLinks() {
   const anyRecord = await base44.entities.Anything.get("x");
   const anything: number = anyRecord.whatever;
 
-  // Lists don't carry _file_links.
-  const list = await invoices.filter({ title: "a" });
-  // @ts-expect-error list records have no _file_links
-  void list[0]._file_links;
-
   return [title, links, expires, link, typed, anything];
 }
-void fileLinks;
+void fileLinksOnGet;
+
+async function fileLinksOnLists() {
+  // Cursor list: each record keeps its fields and can carry _file_links.
+  const page = await invoices.list({ limit: 20 });
+  const first = page.items[0];
+  const pageTitle: string = first.title;
+  const pageLinks: EntityFileLinks | undefined = first._file_links;
+
+  // Cursor filter.
+  const filtered = await invoices.filter({ status: "paid" }, { limit: 20 });
+  const filteredLink: string | (string | null)[] | undefined = filtered.items[0]._file_links?.fields.pdf;
+
+  // Skip-style list and filter return arrays of records that can carry _file_links.
+  const arr = await invoices.list("-title", 10);
+  const arrLinks: EntityFileLinks | undefined = arr[0]._file_links;
+  const farr = await invoices.filter({ title: "a" });
+  const farrExpires: string | undefined = farr[0]._file_links?.expires_at;
+
+  // Selected fields still narrow the record, and _file_links stays available.
+  const picked = await invoices.list({ fields: ["title"], limit: 5 });
+  const pickedTitle: string = picked.items[0].title;
+  const pickedLinks: EntityFileLinks | undefined = picked.items[0]._file_links;
+  // @ts-expect-error unselected fields are not on the record
+  void picked.items[0].status;
+  const pickedArr = await invoices.filter({ status: "paid" }, "-title", 10, 0, ["title"]);
+  // @ts-expect-error unselected fields are not on the record
+  void pickedArr[0].pdf;
+
+  // User-typed variables still accept the results.
+  const typedPage: EntityPage<Invoice> = await invoices.list({ limit: 20 });
+  const typedArr: Invoice[] = await invoices.filter({ status: "paid" });
+  const typedPicked: Pick<Invoice, "title">[] = await invoices.list("-title", 10, 0, ["title"]);
+  const typedExtra: (Invoice & EntityReadExtraFields)[] = await invoices.list();
+
+  // Distinct values are not records and carry no _file_links.
+  const distinct = await invoices.list({ distinct: "status" });
+  const status: "paid" | "unpaid" = distinct.items[0];
+  // @ts-expect-error distinct values have no _file_links
+  void distinct.items[0]._file_links;
+
+  // Untyped handlers stay untyped.
+  const anyPage = await base44.entities.Anything.list({ limit: 1 });
+  const anyField: number = anyPage.items[0].whatever;
+  const anyArr = await base44.entities.Anything.filter({ a: 1 });
+  const anyArrField: string = anyArr[0].other;
+  const anyLinks: EntityFileLinks | undefined = anyArr[0]._file_links;
+
+  return [
+    pageTitle, pageLinks, filteredLink, arrLinks, farrExpires, pickedTitle, pickedLinks,
+    typedPage, typedArr, typedPicked, typedExtra, status, anyField, anyArrField, anyLinks,
+  ];
+}
+void fileLinksOnLists;

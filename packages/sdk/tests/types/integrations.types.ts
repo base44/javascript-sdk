@@ -39,11 +39,13 @@ async function fileBuckets(file: File) {
   await base44.integrations.Core.UploadPrivateFile({
     file,
     bucket: "invoices",
-    folder: "2026/Q3",
     data: { customer_id: "cus_123", nested: { paid: false } },
   });
 
-  const item = await base44.integrations.Core.UpdatePrivateFile({ file_uri: uri, folder: "2026/Q4" });
+  const item = await base44.integrations.Core.UpdatePrivateFile({ file_uri: uri, data: { status: "paid" } });
+  const itemBucket: string = item.bucket;
+  // @ts-expect-error UpdatePrivateFile requires data
+  await base44.integrations.Core.UpdatePrivateFile({ file_uri: uri });
   const size: number = item.size;
   const itemData: Record<string, unknown> = item.data;
 
@@ -52,17 +54,15 @@ async function fileBuckets(file: File) {
 
   const page = await base44.integrations.Core.ListPrivateFiles({
     bucket: "invoices",
-    include_subfolders: true,
     limit: 50,
+    cursor: "c1",
   });
   const next: string | null = page.next_cursor;
-  const foldersNext: string | null = page.folders_next_cursor;
-  const folderText: string | undefined = page.folders[0]?.folder;
   const firstUri: string | undefined = page.files[0]?.file_uri;
 
   // @ts-expect-error bucket is required to list files
-  await base44.integrations.Core.ListPrivateFiles({ folder: "2026" });
+  await base44.integrations.Core.ListPrivateFiles({ limit: 10 });
 
-  return [size, itemData, yes, next, foldersNext, folderText, firstUri];
+  return [size, itemData, itemBucket, yes, next, firstUri];
 }
 void fileBuckets;
