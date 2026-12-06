@@ -63,6 +63,13 @@ function openEnums(node) {
   if (Array.isArray(node.enum) && node.enum.every(value => typeof value === "string")) {
     copy.tsType = [...node.enum.map(value => JSON.stringify(value)), "(string & {})"].join(" | ");
   }
+  // A nested model's property titles would be exported as type aliases (`Id`), and a `$ref` property's
+  // description would be dropped unless the ref is wrapped.
+  if (copy.properties) {
+    copy.properties = Object.fromEntries(
+      Object.entries(copy.properties).map(([key, { title, $ref, ...rest }]) => [key, $ref ? { ...rest, allOf: [{ $ref }] } : rest]),
+    );
+  }
   return copy;
 }
 
@@ -78,6 +85,8 @@ for (const type of types) {
   const { $schema, $id, examples, ...schema } = await load(type);
   docs[type] = schema.description.replace(/^The `data` object of `[^`]+`\. /, "").replace(/\*\//g, "* /");
   if (deprecated[type]) schema.description += `\n\n@deprecated ${deprecated[type]}`;
+  // A nested model is exported too, and the docs build fails on an undocumented export.
+  for (const def of Object.values(schema.$defs ?? {})) def.description ??= `Part of the \`data\` of \`${type}\`.`;
   // The schemas are open so receivers ignore fields added later. A TypeScript interface accepts extra
   // fields anyway, so leave out the index signature that an open schema would get and keep property
   // typos a compile error.

@@ -1,4 +1,4 @@
-import type { WebhookEventMap, WebhookTestV1Data } from "./webhooks.events.generated.js";
+import type { WebhookEventMap, WebhookTestV1Data, WebhookTestV2Data } from "./webhooks.events.generated.js";
 
 export type * from "./webhooks.events.generated.js";
 
@@ -92,8 +92,11 @@ export interface VerifyEventOptions {
   toleranceSeconds?: number;
 }
 
-/** An event your callbacks receive. Every event except the `webhook.test.v1` test event, which `createHandler()` answers itself. */
-export type DeliveredWebhookEvent = Exclude<WebhookEvent, CloudEvent<"webhook.test.v1", WebhookTestV1Data>>;
+/** An event your callbacks receive. Every event except the test events (`webhook.test.v1`, `webhook.test.v2`), which `createHandler()` answers itself. */
+export type DeliveredWebhookEvent = Exclude<
+  WebhookEvent,
+  CloudEvent<"webhook.test.v1", WebhookTestV1Data> | CloudEvent<"webhook.test.v2", WebhookTestV2Data>
+>;
 
 /**
  * Handlers keyed by event type. Each handler receives the event narrowed to its type. The `unknown`
@@ -131,8 +134,8 @@ export interface CreateHandlerOptions extends VerifyEventOptions {
 /**
  * Webhooks module for receiving and verifying Base44's webhooks.
  *
- * Base44 sends your endpoint a signed event for each event type it selected, and a `webhook.test.v1`
- * event when you add the endpoint, to test it. `WebhookEventMap` lists every event type this version
+ * Base44 sends your endpoint a signed event for each event type it selected, and a test event
+ * (`webhook.test.v2`, or `webhook.test.v1` for some workspace endpoints) when you add the endpoint. `WebhookEventMap` lists every event type this version
  * knows, with the shape of its `data`. See the
  * [event types](https://docs.base44.com/developers/references/outbound-webhooks/get-started/event-types)
  * for what each one means.
@@ -157,8 +160,8 @@ export interface WebhooksModule {
    * its exact bytes. Nothing is parsed until the signature checks out.
    *
    * Unlike {@linkcode createHandler | createHandler()}, `verifyEvent()` doesn't answer the request for
-   * you. When you add an endpoint, Base44 sends it a `webhook.test.v1` event and activates the endpoint
-   * only if you answer with `{ "challenge": event.data.challenge }` within 5 seconds. Answer every
+   * you. When you add an endpoint, Base44 sends it a test event (`webhook.test.v2`, or `webhook.test.v1`
+   * for some workspace endpoints) and activates the endpoint only if you answer with `{ "challenge": event.data.challenge }` within 5 seconds. Answer every
    * other event with a 2xx, or Base44 retries it.
    *
    * @param body - The raw request body, as text or bytes.
@@ -185,6 +188,7 @@ export interface WebhooksModule {
    *
    *   switch (event.type) {
    *     case 'webhook.test.v1':
+   *     case 'webhook.test.v2':
    *       // Answer the test event so Base44 activates the endpoint
    *       return Response.json({ challenge: event.data.challenge });
    *     case 'app.deleted.v1':

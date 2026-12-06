@@ -158,9 +158,14 @@ describe("webhooks.createHandler", () => {
   };
   const probe = { endpoint_id: "e", workspace_id: "w", sent_at: "2026-09-01T10:15:30.123Z", challenge: "abc123" };
 
-  test("answers the activation probe without calling any callback", async () => {
+  const probeV2 = { endpoint_id: "e", tenant: { type: "partner_profile", id: "p" }, sent_at: "2026-09-01T10:15:30.123Z", challenge: "abc123" };
+
+  test.each([
+    ["webhook.test.v1", probe],
+    ["webhook.test.v2", probeV2],
+  ])("answers the %s activation probe without calling any callback", async (type, data) => {
     const onEvent = vi.fn(), onSuccess = vi.fn();
-    const response = await webhooks.createHandler({ publicKeys: known.wire, onEvent, onSuccess })(await request("webhook.test.v1", probe));
+    const response = await webhooks.createHandler({ publicKeys: known.wire, onEvent, onSuccess })(await request(type, data));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ challenge: "abc123" });
     expect(onEvent).not.toHaveBeenCalled();
