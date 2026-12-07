@@ -26,6 +26,11 @@ on:
         required: false
         default: false
         type: boolean
+      allow_alpha_events:
+        description: "Publish @base44/platform even if its webhook types include alpha events"
+        required: false
+        default: false
+        type: boolean
       notify_skills_repo:
         description: "Notify the skills repo about the release"
         required: false
@@ -85,6 +90,14 @@ jobs:
       - name: Build package
         run: npm run build -w ${{ env.PACKAGE_DIR }}
 
+      # An alpha webhook event isn't a public contract yet (the sync adds it, tagged @alpha). Fail the
+      # release, dry runs included, and name the events, unless allow_alpha_events says to ship them.
+      - name: Refuse alpha webhook events
+        if: github.event.inputs.package == 'platform'
+        env:
+          ALLOW: ${{ github.event.inputs.allow_alpha_events == 'true' && '--allow' || '' }}
+        run: npm run check:alpha-events -w ${{ env.PACKAGE_DIR }} -- $ALLOW
+
       - name: Check if version needs to be bumped
         id: check-version
         run: |
@@ -117,6 +130,7 @@ jobs:
           echo "Version: ${{ env.NEW_VERSION }}"
           echo "NPM tag: ${{ github.event.inputs.npm_tag }}"
           echo "Dry run: ${{ github.event.inputs.dry_run }}"
+          echo "Allow alpha events: ${{ github.event.inputs.allow_alpha_events }}"
 
       - name: Publish to NPM
         # Authenticates via npm trusted publishing (OIDC), so no NPM_TOKEN reaches
