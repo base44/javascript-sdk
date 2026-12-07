@@ -448,6 +448,101 @@ export interface ContactMessageCreatedV1Data {
    */
   message: ContactMessageSummary;
 }
+/**
+ * The `data` object of `agent_message.created.v1`. A message was sent to a Superagent.
+ */
+export interface AgentMessageCreatedV1Data {
+  /**
+   * The app the event is about.
+   */
+  app_id: string;
+  /**
+   * The workspace the app belongs to.
+   */
+  workspace_id: string;
+  /**
+   * Opaque platform id of the app's current owner.
+   */
+  owner_id: string;
+  /**
+   * The conversation the message belongs to.
+   */
+  conversation_id: string;
+  /**
+   * The message.
+   */
+  message: AgentMessage;
+}
+/**
+ * Part of the `data` of `agent_message.created.v1`.
+ */
+export interface AgentMessage {
+  /**
+   * The message. Matches `data.message.id` in the older agent webhooks.
+   */
+  id: string;
+  /**
+   * Who wrote it: the person or the agent.
+   */
+  role: "user" | "assistant" | (string & {});
+  /**
+   * The message text, empty when it has none. Personal data: what the person typed or the agent replied. Cut to fit 30,000 bytes in the JSON body; `content_truncated` says when. Read the conversation through the Superagents API for the full text.
+   */
+  content: string;
+  /**
+   * Whether `content` was cut.
+   */
+  content_truncated: boolean;
+  /**
+   * Files attached to the message.
+   */
+  file_urls: string[];
+  /**
+   * Where the message was sent from, such as `web`, `whatsapp` or `telegram`. Left out when unknown.
+   */
+  channel?: string | null;
+  /**
+   * When the message was saved (UTC).
+   */
+  created_at: string;
+}
+/**
+ * The `data` object of `agent_message.completed.v1`. A Superagent finished replying.
+ */
+export interface AgentMessageCompletedV1Data {
+  /**
+   * The app the event is about.
+   */
+  app_id: string;
+  /**
+   * The workspace the app belongs to.
+   */
+  workspace_id: string;
+  /**
+   * Opaque platform id of the app's current owner.
+   */
+  owner_id: string;
+  /**
+   * The conversation the reply belongs to.
+   */
+  conversation_id: string;
+  /**
+   * `completed`: the agent replied. `timed_out`: the turn ran out of time; `message` is the partial reply when there is one.
+   */
+  status: "completed" | "timed_out" | (string & {});
+  /**
+   * Why the turn timed out, when `status` is `timed_out`.
+   */
+  timeout_reason?: string;
+  /**
+   * The time limit that ran out, when `status` is `timed_out`.
+   */
+  timeout_seconds?: number;
+  /**
+   * The agent's reply. Left out when a timed-out turn wrote no reply.
+   */
+  message?: AgentMessage;
+}
 /** Every event type Base44 sends, mapped to the shape of its `data` object. */
 export interface WebhookEventMap {
   /** An app was created. */
@@ -478,13 +573,17 @@ export interface WebhookEventMap {
   "contact_request.created.v1": ContactRequestCreatedV1Data;
   /** A client sent a message in an existing contact request. */
   "contact_message.created.v1": ContactMessageCreatedV1Data;
+  /** A message was sent to a Superagent. */
+  "agent_message.created.v1": AgentMessageCreatedV1Data;
+  /** A Superagent finished replying. */
+  "agent_message.completed.v1": AgentMessageCompletedV1Data;
 }
 
 /** Every event type in {@link WebhookEventMap}, so events from a newer Base44 can be told apart at runtime. @internal */
-export const WEBHOOK_EVENT_TYPES = ["app.created.v1","app.published.v1","app.unpublished.v1","app.deleted.v1","app.restored.v1","webhook.test.v1","chat.turn_started.v1","chat.turn_ended.v1","credits.threshold_reached.v1","webhook.test.v2","contact_request.created.v1","contact_message.created.v1"] as const;
+export const WEBHOOK_EVENT_TYPES = ["app.created.v1","app.published.v1","app.unpublished.v1","app.deleted.v1","app.restored.v1","webhook.test.v1","chat.turn_started.v1","chat.turn_ended.v1","credits.threshold_reached.v1","webhook.test.v2","contact_request.created.v1","contact_message.created.v1","agent_message.created.v1","agent_message.completed.v1"] as const;
 
 /** Each event type's maturity: `alpha` ones are not a public contract yet; `public` ones are beta or ga. @internal */
-export const WEBHOOK_EVENT_MATURITY: Record<string, "alpha" | "public"> = {"app.created.v1":"public","app.published.v1":"public","app.unpublished.v1":"public","app.deleted.v1":"public","app.restored.v1":"public","webhook.test.v1":"public","chat.turn_started.v1":"public","chat.turn_ended.v1":"public","credits.threshold_reached.v1":"public","webhook.test.v2":"public","contact_request.created.v1":"public","contact_message.created.v1":"public"};
+export const WEBHOOK_EVENT_MATURITY: Record<string, "alpha" | "public"> = {"app.created.v1":"public","app.published.v1":"public","app.unpublished.v1":"public","app.deleted.v1":"public","app.restored.v1":"public","webhook.test.v1":"public","chat.turn_started.v1":"public","chat.turn_ended.v1":"public","credits.threshold_reached.v1":"public","webhook.test.v2":"public","contact_request.created.v1":"public","contact_message.created.v1":"public","agent_message.created.v1":"public","agent_message.completed.v1":"public"};
 
 /** The deprecation notice of each deprecated event type, for verifyEvent()'s warning. @internal */
 export const WEBHOOK_DEPRECATIONS: Partial<Record<string, string>> = {"webhook.test.v1":"Deprecated from 2026-12-14; use `webhook.test.v2`."};
