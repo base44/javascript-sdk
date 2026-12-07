@@ -80,6 +80,32 @@ function openEnums(node) {
   return copy;
 }
 
+// Events can share a nested model (`TenantType`), and each event's output declares it again. Keep the
+// first declaration of each name and drop a repeat; a repeat that differs is a conflict to resolve in
+// the schemas.
+const declared = new Map();
+function declarations(output, type) {
+  // Top-level blocks: an optional doc comment, then the `export` it documents.
+  const blocks = output.split(/\n(?=\/\*\*|export )/).reduce((all, piece) => {
+    if (all.length && all.at(-1).startsWith("/**") && !all.at(-1).includes("\nexport ")) all[all.length - 1] += `\n${piece}`;
+    else all.push(piece);
+    return all;
+  }, []);
+  return blocks
+    .filter(block => {
+      const [, name] = block.match(/^export (?:interface|type) (\w+)/m) ?? [];
+      if (!name) return true;
+      const shape = block.slice(block.indexOf("\nexport ") + 1).trim();
+      if (!declared.has(name)) return declared.set(name, { shape, type }), true;
+      if (declared.get(name).shape !== shape) {
+        throw new Error(`${type} and ${declared.get(name).type} both declare ${name}, differently`);
+      }
+      return false;
+    })
+    .join("\n")
+    .replace(/\n?$/, "\n");
+}
+
 // "app.created.v1" -> "AppCreatedV1Data"
 const dataName = type => type.split(/[._]/).map(part => part[0].toUpperCase() + part.slice(1)).join("") + "Data";
 
@@ -98,12 +124,13 @@ for (const type of types) {
   // The schemas are open so receivers ignore fields added later. A TypeScript interface accepts extra
   // fields anyway, so leave out the index signature that an open schema would get and keep property
   // typos a compile error.
-  body += await compile({ ...openEnums(schema), title: dataName(type) }, dataName(type), {
+  const output = await compile({ ...openEnums(schema), title: dataName(type) }, dataName(type), {
     bannerComment: "",
     additionalProperties: false,
     format: true,
     strictIndexSignatures: true,
   });
+  body += declarations(output, type);
 }
 body += `/** Every event type Base44 sends, mapped to the shape of its \`data\` object. */\nexport interface WebhookEventMap {\n`;
 for (const type of types) {
