@@ -335,8 +335,8 @@ export interface WebhookEventMap {
 /** Every event type in {@link WebhookEventMap}, so events from a newer Base44 can be told apart at runtime. @internal */
 export const WEBHOOK_EVENT_TYPES = ["app.created.v1","app.published.v1","app.unpublished.v1","app.deleted.v1","app.restored.v1","webhook.test.v1","chat.turn_started.v1","chat.turn_ended.v1","credits.threshold_reached.v1","webhook.test.v2"] as const;
 
-/** The maturity of each event type: `alpha` ones are not a public contract yet. @internal */
-export const WEBHOOK_EVENT_MATURITY: Record<string, "alpha" | "beta" | "ga"> = {"app.created.v1":"beta","app.published.v1":"beta","app.unpublished.v1":"beta","app.deleted.v1":"beta","app.restored.v1":"beta","webhook.test.v1":"beta","chat.turn_started.v1":"beta","chat.turn_ended.v1":"beta","credits.threshold_reached.v1":"beta","webhook.test.v2":"beta"};
+/** Each event type's maturity: `alpha` ones are not a public contract yet; `public` ones are beta or ga. @internal */
+export const WEBHOOK_EVENT_MATURITY: Record<string, "alpha" | "public"> = {"app.created.v1":"public","app.published.v1":"public","app.unpublished.v1":"public","app.deleted.v1":"public","app.restored.v1":"public","webhook.test.v1":"public","chat.turn_started.v1":"public","chat.turn_ended.v1":"public","credits.threshold_reached.v1":"public","webhook.test.v2":"public"};
 
 /** The deprecation notice of each deprecated event type, for verifyEvent()'s warning. @internal */
 export const WEBHOOK_DEPRECATIONS: Partial<Record<string, string>> = {"webhook.test.v1":"Deprecated from 2026-12-14; use `webhook.test.v2`."};

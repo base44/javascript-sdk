@@ -10,7 +10,7 @@
 // The notices are kept in scripts/webhook-deprecations.json, so an event that leaves the spec keeps its own.
 //
 // The event list is scripts/webhook-event-types.json: add a type there and rerun to pick up a new event.
-// scripts/webhook-event-maturity.json says which are alpha (both are kept by `npm run sync:webhooks`). An alpha
+// scripts/webhook-alpha-events.json says which are alpha (both are kept by `npm run sync:webhooks`). An alpha
 // event has no published schema: its schema is read from scripts/webhook-alpha-schemas/<type>.json instead,
 // and its types are tagged `@alpha`.
 //
@@ -46,8 +46,8 @@ async function readOpenapi() {
 const notesFile = path.join(here, "webhook-deprecations.json");
 const deprecated = deprecations(await readOpenapi(), JSON.parse(await readFile(notesFile, "utf8")));
 const types = JSON.parse(await readFile(path.join(here, "webhook-event-types.json"), "utf8"));
-const maturity = JSON.parse(await readFile(path.join(here, "webhook-event-maturity.json"), "utf8"));
-const isAlpha = type => maturity[type] === "alpha";
+const alphaTypes = JSON.parse(await readFile(path.join(here, "webhook-alpha-events.json"), "utf8"));
+const isAlpha = type => alphaTypes.includes(type);
 const ALPHA_NOTE = "Alpha: Base44 sends this event, but it isn't a public contract yet and may change or be removed without notice.";
 
 async function load(type) {
@@ -144,10 +144,10 @@ for (const type of types) {
 }
 body += "}\n";
 body += `\n/** Every event type in {@link WebhookEventMap}, so events from a newer Base44 can be told apart at runtime. @internal */\nexport const WEBHOOK_EVENT_TYPES = ${JSON.stringify(types)} as const;\n`;
-const missing = types.filter(type => !maturity[type]);
-if (missing.length) throw new Error(`No maturity for ${missing.join(", ")} in scripts/webhook-event-maturity.json; run \`npm run sync:webhooks\``);
-const maturityOf = Object.fromEntries(types.map(type => [type, maturity[type]]));
-body += `\n/** The maturity of each event type: \`alpha\` ones are not a public contract yet. @internal */\nexport const WEBHOOK_EVENT_MATURITY: Record<string, "alpha" | "beta" | "ga"> = ${JSON.stringify(maturityOf)};\n`;
+const unlisted = alphaTypes.filter(type => !types.includes(type));
+if (unlisted.length) throw new Error(`${unlisted.join(", ")}: alpha in scripts/webhook-alpha-events.json, but not in webhook-event-types.json`);
+const maturityOf = Object.fromEntries(types.map(type => [type, isAlpha(type) ? "alpha" : "public"]));
+body += `\n/** Each event type's maturity: \`alpha\` ones are not a public contract yet; \`public\` ones are beta or ga. @internal */\nexport const WEBHOOK_EVENT_MATURITY: Record<string, "alpha" | "public"> = ${JSON.stringify(maturityOf)};\n`;
 body += `\n/** The deprecation notice of each deprecated event type, for verifyEvent()'s warning. @internal */\nexport const WEBHOOK_DEPRECATIONS: Partial<Record<string, string>> = ${JSON.stringify(deprecated)};\n`;
 
 await writeFile(out, body);
