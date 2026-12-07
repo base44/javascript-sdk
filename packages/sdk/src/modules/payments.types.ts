@@ -143,7 +143,7 @@ export interface CreateCheckoutParams {
   metadata?: Record<string, string>;
   /** Key that makes retries return the same checkout instead of creating another, 1 to 200 characters. Not supported for Base44 Payments or PayPal subscriptions. */
   idempotency_key?: string;
-  /** How the buyer pays. Defaults to `'redirect'`. PayPal apps must pass `'embedded'`. */
+  /** How the buyer pays. Defaults to `'redirect'`. PayPal apps must pass `'embedded'`. Base44 Payments supports `'embedded'` for one-time payments only and rejects it for subscriptions with [`presentation_not_supported`](#paymentserrorcode). */
   presentation?: CheckoutPresentation;
   /**
    * Shipping address and fee. Allowed only when at least one item is `shippable`. Supported for PayPal one-time checkouts. Base44 Payments (Wix) embedded checkouts take `amount` and reject `address`. Other providers and subscriptions reject it with [`invalid_request`](#paymentserrorcode).
@@ -452,7 +452,9 @@ export interface MountCheckoutOptions {
   /** Called when the buyer closes the PayPal window without paying, or when a Base44 Payments payment doesn't go through, a declined one included. The buyer can try again: PayPal's button stays mounted, and for Base44 Payments call `pay()` again. */
   onCancel?: () => void;
   /**
-   * Called when a PayPal or Base44 Payments checkout fails after it's mounted. PayPal's button stays mounted so the buyer can try again. For Base44 Payments, `pay()` does nothing after this, since the payment element refuses another payment, so create a new checkout and mount it. For PayPal this includes a declined payment with the [`payment_declined`](#paymentserrorcode) code. If it keeps failing with `payment_declined`, create a new checkout and mount it. A declined Base44 Payments payment calls `onCancel` instead. Stripe shows its own errors inside the checkout.
+   * Called when a PayPal or Base44 Payments checkout fails after it's mounted. PayPal's button stays mounted so the buyer can try again. For PayPal this includes a declined payment with the [`payment_declined`](#paymentserrorcode) code. If it keeps failing with `payment_declined`, create a new checkout and mount it. Stripe shows its own errors inside the checkout.
+   *
+   * For Base44 Payments, `pay()` does nothing after this, and a declined payment calls `onCancel` instead. When the Wix Payment Element fails, nothing was charged, so create a new checkout and mount it. When completing the checkout fails, the buyer has already paid and the SDK has already tried 3 times. Don't ask the buyer to pay again. Confirm the payment later with [`completeCheckout()`](#completecheckout), or with [`listPurchases()`](#listpurchases) in a backend function.
    *
    * The error is a `Base44Error` when completing the checkout fails, or the provider's own error object when the PayPal window or the Wix Payment Element fails.
    */
@@ -512,7 +514,7 @@ export interface CheckoutMount {
   /**
    * Base44 Payments only. Pays with what the buyer entered in the payment element. Call it from your own Pay button's click handler, synchronously and before any `await`, so the payment can open any window it needs.
    *
-   * When the payment succeeds, the SDK calls {@linkcode PaymentsModule.completeCheckout | completeCheckout()} and then `onComplete`. Otherwise it calls `onCancel` or `onError`. It does nothing while the element isn't ready, while a payment is in progress, or after a payment succeeded or failed, so a second click can't charge twice.
+   * When the payment succeeds, the SDK calls {@linkcode PaymentsModule.completeCheckout | completeCheckout()}, up to 3 times if the request fails, and then `onComplete`. Otherwise it calls `onCancel` or `onError`. It does nothing while the element isn't ready, while a payment is in progress, or after a payment succeeded or failed, so a second click can't charge twice.
    *
    * @returns Promise resolving once the payment and its callbacks finish. It never rejects.
    */
@@ -536,7 +538,7 @@ export interface CheckoutMount {
  * | | Stripe | PayPal | Base44 Payments |
  * | :- | :- | :- | :- |
  * | Redirect checkout | Yes | No | Yes |
- * | Embedded checkout | Yes | Yes, required | Yes |
+ * | Embedded checkout | Yes | Yes, required | Yes, one-time payments only |
  * | Refunds | Yes | Yes | Yes |
  * | Subscription cancellation | Yes, now or at period end | Yes, now only | Yes, now or at period end |
  * | Subscription pause and resume | Yes | Yes | Yes |
@@ -641,6 +643,7 @@ export interface PaymentsModule {
    *     onReadyChange: (ready) => (payButton.disabled = !ready),
    *     onComplete: () => navigate('/thank-you'),
    *     onCancel: () => (payButton.disabled = false),
+   *     onError: () => setError('The payment could not be completed.'),
    *   }
    * );
    *
@@ -684,7 +687,7 @@ export interface PaymentsModule {
    *
    * When you use {@linkcode mountCheckout | mountCheckout()}, it calls this for you. Call it directly only if you render your own PayPal button. Calling it again for the same checkout returns the same result.
    *
-   * Only PayPal and embedded Base44 Payments checkouts need completing. Other checkouts reject with [`complete_not_supported`](#paymentserrorcode).
+   * Only PayPal and embedded Base44 Payments checkouts need completing. Stripe checkouts reject with [`complete_not_supported`](#paymentserrorcode), and Base44 Payments redirect checkouts with [`checkout_not_found`](#paymentserrorcode).
    *
    * To complete the checkout from a backend function instead, use [`completeCheckout()`](#service-role-methods) with the service role.
    *
@@ -822,7 +825,7 @@ export interface ServiceRolePaymentsModule {
    *
    * Use it when you render your own PayPal button and its `onApprove` handler sends the checkout ID to your backend. Calling it again for the same checkout returns the same result.
    *
-   * Only PayPal and embedded Base44 Payments checkouts need completing. Other checkouts reject with [`complete_not_supported`](#paymentserrorcode).
+   * Only PayPal and embedded Base44 Payments checkouts need completing. Stripe checkouts reject with [`complete_not_supported`](#paymentserrorcode), and Base44 Payments redirect checkouts with [`checkout_not_found`](#paymentserrorcode).
    *
    * @param checkoutId - The `checkout_id` from {@linkcode createCheckout | createCheckout()}.
    * @returns Promise resolving to the checkout's payment status.

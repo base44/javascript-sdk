@@ -457,6 +457,25 @@ function wixVisitorAccessToken(clientId: string): WixGetAccessToken {
   };
 }
 
+// The buyer has paid by now, so a network or server failure is tried again before onError.
+const COMPLETE_RETRY_DELAYS_MS = [1_000, 2_000];
+
+async function completePaidCheckout(
+  complete: () => Promise<CompleteCheckoutResult>
+): Promise<CompleteCheckoutResult> {
+  for (const delay of COMPLETE_RETRY_DELAYS_MS) {
+    try {
+      return await complete();
+    } catch (error) {
+      const status = (error as { status?: unknown } | null)?.status;
+      // A 4xx is the backend's answer about this checkout, which asking again won't change.
+      if (typeof status === "number" && status >= 400 && status < 500) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  return complete();
+}
+
 async function mountWix(
   element: CheckoutElement,
   scriptUrl: string,
@@ -522,7 +541,7 @@ async function mountWix(
           }
           finished = true;
           // Runs even after destroy(), so a paid order is still completed.
-          const result = await deps.completeCheckout(checkoutId);
+          const result = await completePaidCheckout(() => deps.completeCheckout(checkoutId));
           notify(() => options.onComplete?.(result));
         })
         .catch((error: unknown) => {

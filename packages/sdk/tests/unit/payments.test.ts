@@ -993,7 +993,7 @@ describe("mountCheckout", () => {
 
     test("doesn't charge again when completing the checkout fails after the payment", async () => {
       const { element, ready } = installWix();
-      const failure = new Error("network");
+      const failure = Object.assign(new Error("closed"), { status: 409 });
       completeCheckout.mockRejectedValue(failure);
       const onError = vi.fn();
       const mount = await mountCheckout(container as any, wixCheckout(), { onError }, deps());
@@ -1003,7 +1003,55 @@ describe("mountCheckout", () => {
       await mount.pay!();
 
       expect(onError).toHaveBeenCalledWith(failure);
+      expect(completeCheckout).toHaveBeenCalledTimes(1);
       expect(element.confirmPayment).toHaveBeenCalledTimes(1);
+    });
+
+    test("tries completing a paid checkout again after a network or server failure", async () => {
+      vi.useFakeTimers();
+      try {
+        const { ready } = installWix();
+        const result = { checkout_id: "ORDER1", status: "paid" };
+        completeCheckout
+          .mockRejectedValueOnce(new Error("network"))
+          .mockRejectedValueOnce(Object.assign(new Error("unavailable"), { status: 502 }))
+          .mockResolvedValueOnce(result);
+        const onComplete = vi.fn();
+        const onError = vi.fn();
+        const mount = await mountCheckout(container as any, wixCheckout(), { onComplete, onError }, deps());
+        ready();
+
+        const paying = mount.pay!();
+        await vi.runAllTimersAsync();
+        await paying;
+
+        expect(completeCheckout).toHaveBeenCalledTimes(3);
+        expect(onComplete).toHaveBeenCalledWith(result);
+        expect(onError).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    test("reports a paid checkout that still can't be completed after three tries", async () => {
+      vi.useFakeTimers();
+      try {
+        const { ready } = installWix();
+        const failure = new Error("network");
+        completeCheckout.mockRejectedValue(failure);
+        const onError = vi.fn();
+        const mount = await mountCheckout(container as any, wixCheckout(), { onError }, deps());
+        ready();
+
+        const paying = mount.pay!();
+        await vi.runAllTimersAsync();
+        await paying;
+
+        expect(completeCheckout).toHaveBeenCalledTimes(3);
+        expect(onError).toHaveBeenCalledWith(failure);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     test("reports a canceled payment and lets the buyer try again", async () => {
