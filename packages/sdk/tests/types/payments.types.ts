@@ -64,6 +64,9 @@ base44.payments.listPurchases({ buyer_email: "buyer@example.com" });
 const billing: CheckoutBilling = { address: { name: "Ada Lovelace", line1: "1 Main St", country: "US" } };
 base44.asServiceRole.payments.createCheckout({ items: [], success_path: "/thank-you", presentation: "embedded", billing });
 
+// @ts-expect-error Billing needs an address, as the backend requires one.
+base44.asServiceRole.payments.createCheckout({ items: [], success_path: "/thank-you", billing: {} });
+
 // @ts-expect-error A billing address needs a name, like a shipping address.
 base44.asServiceRole.payments.createCheckout({ items: [], success_path: "/thank-you", billing: { address: { line1: "1 Main St", country: "US" } } });
 

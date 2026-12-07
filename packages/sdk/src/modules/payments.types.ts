@@ -105,7 +105,7 @@ export interface ShippingAddress {
 export interface CheckoutShipping {
   /** Address your app collected. Omit it to let the provider ask the buyer. */
   address?: ShippingAddress;
-  /** Shipping fee as an integer in minor units, added to the total. Omit it for free shipping. PayPal shows it to the buyer as its own shipping line. The Base44 Payments (Wix) payment element shows no order or charge breakdown, so show the fee in your app. */
+  /** Shipping fee as an integer in minor units, added to the total. Omit it for free shipping. PayPal shows it to the buyer as its own shipping line. The Base44 Payments checkout shows no order or charge breakdown, so show the fee in your app. */
   amount?: number;
 }
 
@@ -114,7 +114,7 @@ export interface CheckoutShipping {
  */
 export interface CheckoutBilling {
   /** Buyer's billing address. */
-  address?: ShippingAddress;
+  address: ShippingAddress;
 }
 
 /**
@@ -146,25 +146,25 @@ export interface CreateCheckoutParams {
   /** How the buyer pays. Defaults to `'redirect'`. PayPal apps must pass `'embedded'`. Base44 Payments supports `'embedded'` for one-time payments only and rejects it for subscriptions with [`presentation_not_supported`](#paymentserrorcode). */
   presentation?: CheckoutPresentation;
   /**
-   * Shipping address and fee. Allowed only when at least one item is `shippable`. Supported for PayPal one-time checkouts. Base44 Payments (Wix) embedded checkouts take `amount` and reject `address`. Other providers and subscriptions reject it with [`invalid_request`](#paymentserrorcode).
+   * Shipping address and fee. Allowed only when at least one item is `shippable`. Supported for PayPal one-time checkouts. Base44 Payments embedded checkouts take `amount` and reject `address`. Other providers and subscriptions reject it with [`invalid_request`](#paymentserrorcode).
    *
    * Compute the fee in a backend function, never in the browser. When the fee depends on the address, such as by distance or zone, collect the address in your app and pass it in `address`. PayPal shows the address to the buyer locked, so the order ships to the address you computed the fee for. When the fee doesn't depend on the address, pass only `amount` and PayPal asks the buyer for the address.
    */
   shipping?: CheckoutShipping;
   /**
-   * Buyer's billing address. Supported only by Base44 Payments (Wix) embedded checkouts; other providers reject it with [`invalid_request`](#paymentserrorcode).
+   * Buyer's billing address. Supported only by Base44 Payments embedded checkouts; other providers reject it with [`invalid_request`](#paymentserrorcode).
    */
   billing?: CheckoutBilling;
   /**
-   * Tax as an integer in minor units, added to the total. Must be `0` or more, and `0` is the same as not setting it. Supported only by Base44 Payments (Wix) embedded checkouts. Other providers reject it with [`invalid_request`](#paymentserrorcode).
+   * Tax as an integer in minor units, added to the total. Must be `0` or more, and `0` is the same as not setting it. Supported only by Base44 Payments embedded checkouts. Other providers reject it with [`invalid_request`](#paymentserrorcode).
    *
-   * Compute the tax in a backend function, never in the browser. The Base44 Payments (Wix) payment element shows no order or charge breakdown, so show the tax in your app.
+   * Compute the tax in a backend function, never in the browser. The Base44 Payments checkout shows no order or charge breakdown, so show the tax in your app.
    */
   tax?: number;
   /**
-   * Discount as an integer in minor units, subtracted from the total. Must be `0` or more, and `0` is the same as not setting it. Supported for PayPal one-time checkouts and Base44 Payments (Wix) embedded checkouts. Other providers and subscriptions reject it with [`invalid_request`](#paymentserrorcode).
+   * Discount as an integer in minor units, subtracted from the total. Must be `0` or more, and `0` is the same as not setting it. Supported for PayPal one-time checkouts and Base44 Payments embedded checkouts. Other providers and subscriptions reject it with [`invalid_request`](#paymentserrorcode).
    *
-   * For PayPal, the discount must be less than the items' total. For Base44 Payments, it must be less than the items' total plus shipping and tax. Compute the discount in a backend function, never in the browser. PayPal shows the discount to the buyer as its own line. The Base44 Payments (Wix) payment element shows no order or charge breakdown, so show the discount in your app.
+   * For PayPal, the discount must be less than the items' total. For Base44 Payments, it must be less than the items' total plus shipping and tax. Compute the discount in a backend function, never in the browser. PayPal shows the discount to the buyer as its own line. The Base44 Payments checkout shows no order or charge breakdown, so show the discount in your app.
    */
   discount?: number;
   /**
@@ -449,7 +449,7 @@ export interface MountCheckoutOptions {
    * Stripe doesn't call this. After a Stripe payment, the buyer returns to the checkout's `success_path` with a `session_id` query parameter. That parameter is the `checkout_id`. Show the result there with [`listPurchases()`](#listpurchases).
    */
   onComplete?: (result: CompleteCheckoutResult) => void;
-  /** Called when the buyer closes the PayPal window without paying, or when a Base44 Payments payment doesn't go through, a declined one included. The buyer can try again: PayPal's button stays mounted, and for Base44 Payments call `pay()` again. */
+  /** Called when the buyer closes the PayPal window without paying, or when a Base44 Payments payment doesn't go through, a declined one included. The buyer can try again. PayPal's button stays mounted, and for Base44 Payments call `pay()` again. */
   onCancel?: () => void;
   /**
    * Called when a PayPal or Base44 Payments checkout fails after it's mounted. PayPal's button stays mounted so the buyer can try again. For PayPal this includes a declined payment with the [`payment_declined`](#paymentserrorcode) code. If it keeps failing with `payment_declined`, create a new checkout and mount it. Stripe shows its own errors inside the checkout.
@@ -509,7 +509,7 @@ export interface PayPalCheckoutOnClick {
 export interface CheckoutMount {
   /** Removes the checkout from the page. Call it when the component that holds it unmounts. For Stripe, mounting another checkout destroys this one for you. */
   destroy: () => void;
-  /** Grays out the PayPal button and ignores clicks, for example until a required form is filled in. After a payment completes the button stays off, so `setDisabled(false)` can't start a second payment. Stripe and Base44 Payments ignore it: Base44 Payments uses your own button, so disable that instead. */
+  /** Grays out the PayPal button and ignores clicks, for example until a required form is filled in. After a payment completes the button stays off, so `setDisabled(false)` can't start a second payment. Stripe and Base44 Payments ignore it. Base44 Payments uses your own button, so disable that instead. */
   setDisabled: (disabled: boolean) => void;
   /**
    * Base44 Payments only. Pays with what the buyer entered in the payment element. Call it from your own Pay button's click handler, synchronously and before any `await`, so the payment can open any window it needs.
