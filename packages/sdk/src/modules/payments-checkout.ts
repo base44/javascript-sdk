@@ -508,14 +508,22 @@ async function mountWix(
       console.error("[Base44 SDK] A mountCheckout() callback threw", error);
     }
   };
+  // Readiness is reported only once the app holds the mount, so a Pay button it enables can call pay().
+  let held = false;
+  let reported = false;
+  const reportReady = () => {
+    if (!held || ready === reported) return;
+    reported = ready;
+    notify(() => options.onReadyChange?.(ready));
+  };
   paymentElement.on("ready", () => {
     ready = true;
-    notify(() => options.onReadyChange?.(true));
+    reportReady();
   });
   // The element fires ready again once it recovers.
   paymentElement.on("loaderror", () => {
     ready = false;
-    notify(() => options.onReadyChange?.(false));
+    reportReady();
   });
 
   const box = document.createElement("div");
@@ -527,6 +535,11 @@ async function mountWix(
     paymentElement.destroy();
     throw error;
   }
+  // A task, not a microtask, so the app's await of mountCheckout() has resumed by then.
+  setTimeout(() => {
+    held = true;
+    reportReady();
+  });
 
   return {
     pay() {

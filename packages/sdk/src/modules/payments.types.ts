@@ -460,7 +460,7 @@ export interface MountCheckoutOptions {
    */
   onError?: (error: unknown) => void;
   /**
-   * Base44 Payments only. Called with `true` when the payment element can take a payment, and with `false` if it stops loading. It can be called again with `true` once the element recovers. Enable your Pay button only while it's ready.
+   * Base44 Payments only. Called with `true` when the payment element can take a payment, and with `false` if it stops loading. It's first called after `mountCheckout()` resolves, so the mount is yours by the time your Pay button turns on. It can be called again with `true` once the element recovers. Enable your Pay button only while it's ready.
    */
   onReadyChange?: (ready: boolean) => void;
 }

@@ -949,6 +949,7 @@ describe("mountCheckout", () => {
       const { element, ready, loadError } = installWix();
       const onReadyChange = vi.fn();
       const mount = await mountCheckout(container as any, wixCheckout(), { onReadyChange }, deps());
+      await flush();
 
       await mount.pay!();
       expect(element.confirmPayment).not.toHaveBeenCalled();
@@ -959,6 +960,18 @@ describe("mountCheckout", () => {
       expect(element.confirmPayment).not.toHaveBeenCalled();
       ready();
       expect(onReadyChange.mock.calls).toEqual([[true], [false], [true]]);
+    });
+
+    test("reports a ready that came during mount only once the app holds the mount", async () => {
+      const { element, ready } = installWix();
+      element.mount.mockImplementation(async () => ready());
+      const onReadyChange = vi.fn();
+
+      await mountCheckout(container as any, wixCheckout(), { onReadyChange }, deps());
+      expect(onReadyChange).not.toHaveBeenCalled();
+      await flush();
+
+      expect(onReadyChange.mock.calls).toEqual([[true]]);
     });
 
     test("rejects and cleans up when the element fails to mount", async () => {
@@ -1052,6 +1065,23 @@ describe("mountCheckout", () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    test("completes a payment that succeeds after destroy(), without calling back", async () => {
+      let succeed!: (result: { status: "succeeded" }) => void;
+      const { ready } = installWix(vi.fn(() => new Promise((resolve) => (succeed = resolve))));
+      completeCheckout.mockResolvedValue({ checkout_id: "ORDER1", status: "paid" });
+      const onComplete = vi.fn();
+      const mount = await mountCheckout(container as any, wixCheckout(), { onComplete }, deps());
+      ready();
+
+      const paying = mount.pay!();
+      mount.destroy();
+      succeed({ status: "succeeded" });
+      await paying;
+
+      expect(completeCheckout).toHaveBeenCalledWith("ORDER1");
+      expect(onComplete).not.toHaveBeenCalled();
     });
 
     test("reports a canceled payment and lets the buyer try again", async () => {
