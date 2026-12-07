@@ -8,5 +8,7 @@
   "chat.turn_started.v1",
   "chat.turn_ended.v1",
   "credits.threshold_reached.v1",
-  "webhook.test.v2"
+  "webhook.test.v2",
+  "contact_request.created.v1",
+  "contact_message.created.v1"
 ]

@@ -304,6 +304,150 @@ export interface WebhookTestTenant {
    */
   id: string;
 }
+/**
+ * A client sent the partner a new contact request. `message` is the client's project brief.
+ */
+export interface ContactRequestCreatedV1Data {
+  /**
+   * The partner profile the client contacted.
+   */
+  partner_profile_id: string;
+  /**
+   * The contact request, as of this event.
+   */
+  contact_request: ContactRequestSummary;
+  /**
+   * The client's message.
+   */
+  message: ContactMessageSummary;
+}
+/**
+ * Part of the `data` of `contact_request.created.v1`.
+ */
+export interface ContactRequestSummary {
+  /**
+   * The contact request's id. The same lead keeps it in every event.
+   */
+  id: string;
+  /**
+   * The pipeline status the partner set. New values may be added; handle ones you don't know.
+   */
+  status: "new_lead" | "in_progress" | "completed" | "archived" | (string & {});
+  /**
+   * The client's name. Personal data.
+   */
+  client_name: string;
+  /**
+   * The client's email. Personal data.
+   */
+  client_email: string;
+  /**
+   * The phone number the client gave, if any. Personal data.
+   */
+  phone_number?: string | null;
+  /**
+   * Whether the client wants help with an existing project or a new one.
+   */
+  project_type: "existing_project" | "new_project" | (string & {});
+  /**
+   * The services the client asked for.
+   */
+  services: string[];
+  /**
+   * The budget range the client picked, if any.
+   */
+  budget?: string | null;
+  /**
+   * The client's Base44 app the request is about, if any.
+   */
+  app_id?: string | null;
+  /**
+   * That app's name.
+   */
+  app_name?: string | null;
+  /**
+   * A URL of the client's app, if they gave one.
+   */
+  application_url?: string | null;
+  /**
+   * The Base44 app the partner linked to this lead, if any.
+   */
+  linked_app_id?: string | null;
+  /**
+   * That app's name.
+   */
+  linked_app_name?: string | null;
+  /**
+   * The app the client gave the partner editor access to, if any.
+   */
+  granted_app_id?: string | null;
+  /**
+   * That app's name.
+   */
+  granted_app_name?: string | null;
+  /**
+   * When the client sent the request (UTC).
+   */
+  created_date: string;
+  /**
+   * When the request last changed (UTC).
+   */
+  updated_date?: string | null;
+}
+/**
+ * Part of the `data` of `contact_request.created.v1`.
+ */
+export interface ContactMessageSummary {
+  /**
+   * The message's id. The request's first message is `<contact request id>:original`.
+   */
+  id: string;
+  /**
+   * The contact request the message belongs to.
+   */
+  contact_request_id: string;
+  /**
+   * Who sent it. Only client messages are sent today.
+   */
+  sender_type: "client" | "partner" | (string & {});
+  /**
+   * The message text. Personal data.
+   */
+  body: string;
+  /**
+   * A link to the attached file, if any.
+   */
+  attachment_url?: string | null;
+  /**
+   * The attached file's name.
+   */
+  attachment_name?: string | null;
+  /**
+   * When it was sent (UTC).
+   */
+  created_date?: string | null;
+  /**
+   * Whether it is the request's first message, the client's project brief.
+   */
+  is_initial: boolean;
+}
+/**
+ * A client sent a message in an existing contact request.
+ */
+export interface ContactMessageCreatedV1Data {
+  /**
+   * The partner profile the client contacted.
+   */
+  partner_profile_id: string;
+  /**
+   * The contact request, as of this event.
+   */
+  contact_request: ContactRequestSummary;
+  /**
+   * The client's message.
+   */
+  message: ContactMessageSummary;
+}
 /** Every event type Base44 sends, mapped to the shape of its `data` object. */
 export interface WebhookEventMap {
   /** An app was created. */
@@ -330,13 +474,17 @@ export interface WebhookEventMap {
   "credits.threshold_reached.v1": CreditsThresholdReachedV1Data;
   /** Carries no domain data — its only job is to be verifiable and echoed. */
   "webhook.test.v2": WebhookTestV2Data;
+  /** A client sent the partner a new contact request. `message` is the client's project brief. */
+  "contact_request.created.v1": ContactRequestCreatedV1Data;
+  /** A client sent a message in an existing contact request. */
+  "contact_message.created.v1": ContactMessageCreatedV1Data;
 }
 
 /** Every event type in {@link WebhookEventMap}, so events from a newer Base44 can be told apart at runtime. @internal */
-export const WEBHOOK_EVENT_TYPES = ["app.created.v1","app.published.v1","app.unpublished.v1","app.deleted.v1","app.restored.v1","webhook.test.v1","chat.turn_started.v1","chat.turn_ended.v1","credits.threshold_reached.v1","webhook.test.v2"] as const;
+export const WEBHOOK_EVENT_TYPES = ["app.created.v1","app.published.v1","app.unpublished.v1","app.deleted.v1","app.restored.v1","webhook.test.v1","chat.turn_started.v1","chat.turn_ended.v1","credits.threshold_reached.v1","webhook.test.v2","contact_request.created.v1","contact_message.created.v1"] as const;
 
 /** Each event type's maturity: `alpha` ones are not a public contract yet; `public` ones are beta or ga. @internal */
-export const WEBHOOK_EVENT_MATURITY: Record<string, "alpha" | "public"> = {"app.created.v1":"public","app.published.v1":"public","app.unpublished.v1":"public","app.deleted.v1":"public","app.restored.v1":"public","webhook.test.v1":"public","chat.turn_started.v1":"public","chat.turn_ended.v1":"public","credits.threshold_reached.v1":"public","webhook.test.v2":"public"};
+export const WEBHOOK_EVENT_MATURITY: Record<string, "alpha" | "public"> = {"app.created.v1":"public","app.published.v1":"public","app.unpublished.v1":"public","app.deleted.v1":"public","app.restored.v1":"public","webhook.test.v1":"public","chat.turn_started.v1":"public","chat.turn_ended.v1":"public","credits.threshold_reached.v1":"public","webhook.test.v2":"public","contact_request.created.v1":"public","contact_message.created.v1":"public"};
 
 /** The deprecation notice of each deprecated event type, for verifyEvent()'s warning. @internal */
 export const WEBHOOK_DEPRECATIONS: Partial<Record<string, string>> = {"webhook.test.v1":"Deprecated from 2026-12-14; use `webhook.test.v2`."};
