@@ -55,6 +55,9 @@ signing keys:
 - An **app endpoint** can select only the `app.*` and `chat.*` event types, and receives them for
   that app only. Verify it with the app's own key set,
   `https://app.base44.com/api/v1/outbound-webhooks/apps/{app_id}/keys`.
+- A **Superagent endpoint** is an app endpoint the Superagent registers as its own. It receives
+  only the agent's `agent_message.created.v1` and `agent_message.completed.v1` events, which no
+  other endpoint can select. Verify it with the app key set, using the agent's ID as `{app_id}`.
 - A **partner profile endpoint** receives the partner's `contact_request.created.v1` and
   `contact_message.created.v1` events. Verify it with the profile's key set,
   `https://app.base44.com/api/v1/outbound-webhooks/partner-profiles/{partner_profile_id}/keys`.

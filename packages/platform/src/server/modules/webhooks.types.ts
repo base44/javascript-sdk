@@ -89,8 +89,9 @@ export interface VerifyEventOptions {
    * Public keys of the workspace, app, or partner profile that owns the endpoint.
    *
    * A workspace's endpoint verifies with the workspace's key set, even for events about one of its
-   * apps. An app's endpoint verifies with the app's own key set, and a partner profile's endpoint with
-   * the profile's. Each set is served without authentication, at
+   * apps. An app's endpoint verifies with the app's own key set, and so does a Superagent's endpoint,
+   * with the agent's ID as the app ID. A partner profile's endpoint verifies with the profile's. Each
+   * set is served without authentication, at
    * `https://app.base44.com/api/v1/outbound-webhooks/workspaces/<workspace ID>/keys`,
    * `https://app.base44.com/api/v1/outbound-webhooks/apps/<app ID>/keys`, and
    * `https://app.base44.com/api/v1/outbound-webhooks/partner-profiles/<partner profile ID>/keys`.
@@ -155,6 +156,8 @@ export interface CreateHandlerOptions extends VerifyEventOptions {
  *
  * - **Workspace endpoint**: Receives the workspace's events, including those about any of its apps.
  * - **App endpoint**: Receives only the `app.*` and `chat.*` event types, and only for that app.
+ * - **Superagent endpoint**: An endpoint a Superagent registers as its own. Receives only the
+ *   `agent_message.*` event types, for that agent's messages. No other endpoint can select them.
  * - **Partner profile endpoint**: Receives only the partner's `contact_request.*` and
  *   `contact_message.*` event types.
  *
