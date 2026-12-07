@@ -102,13 +102,14 @@ export interface AiGatewayModuleConfig {
  *
  * ## 3D models
  *
- * The gateway also serves a 3D model endpoint, `/3d-models`, so you can turn a
+ * The gateway also serves 3D model endpoints, `/3d-models`, so you can turn a
  * text prompt or an image of one object into a textured 3D model. OpenAI has no
  * 3D endpoint, so the request format is Base44's own. 3D generation is
- * synchronous. The request returns the stored GLB file's `url` once the model is
- * ready, which usually takes one to three minutes. Pass `'automatic'` or pin
- * `'hunyuan_3d_v3_1_pro'`, which `automatic` always uses. For request options,
- * the model list, and limits, see
+ * asynchronous. `POST /3d-models` returns a job, and you check
+ * `GET /3d-models/{id}` until its status is `completed` or `failed`, which
+ * usually takes 2 to 3 minutes. The finished job has the stored GLB file's
+ * `url`. Pass `'automatic'` or pin `'rodin_gen_2'`, which `automatic` always
+ * uses. For request options, the model list, and limits, see
  * [Generate 3D models with the AI Gateway](/developers/references/sdk/getting-started/ai-gateway-3d-models).
  *
  * ## Structured evaluations
