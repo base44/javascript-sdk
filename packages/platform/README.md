@@ -46,18 +46,23 @@ chat.close();
 activation challenge. It uses WebCrypto only (Node 20+, Deno, Bun, Workers, edge runtimes) and
 makes no network calls: pass the endpoint owner's public keys (`whpk_…`) to each call that verifies.
 
-An endpoint belongs to a workspace or to one app, and each has its own signing keys:
+An endpoint belongs to a workspace, to one app, or to a partner profile, and each has its own
+signing keys:
 
-- A **workspace endpoint** can select any event type, for the workspace and all its apps. Verify it
+- A **workspace endpoint** can select the workspace's event types, for the workspace and all its apps. Verify it
   with the workspace's key set, `https://app.base44.com/api/v1/outbound-webhooks/workspaces/{workspace_id}/keys`,
   even for events about one of its apps.
 - An **app endpoint** can select only the `app.*` and `chat.*` event types, and receives them for
   that app only. Verify it with the app's own key set,
   `https://app.base44.com/api/v1/outbound-webhooks/apps/{app_id}/keys`.
+- A **partner profile endpoint** receives the partner's `contact_request.created.v1` and
+  `contact_message.created.v1` events. Verify it with the profile's key set,
+  `https://app.base44.com/api/v1/outbound-webhooks/partner-profiles/{partner_profile_id}/keys`.
+  A partner profile belongs to no workspace, so these events' `source` is the profile's URL.
 
 An event about an app goes to the app's endpoints and to its workspace's endpoints, as a separate
 delivery to each, signed with that endpoint owner's keys. The event itself is the same in both:
-`source` is the app's workspace and `subject` is `apps/{app_id}`. Both key sets need no
+`source` is the app's workspace and `subject` is `apps/{app_id}`. No key set needs
 authentication; a set is empty until its owner's first endpoint is added.
 
 The simplest route is `createHandler`. It reads the raw body, verifies it, answers the
