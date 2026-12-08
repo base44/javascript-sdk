@@ -20,6 +20,7 @@ export async function POST(request: Request): Promise<Response> {
 
   switch (event.type) {
     case "webhook.test.v1":
+    case "webhook.test.v2":
       // Activation probe: echo the challenge (within 5 seconds) to activate the endpoint.
       return Response.json({ challenge: event.data.challenge });
     case "app.deleted.v1":

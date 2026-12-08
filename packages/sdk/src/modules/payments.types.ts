@@ -65,7 +65,7 @@ export interface CheckoutBuyer {
 
 /**
  * Ad-click match keys for one checkout. The platform keeps them with the checkout and adds them to the
- * Purchase event it sends to Meta when the payment completes, so the sale is matched to the ad click.
+ * purchase it reports to Meta and Google Ads when the payment completes, so the sale is matched to the ad click.
  * Every field is optional, and a value in the wrong format is rejected.
  */
 export interface CheckoutAttribution {
@@ -77,6 +77,19 @@ export interface CheckoutAttribution {
   client_ip_address?: string;
   /** Buyer's browser user agent, up to 512 characters. */
   client_user_agent?: string;
+  /** Google Ads click ID, the `gclid` parameter on the landing page URL. */
+  gclid?: string;
+  /** Google Ads click ID for iOS app-to-web clicks, the `gbraid` parameter on the landing page URL. */
+  gbraid?: string;
+  /** Google Ads click ID for iOS web-to-app clicks, the `wbraid` parameter on the landing page URL. */
+  wbraid?: string;
+  /**
+   * Your app's ID for the order, 1 to 64 characters with no spaces. Send the same value as the `transaction_id` of
+   * your Google Ads purchase tag, so Google counts the sale once. The platform reports nothing to Google Ads without it.
+   */
+  order_id?: string;
+  /** Buyer's Google `ad_user_data` consent. The platform reports nothing to Google Ads when it's `'denied'`. */
+  ad_user_data?: "granted" | "denied";
 }
 
 /**
@@ -173,7 +186,7 @@ export interface CreateCheckoutParams {
    */
   discount?: number;
   /**
-   * Ad-click match keys for the buyer, kept with the checkout and sent with the Purchase event the platform reports to Meta.
+   * Ad-click match keys for the buyer, kept with the checkout and sent with the purchase the platform reports to Meta and Google Ads.
    * Call `createCheckout` from a backend function and pass the values the browser sent you.
    */
   attribution?: CheckoutAttribution;
