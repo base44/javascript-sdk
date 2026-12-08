@@ -89,8 +89,8 @@ export interface VerifyEventOptions {
    * Public keys of the workspace, app, or partner profile that owns the endpoint.
    *
    * A workspace's endpoint verifies with the workspace's key set, even for events about one of its
-   * apps. An app's endpoint verifies with the app's own key set, and so does a Superagent's endpoint,
-   * with the agent's ID as the app ID. A partner profile's endpoint verifies with the profile's. Each
+   * apps. An app's endpoint, such as a Superagent's, verifies with the app's own key set. For a
+   * Superagent, the app ID is the agent's ID. A partner profile's endpoint verifies with the profile's. Each
    * set is served without authentication, at
    * `https://app.base44.com/api/v1/outbound-webhooks/workspaces/<workspace ID>/keys`,
    * `https://app.base44.com/api/v1/outbound-webhooks/apps/<app ID>/keys`, and
@@ -152,20 +152,19 @@ export interface CreateHandlerOptions extends VerifyEventOptions {
  * [event types](https://docs.base44.com/developers/references/outbound-webhooks/get-started/event-types)
  * for what each one means.
  *
- * An endpoint belongs to a workspace, to one app, or to a partner profile:
+ * An endpoint belongs to a workspace, to a partner profile, or to one app. An app's endpoints belong
+ * to a product on the app, a Superagent or the Zapier integration, and each selects only that
+ * product's events:
  *
- * - **Workspace endpoint**: Receives the workspace's events, including those about any of its apps.
- * - **App endpoint**: Receives only the `app.*` and `chat.*` event types, and only for that app.
- * - **Superagent endpoint**: An endpoint a Superagent registers as its own. Receives only the
+ * - **Workspace endpoint**: Receives the workspace's events, including the `app.*` and `chat.*`
+ *   events about any of its apps.
+ * - **Superagent endpoint**: An app endpoint a Superagent registers as its own. Receives only the
  *   `agent_message.*` event types, for that agent's messages. No other endpoint can select them.
  * - **Zapier hook**: An app endpoint the Zapier integration registers. Receives only the
  *   `entity_record.*` event types, for that app's records. No other endpoint can select them, and the
  *   hook's URL must be on Zapier, so your own server doesn't receive them.
  * - **Partner profile endpoint**: Receives only the partner's `contact_request.*` and
  *   `contact_message.*` event types.
- *
- * An event about an app goes to both the app's endpoints and its workspace's endpoints that selected
- * its type, as a separate delivery to each.
  *
  * A deprecated event type's `data` interface and its `WebhookEventMap` entry are marked `@deprecated`.
  * Editors don't flag a `case` label or a handler key, so `verifyEvent()` also logs a warning the
