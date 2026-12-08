@@ -158,6 +158,9 @@ export interface CreateHandlerOptions extends VerifyEventOptions {
  * - **App endpoint**: Receives only the `app.*` and `chat.*` event types, and only for that app.
  * - **Superagent endpoint**: An endpoint a Superagent registers as its own. Receives only the
  *   `agent_message.*` event types, for that agent's messages. No other endpoint can select them.
+ * - **Zapier hook**: An app endpoint the Zapier integration registers. Receives only the
+ *   `entity_record.*` event types, for that app's records. No other endpoint can select them, and the
+ *   hook's URL must be on Zapier, so your own server doesn't receive them.
  * - **Partner profile endpoint**: Receives only the partner's `contact_request.*` and
  *   `contact_message.*` event types.
  *
