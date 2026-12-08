@@ -543,6 +543,105 @@ export interface AgentMessageCompletedV1Data {
    */
   message?: AgentMessage;
 }
+/**
+ * The `data` object of `entity_record.created.v1`. A record of an entity was created.
+ */
+export interface EntityRecordCreatedV1Data {
+  /**
+   * The app the event is about.
+   */
+  app_id: string;
+  /**
+   * The workspace the app belongs to.
+   */
+  workspace_id: string;
+  /**
+   * Opaque platform id of the app's current owner.
+   */
+  owner_id: string;
+  /**
+   * The entity the record belongs to, as the app names it (e.g. `orders`).
+   */
+  entity_name: string;
+  /**
+   * The record's id.
+   */
+  record_id: string;
+  /**
+   * The record as the entities API returns it: the entity's own fields, which the app defines, with `id`, `created_date`, `updated_date` and, unless the entity hides it, `created_by` (the creator's email). It carries personal data: `created_by`, and any personal data the app's own fields hold. It can be large; fetch the record by `record_id` when you need it fresh.
+   */
+  record: {
+    [k: string]: unknown | undefined;
+  };
+}
+/**
+ * The `data` object of `entity_record.updated.v1`. A record of an entity was updated.
+ */
+export interface EntityRecordUpdatedV1Data {
+  /**
+   * The app the event is about.
+   */
+  app_id: string;
+  /**
+   * The workspace the app belongs to.
+   */
+  workspace_id: string;
+  /**
+   * Opaque platform id of the app's current owner.
+   */
+  owner_id: string;
+  /**
+   * The entity the record belongs to, as the app names it (e.g. `orders`).
+   */
+  entity_name: string;
+  /**
+   * The record's id.
+   */
+  record_id: string;
+  /**
+   * The record as the entities API returns it: the entity's own fields, which the app defines, with `id`, `created_date`, `updated_date` and, unless the entity hides it, `created_by` (the creator's email). It carries personal data: `created_by`, and any personal data the app's own fields hold. It can be large; fetch the record by `record_id` when you need it fresh.
+   */
+  record: {
+    [k: string]: unknown | undefined;
+  };
+  /**
+   * The record before the update, in the same shape as `record`, personal data included.
+   */
+  previous_record: {
+    [k: string]: unknown | undefined;
+  };
+}
+/**
+ * The `data` object of `entity_record.deleted.v1`. A record of an entity was deleted.
+ */
+export interface EntityRecordDeletedV1Data {
+  /**
+   * The app the event is about.
+   */
+  app_id: string;
+  /**
+   * The workspace the app belongs to.
+   */
+  workspace_id: string;
+  /**
+   * Opaque platform id of the app's current owner.
+   */
+  owner_id: string;
+  /**
+   * The entity the record belongs to, as the app names it (e.g. `orders`).
+   */
+  entity_name: string;
+  /**
+   * The record's id.
+   */
+  record_id: string;
+  /**
+   * The record as the entities API returns it: the entity's own fields, which the app defines, with `id`, `created_date`, `updated_date` and, unless the entity hides it, `created_by` (the creator's email). It carries personal data: `created_by`, and any personal data the app's own fields hold. It can be large; fetch the record by `record_id` when you need it fresh.
+   */
+  record: {
+    [k: string]: unknown | undefined;
+  };
+}
 /** Every event type Base44 sends, mapped to the shape of its `data` object. */
 export interface WebhookEventMap {
   /** An app was created. */
@@ -577,13 +676,19 @@ export interface WebhookEventMap {
   "agent_message.created.v1": AgentMessageCreatedV1Data;
   /** A Superagent finished replying. */
   "agent_message.completed.v1": AgentMessageCompletedV1Data;
+  /** A record of an entity was created. */
+  "entity_record.created.v1": EntityRecordCreatedV1Data;
+  /** A record of an entity was updated. */
+  "entity_record.updated.v1": EntityRecordUpdatedV1Data;
+  /** A record of an entity was deleted. */
+  "entity_record.deleted.v1": EntityRecordDeletedV1Data;
 }
 
 /** Every event type in {@link WebhookEventMap}, so events from a newer Base44 can be told apart at runtime. @internal */
-export const WEBHOOK_EVENT_TYPES = ["app.created.v1","app.published.v1","app.unpublished.v1","app.deleted.v1","app.restored.v1","webhook.test.v1","chat.turn_started.v1","chat.turn_ended.v1","credits.threshold_reached.v1","webhook.test.v2","contact_request.created.v1","contact_message.created.v1","agent_message.created.v1","agent_message.completed.v1"] as const;
+export const WEBHOOK_EVENT_TYPES = ["app.created.v1","app.published.v1","app.unpublished.v1","app.deleted.v1","app.restored.v1","webhook.test.v1","chat.turn_started.v1","chat.turn_ended.v1","credits.threshold_reached.v1","webhook.test.v2","contact_request.created.v1","contact_message.created.v1","agent_message.created.v1","agent_message.completed.v1","entity_record.created.v1","entity_record.updated.v1","entity_record.deleted.v1"] as const;
 
 /** Each event type's maturity: `alpha` ones are not a public contract yet; `public` ones are beta or ga. @internal */
-export const WEBHOOK_EVENT_MATURITY: Record<string, "alpha" | "public"> = {"app.created.v1":"public","app.published.v1":"public","app.unpublished.v1":"public","app.deleted.v1":"public","app.restored.v1":"public","webhook.test.v1":"public","chat.turn_started.v1":"public","chat.turn_ended.v1":"public","credits.threshold_reached.v1":"public","webhook.test.v2":"public","contact_request.created.v1":"public","contact_message.created.v1":"public","agent_message.created.v1":"public","agent_message.completed.v1":"public"};
+export const WEBHOOK_EVENT_MATURITY: Record<string, "alpha" | "public"> = {"app.created.v1":"public","app.published.v1":"public","app.unpublished.v1":"public","app.deleted.v1":"public","app.restored.v1":"public","webhook.test.v1":"public","chat.turn_started.v1":"public","chat.turn_ended.v1":"public","credits.threshold_reached.v1":"public","webhook.test.v2":"public","contact_request.created.v1":"public","contact_message.created.v1":"public","agent_message.created.v1":"public","agent_message.completed.v1":"public","entity_record.created.v1":"public","entity_record.updated.v1":"public","entity_record.deleted.v1":"public"};
 
 /** The deprecation notice of each deprecated event type, for verifyEvent()'s warning. @internal */
 export const WEBHOOK_DEPRECATIONS: Partial<Record<string, string>> = {"webhook.test.v1":"Deprecated from 2026-12-14; use `webhook.test.v2`."};

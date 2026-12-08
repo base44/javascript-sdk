@@ -12,5 +12,8 @@
   "contact_request.created.v1",
   "contact_message.created.v1",
   "agent_message.created.v1",
-  "agent_message.completed.v1"
+  "agent_message.completed.v1",
+  "entity_record.created.v1",
+  "entity_record.updated.v1",
+  "entity_record.deleted.v1"
 ]
