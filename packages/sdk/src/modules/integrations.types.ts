@@ -490,8 +490,9 @@ export interface CoreIntegrations {
    * Requires [service role authentication](/developers/references/sdk/getting-started/client#service-role) (`base44.asServiceRole.integrations`), so call it from backend code.
    *
    * @param params - Parameters for setting file visibility
-   * @returns Promise resolving to an object with one result per URL. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is the value under [Throws](#throws).
+   * @returns Promise resolving to an object with one result per URL. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws).
    * @throws `service_role_required`: The client isn't using service role authentication.
+   * @throws `qa_not_checked`: The call runs inside a Tester QA check, which doesn't make files private.
    *
    * @example
    * ```typescript
