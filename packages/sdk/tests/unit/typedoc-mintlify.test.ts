@@ -13,6 +13,7 @@ import {
   nestUnderGroupTypes,
   parseStringUnion,
   propertiesAsFields,
+  qualifySiblingLinks,
   removeNonExposedTypeLinks,
   topLevelResponseFields,
 } from "../../scripts/mintlify-post-processing/file-processing/file-processing.js";
@@ -357,6 +358,22 @@ describe("groupIntroTypes", () => {
   });
 });
 
+describe("qualifySiblingLinks", () => {
+  test("spells out a link to a page in the same folder", () => {
+    const content = "See [`auth`](auth), [`me()`](auth#me), [logs](../interfaces/app-logs), and [top](#top).";
+
+    expect(qualifySiblingLinks(content, "interfaces")).toBe(
+      "See [`auth`](../interfaces/auth), [`me()`](../interfaces/auth#me), [logs](../interfaces/app-logs), and [top](#top).",
+    );
+  });
+
+  test("leaves absolute and external links alone", () => {
+    const content = "See [client](/developers/references/sdk/getting-started/client) and [MDN](https://developer.mozilla.org).";
+
+    expect(qualifySiblingLinks(content, "functions")).toBe(content);
+  });
+});
+
 describe("fixInPageAnchors", () => {
   test("keeps links to headings and explicit anchors", () => {
     const content = ["## Send", "<a id=\"list-records\" />", "See [send](#send) and [records](#list-records)."].join("\n");
@@ -399,5 +416,17 @@ describe("fixInPageAnchors", () => {
     ].join("\n");
 
     expect(fixInPageAnchors(content)).toContain("See [error](#param-error) and status.");
+  });
+
+  test("matches Mintlify's field anchors for camelCase and snake_case names", () => {
+    const content = [
+      '<ParamField body="onAppCreated" type="(app: ChatApp) => void">',
+      '<ParamField body="file_urls" type="string[]">',
+      "Call [onAppCreated](#onappcreated) with [file_urls](#file_urls).",
+    ].join("\n");
+
+    expect(fixInPageAnchors(content)).toContain(
+      "Call [onAppCreated](#param-on-app-created) with [file_urls](#param-file-urls).",
+    );
   });
 });

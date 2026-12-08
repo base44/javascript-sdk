@@ -89,7 +89,7 @@ export function createWebhooks(): WebhooksModule {
           return fail(error, 500, error instanceof WebhookConfigurationError ? "receiver_misconfigured" : "request_failed");
         }
         // Activation probe: echo the challenge, only after the signature verified. Never reaches your callbacks.
-        if (event.type === "webhook.test.v1") return Response.json({ challenge: event.data.challenge });
+        if (event.type === "webhook.test.v1" || event.type === "webhook.test.v2") return Response.json({ challenge: event.data.challenge });
 
         try {
           await onEvent?.(event);
