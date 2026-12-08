@@ -110,7 +110,7 @@ export type ShippingAddress = Address;
 export interface CheckoutShipping {
   /** Address your app collected. Omit it to let the provider ask the buyer. */
   address?: ShippingAddress;
-  /** Shipping fee as an integer in minor units, added to the total. Omit it for free shipping. PayPal shows it to the buyer as its own shipping line. The Base44 Payments checkout shows no order or charge breakdown, so show the fee in your app. */
+  /** Shipping fee as an integer in minor units, added to the total. Omit it for free shipping. PayPal shows it to the buyer as its own shipping line. The Base44 Payments checkout doesn't always show an order or charge breakdown, and a card payment shows none, so show the fee in your app. */
   amount?: number;
 }
 
@@ -163,13 +163,13 @@ export interface CreateCheckoutParams {
   /**
    * Tax as an integer in minor units, added to the total. Must be `0` or more, and `0` is the same as not setting it. Supported only by Base44 Payments embedded checkouts. Other providers reject it with [`invalid_request`](#paymentserrorcode).
    *
-   * Compute the tax in a backend function, never in the browser. The Base44 Payments checkout shows no order or charge breakdown, so show the tax in your app.
+   * Compute the tax in a backend function, never in the browser. The Base44 Payments checkout doesn't always show an order or charge breakdown, and a card payment shows none, so show the tax in your app.
    */
   tax?: number;
   /**
    * Discount as an integer in minor units, subtracted from the total. Must be `0` or more, and `0` is the same as not setting it. Supported for PayPal one-time checkouts and Base44 Payments embedded checkouts. Other providers and subscriptions reject it with [`invalid_request`](#paymentserrorcode).
    *
-   * For PayPal, the discount must be less than the items' total. For Base44 Payments, it must be less than the items' total plus shipping and tax. Compute the discount in a backend function, never in the browser. PayPal shows the discount to the buyer as its own line. The Base44 Payments checkout shows no order or charge breakdown, so show the discount in your app.
+   * For PayPal, the discount must be less than the items' total. For Base44 Payments, it must be less than the items' total plus shipping and tax. Compute the discount in a backend function, never in the browser. PayPal shows the discount to the buyer as its own line. The Base44 Payments checkout doesn't always show an order or charge breakdown, and a card payment shows none, so show the discount in your app.
    */
   discount?: number;
   /**
