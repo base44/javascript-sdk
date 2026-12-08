@@ -457,7 +457,7 @@ function wixVisitorAccessToken(clientId: string): WixGetAccessToken {
   };
 }
 
-// The buyer has paid by now, so a network or server failure is tried again before onError.
+// completeCheckout only reads the payment's status, since the element already charged, so asking again is safe.
 const COMPLETE_RETRY_DELAYS_MS = [1_000, 2_000];
 
 async function completePaidCheckout(

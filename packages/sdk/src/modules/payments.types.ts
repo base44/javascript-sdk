@@ -80,10 +80,10 @@ export interface CheckoutAttribution {
 }
 
 /**
- * A shipping address. Returned on a purchase whether your app or the provider collected it.
+ * A postal address, used for both shipping and billing.
  */
-export interface ShippingAddress {
-  /** Recipient's full name, 1 to 300 characters. */
+export interface Address {
+  /** Full name, 1 to 300 characters. */
   name: string;
   /** Street address, 1 to 300 characters. */
   line1: string;
@@ -100,6 +100,11 @@ export interface ShippingAddress {
 }
 
 /**
+ * A shipping address. Returned on a purchase whether your app or the provider collected it.
+ */
+export type ShippingAddress = Address;
+
+/**
  * Shipping address and fee for a checkout.
  */
 export interface CheckoutShipping {
@@ -113,8 +118,8 @@ export interface CheckoutShipping {
  * Billing address for a checkout.
  */
 export interface CheckoutBilling {
-  /** Buyer's billing address. */
-  address: ShippingAddress;
+  /** Buyer's billing address. It can differ from the shipping address. */
+  address: Address;
 }
 
 /**
@@ -152,7 +157,7 @@ export interface CreateCheckoutParams {
    */
   shipping?: CheckoutShipping;
   /**
-   * Buyer's billing address. Supported only by Base44 Payments embedded checkouts; other providers reject it with [`invalid_request`](#paymentserrorcode).
+   * Buyer's billing address, if your app collected one. Omit it to let the payment form ask the buyer when it needs one. Supported only by Base44 Payments embedded checkouts; other providers reject it with [`invalid_request`](#paymentserrorcode).
    */
   billing?: CheckoutBilling;
   /**

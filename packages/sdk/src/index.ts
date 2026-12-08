@@ -181,6 +181,7 @@ export type {
   PurchaseItem,
   PurchaseStatus,
   RefundParams,
+  Address,
   ShippingAddress,
   RefundResult,
   CancelSubscriptionOptions,
