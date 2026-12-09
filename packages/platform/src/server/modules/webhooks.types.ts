@@ -82,7 +82,7 @@ export type WebhookPublicKeys = string | string[];
 /** Options for {@linkcode WebhooksModule.verifyEvent | verifyEvent()}. */
 export interface VerifyEventOptions {
   /**
-   * Your workspace's public keys.
+   * The public keys from the endpoint's key URL.
    *
    * Pass both the old and the new key while a key rotation is in progress. Missing or malformed keys
    * reject with `WebhookConfigurationError`.
@@ -144,7 +144,7 @@ export interface CreateHandlerOptions extends VerifyEventOptions {
  * Editors don't flag a `case` label or a handler key, so `verifyEvent()` also logs a warning the
  * first time each deprecated type arrives, saying what replaces it.
  *
- * The module verifies each delivery's signature with your workspace's public keys and returns the
+ * The module verifies each delivery's signature with the public keys from the endpoint's key URL and returns the
  * event with a typed payload. It runs on Node.js 20 and later and on edge runtimes, and makes
  * no network requests.
  *

@@ -44,7 +44,7 @@ chat.close();
 
 `@base44/platform/server` verifies Base44 outbound webhooks and answers the endpoint
 activation challenge. It uses WebCrypto only (Node 20+, Deno, Bun, Workers, edge runtimes) and
-makes no network calls: pass your workspace's public keys (`whpk_…`) to each call that verifies.
+makes no network calls: pass the public keys (`whpk_…`) from the endpoint's key URL to each call that verifies.
 
 The simplest route is `createHandler`. It reads the raw body, verifies it, answers the
 activation challenge and picks the status code: 400 for a delivery that fails verification,
