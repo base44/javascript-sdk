@@ -42,7 +42,34 @@ async function fileBuckets(file: File) {
     data: { customer_id: "cus_123", nested: { paid: false } },
   });
 
+  const privateInFolder = await base44.integrations.Core.UploadPrivateFile({
+    file,
+    bucket: "invoices",
+    folder: "2026/march",
+  });
+  const privateFolder: string | null | undefined = privateInFolder.folder;
+
+  // Without bucket or folder, UploadFile is unchanged.
+  const publicPlain = await base44.integrations.Core.UploadFile({ file });
+  const publicUrl0: string = publicPlain.file_url;
+  const publicBucket = await base44.integrations.Core.UploadFile({
+    file,
+    bucket: "product-images",
+    folder: "shoes",
+    data: { sku: "SKU-1" },
+  });
+  const publicUri: string | undefined = publicBucket.file_uri;
+  const publicFolder: string | null | undefined = publicBucket.folder;
+
   const item = await base44.integrations.Core.UpdateFile({ file_uri: uri, data: { status: "paid" } });
+  await base44.integrations.Core.UpdateFile({
+    file_uri: uri,
+    data: {},
+    bucket: "invoices",
+    folder: "2026/march",
+  });
+  const itemFolder: string | null = item.folder;
+  const itemVisibility: "private" | "public" = item.visibility;
   const itemBucket: string = item.bucket;
   // @ts-expect-error UpdateFile requires data
   await base44.integrations.Core.UpdateFile({ file_uri: uri });
@@ -56,6 +83,7 @@ async function fileBuckets(file: File) {
     bucket: "invoices",
     limit: 50,
     cursor: "c1",
+    folder: "2026/march",
   });
   const next: string | null = page.next_cursor;
   const firstUri: string | undefined = page.files[0]?.file_uri;
@@ -65,6 +93,9 @@ async function fileBuckets(file: File) {
   // @ts-expect-error bucket is required to list files
   await base44.integrations.Core.ListFiles({ limit: 10 });
 
-  return [size, itemData, itemBucket, yes, next, firstUri, visibility, publicUrl];
+  return [
+    size, itemData, itemBucket, yes, next, firstUri, visibility, publicUrl,
+    privateFolder, publicUrl0, publicUri, publicFolder, itemFolder, itemVisibility,
+  ];
 }
 void fileBuckets;

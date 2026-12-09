@@ -132,8 +132,43 @@ describe('Core Integrations - bucket file calls', () => {
     expect([...form.keys()]).toEqual(['file']);
   });
 
+  test('UploadFile sends bucket, folder, and data as form fields', async () => {
+    const file = new File(['png'], 'shoe.png', { type: 'image/png' });
+    const data = { sku: 'SKU-1' };
+    const { url, body, config } = await capturePost('UploadFile', {
+      file,
+      bucket: 'product-images',
+      folder: 'shoes/summer',
+      data,
+    });
+    expect(url).toBe(`/apps/${appId}/integration-endpoints/Core/UploadFile`);
+    expect(config.headers['Content-Type']).toBe('multipart/form-data');
+    const form = body as FormData;
+    expect(form.get('bucket')).toBe('product-images');
+    expect(form.get('folder')).toBe('shoes/summer');
+    expect(JSON.parse(form.get('data') as string)).toEqual(data);
+    expect((form.get('file') as File).name).toBe('shoe.png');
+  });
+
+  test('UploadFile without bucket or folder sends only the file', async () => {
+    const file = new File(['x'], 'a.txt', { type: 'text/plain' });
+    const { body } = await capturePost('UploadFile', { file });
+    expect([...(body as FormData).keys()]).toEqual(['file']);
+  });
+
+  test('UploadPrivateFile sends folder as text', async () => {
+    const file = new File(['x'], 'a.txt', { type: 'text/plain' });
+    const { body } = await capturePost('UploadPrivateFile', { file, bucket: 'invoices', folder: '2026/march' });
+    expect((body as FormData).get('folder')).toBe('2026/march');
+  });
+
   test('UpdateFile, DeleteFile, and ListFiles send JSON bodies', async () => {
-    const update = { file_uri: 'private/app/file.pdf', data: { status: 'paid' } };
+    const update = {
+      file_uri: 'private/app/file.pdf',
+      data: { status: 'paid' },
+      bucket: 'invoices',
+      folder: '2026/march',
+    };
     const updated = await capturePost('UpdateFile', update);
     expect(updated.url).toBe(`/apps/${appId}/integration-endpoints/Core/UpdateFile`);
     expect(updated.body).toEqual(update);
@@ -143,7 +178,7 @@ describe('Core Integrations - bucket file calls', () => {
     expect(deleted.url).toBe(`/apps/${appId}/integration-endpoints/Core/DeleteFile`);
     expect(deleted.body).toEqual({ file_uri: 'private/app/file.pdf' });
 
-    const list = { bucket: 'invoices', limit: 50, cursor: 'c1' };
+    const list = { bucket: 'invoices', limit: 50, cursor: 'c1', folder: '2026/march' };
     const listed = await capturePost('ListFiles', list);
     expect(listed.url).toBe(`/apps/${appId}/integration-endpoints/Core/ListFiles`);
     expect(listed.body).toEqual(list);
