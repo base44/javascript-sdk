@@ -11,7 +11,11 @@ export interface CloudEvent<TType extends string, TData> {
   specversion: "1.0";
   /** Unique event ID, starting with `evt_`. A redelivery keeps the same ID, so use it to skip events you already handled. */
   id: string;
-  /** URL of the workspace the event happened in. */
+  /**
+   * URL of the workspace the event happened in. An event about an app carries the app's workspace,
+   * including when it's sent to the app's own endpoint. An event for a partner profile, which belongs
+   * to no workspace, carries the partner profile's URL.
+   */
   source: string;
   /** Event type, including its version. */
   type: TType;
@@ -82,7 +86,15 @@ export type WebhookPublicKeys = string | string[];
 /** Options for {@linkcode WebhooksModule.verifyEvent | verifyEvent()}. */
 export interface VerifyEventOptions {
   /**
-   * Your workspace's public keys.
+   * Public keys of the workspace, app, or partner profile that owns the endpoint.
+   *
+   * A workspace's endpoint verifies with the workspace's key set, even for events about one of its
+   * apps. An app's endpoint, such as a Superagent's, verifies with the app's own key set. For a
+   * Superagent, the app ID is the agent's ID. A partner profile's endpoint verifies with the profile's. Each
+   * set is served without authentication, at
+   * `https://app.base44.com/api/v1/outbound-webhooks/workspaces/<workspace ID>/keys`,
+   * `https://app.base44.com/api/v1/outbound-webhooks/apps/<app ID>/keys`, and
+   * `https://app.base44.com/api/v1/outbound-webhooks/partner-profiles/<partner profile ID>/keys`.
    *
    * Pass both the old and the new key while a key rotation is in progress. Missing or malformed keys
    * reject with `WebhookConfigurationError`.
@@ -140,13 +152,27 @@ export interface CreateHandlerOptions extends VerifyEventOptions {
  * [event types](https://docs.base44.com/developers/references/outbound-webhooks/get-started/event-types)
  * for what each one means.
  *
+ * An endpoint belongs to a workspace, to a partner profile, or to one app. An app's endpoints belong
+ * to a product on the app, a Superagent or the Zapier integration, and each selects only that
+ * product's events:
+ *
+ * - **Workspace endpoint**: Receives the workspace's events, including the `app.*` and `chat.*`
+ *   events about any of its apps.
+ * - **Superagent endpoint**: An app endpoint a Superagent registers as its own. Receives only the
+ *   `agent_message.*` event types, for that agent's messages. No other endpoint can select them.
+ * - **Zapier hook**: An app endpoint the Zapier integration registers. Receives only the
+ *   `entity_record.*` event types, for that app's records. No other endpoint can select them, and the
+ *   hook's URL must be on Zapier, so your own server doesn't receive them.
+ * - **Partner profile endpoint**: Receives only the partner's `contact_request.*` and
+ *   `contact_message.*` event types.
+ *
  * A deprecated event type's `data` interface and its `WebhookEventMap` entry are marked `@deprecated`.
  * Editors don't flag a `case` label or a handler key, so `verifyEvent()` also logs a warning the
  * first time each deprecated type arrives, saying what replaces it.
  *
- * The module verifies each delivery's signature with your workspace's public keys and returns the
- * event with a typed payload. It runs on Node.js 20 and later and on edge runtimes, and makes
- * no network requests.
+ * The module verifies each delivery's signature with the public keys of the endpoint's owner, and
+ * returns the event with a typed payload. It runs on Node.js 20 and later and on
+ * edge runtimes, and makes no network requests.
  *
  * Use {@linkcode createHandler | createHandler()} for a ready-made route handler, or
  * {@linkcode verifyEvent | verifyEvent()} to handle the request yourself. Base44 delivers each event at

@@ -44,7 +44,31 @@ chat.close();
 
 `@base44/platform/server` verifies Base44 outbound webhooks and answers the endpoint
 activation challenge. It uses WebCrypto only (Node 20+, Deno, Bun, Workers, edge runtimes) and
-makes no network calls: pass your workspace's public keys (`whpk_…`) to each call that verifies.
+makes no network calls: pass the endpoint owner's public keys (`whpk_…`) to each call that verifies.
+
+An endpoint belongs to a workspace, to a partner profile, or to one app, and each has its own
+signing keys. An app's endpoints belong to a product on the app, a Superagent or the Zapier
+integration, and each selects only that product's events. They verify with the app's own key set,
+`https://app.base44.com/api/v1/outbound-webhooks/apps/{app_id}/keys`.
+
+- A **workspace endpoint** can select the workspace's event types, including the `app.*` and
+  `chat.*` events about any of its apps. Verify it with the workspace's key set,
+  `https://app.base44.com/api/v1/outbound-webhooks/workspaces/{workspace_id}/keys`, even for events
+  about one of its apps.
+- A **Superagent endpoint** is an app endpoint the Superagent registers as its own. It receives
+  only the agent's `agent_message.created.v1` and `agent_message.completed.v1` events, which no
+  other endpoint can select. Verify it with the app's key set, using the agent's ID as `{app_id}`.
+- A **Zapier hook** is an app endpoint the Zapier integration registers, at a Zapier URL. It
+  receives only the app's `entity_record.created.v1`, `entity_record.updated.v1` and
+  `entity_record.deleted.v1` events, which no other endpoint can select, so your own server
+  doesn't receive them.
+- A **partner profile endpoint** receives the partner's `contact_request.created.v1` and
+  `contact_message.created.v1` events. Verify it with the profile's key set,
+  `https://app.base44.com/api/v1/outbound-webhooks/partner-profiles/{partner_profile_id}/keys`.
+  A partner profile belongs to no workspace, so these events' `source` is the profile's URL.
+
+An event sent to an app's endpoint carries the app's workspace as its `source`. No key set needs
+authentication; a set is empty until its owner's first endpoint is added.
 
 The simplest route is `createHandler`. It reads the raw body, verifies it, answers the
 activation challenge and picks the status code: 400 for a delivery that fails verification,
@@ -56,7 +80,7 @@ isn't 2xx; the status only shows in its delivery log which side failed.
 import { createPlatformServer } from "@base44/platform/server";
 
 const platform = createPlatformServer();
-const publicKeys = process.env.BASE44_WEBHOOK_PUBLIC_KEYS!; // two keys during a rotation
+const publicKeys = process.env.BASE44_WEBHOOK_PUBLIC_KEYS!; // the endpoint owner's keys; two during a rotation
 
 export const POST = platform.webhooks.createHandler({
   publicKeys,

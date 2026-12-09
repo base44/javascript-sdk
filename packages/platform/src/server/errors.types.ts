@@ -25,7 +25,9 @@ export type WebhookVerificationErrorCode =
    * No signature matches any of your public keys.
    *
    * Check that you pass the request body exactly as received. Parsing the JSON and serializing it again
-   * changes the bytes. Also check that your public keys belong to the workspace that sends the webhook.
+   * changes the bytes. Also check that you pass the keys of the endpoint's owner. A workspace's endpoint
+   * verifies with the workspace's keys, an app's endpoint with the app's keys, and a partner profile's
+   * endpoint with the profile's keys.
    */
   | "signature_mismatch"
   /**
@@ -44,7 +46,8 @@ export type WebhookConfigurationErrorCode =
   /**
    * No public keys were passed, for example because an environment variable is unset.
    *
-   * Pass your workspace's public keys to `verifyEvent()` or `createHandler()`.
+   * Pass the public keys of the workspace, app, or partner profile that owns the endpoint to
+   * `verifyEvent()` or `createHandler()`.
    */
   | "missing_public_keys"
   /**
