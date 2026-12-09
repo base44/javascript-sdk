@@ -91,12 +91,12 @@ export type {
   UploadPrivateFileResult,
   CreateFileSignedUrlParams,
   CreateFileSignedUrlResult,
-  PrivateFileItem,
-  UpdatePrivateFileParams,
-  DeletePrivateFileParams,
-  DeletePrivateFileResult,
-  ListPrivateFilesParams,
-  ListPrivateFilesResult,
+  FileItem,
+  UpdateFileParams,
+  DeleteFileParams,
+  DeleteFileResult,
+  ListFilesParams,
+  ListFilesResult,
 } from "./modules/integrations.types.js";
 
 export type {

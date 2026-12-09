@@ -132,20 +132,20 @@ describe('Core Integrations - bucket file calls', () => {
     expect([...form.keys()]).toEqual(['file']);
   });
 
-  test('UpdatePrivateFile, DeletePrivateFile, and ListPrivateFiles send JSON bodies', async () => {
+  test('UpdateFile, DeleteFile, and ListFiles send JSON bodies', async () => {
     const update = { file_uri: 'private/app/file.pdf', data: { status: 'paid' } };
-    const updated = await capturePost('UpdatePrivateFile', update);
-    expect(updated.url).toBe(`/apps/${appId}/integration-endpoints/Core/UpdatePrivateFile`);
+    const updated = await capturePost('UpdateFile', update);
+    expect(updated.url).toBe(`/apps/${appId}/integration-endpoints/Core/UpdateFile`);
     expect(updated.body).toEqual(update);
     expect(updated.config.headers['Content-Type']).toBe('application/json');
 
-    const deleted = await capturePost('DeletePrivateFile', { file_uri: 'private/app/file.pdf' });
-    expect(deleted.url).toBe(`/apps/${appId}/integration-endpoints/Core/DeletePrivateFile`);
+    const deleted = await capturePost('DeleteFile', { file_uri: 'private/app/file.pdf' });
+    expect(deleted.url).toBe(`/apps/${appId}/integration-endpoints/Core/DeleteFile`);
     expect(deleted.body).toEqual({ file_uri: 'private/app/file.pdf' });
 
     const list = { bucket: 'invoices', limit: 50, cursor: 'c1' };
-    const listed = await capturePost('ListPrivateFiles', list);
-    expect(listed.url).toBe(`/apps/${appId}/integration-endpoints/Core/ListPrivateFiles`);
+    const listed = await capturePost('ListFiles', list);
+    expect(listed.url).toBe(`/apps/${appId}/integration-endpoints/Core/ListFiles`);
     expect(listed.body).toEqual(list);
     expect(listed.config.headers['Content-Type']).toBe('application/json');
   });

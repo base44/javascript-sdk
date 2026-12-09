@@ -174,11 +174,11 @@ export interface UploadPrivateFileResult {
 }
 
 /**
- * A file stored in a file bucket.
+ * A file stored in a file bucket. The file can be private or public.
  *
  * @alpha Developer preview. Requires file buckets to be enabled for the app.
  */
-export interface PrivateFileItem {
+export interface FileItem {
   /** URI of the file. It never changes. */
   file_uri: string;
   /** Name of the bucket the file is in. */
@@ -195,36 +195,40 @@ export interface PrivateFileItem {
   created_by_id: string;
   /** Your app's own JSON object stored with the file. */
   data: Record<string, unknown>;
+  /** Whether the file is `"private"` or `"public"`. A file uploaded with [`UploadPrivateFile()`](#uploadprivatefile) is private until an app editor makes it public. */
+  visibility?: "private" | "public";
+  /** Public URL of the file. Only set when `visibility` is `"public"`. */
+  file_url?: string;
 }
 
 /**
- * Parameters for the UpdatePrivateFile function.
+ * Parameters for the UpdateFile function.
  *
  * @alpha Developer preview. Requires file buckets to be enabled for the app.
  */
-export interface UpdatePrivateFileParams {
-  /** URI of the bucket file to update. */
+export interface UpdateFileParams {
+  /** URI of the bucket file to update. It can be a private or a public file. */
   file_uri: string;
   /** Your app's own JSON object to store with the file. It replaces the stored object. The limits are the same as for [`UploadPrivateFile()`](#uploadprivatefile). */
   data: Record<string, unknown>;
 }
 
 /**
- * Parameters for the DeletePrivateFile function.
+ * Parameters for the DeleteFile function.
  *
  * @alpha Developer preview. Requires file buckets to be enabled for the app.
  */
-export interface DeletePrivateFileParams {
-  /** URI of the bucket file to delete. */
+export interface DeleteFileParams {
+  /** URI of the bucket file to delete. It can be a private or a public file. */
   file_uri: string;
 }
 
 /**
- * Result of the DeletePrivateFile function.
+ * Result of the DeleteFile function.
  *
  * @alpha Developer preview. Requires file buckets to be enabled for the app.
  */
-export interface DeletePrivateFileResult {
+export interface DeleteFileResult {
   /** URI of the deleted file. */
   file_uri: string;
   /** Always `true`. */
@@ -232,11 +236,11 @@ export interface DeletePrivateFileResult {
 }
 
 /**
- * Parameters for the ListPrivateFiles function.
+ * Parameters for the ListFiles function.
  *
  * @alpha Developer preview. Requires file buckets to be enabled for the app.
  */
-export interface ListPrivateFilesParams {
+export interface ListFilesParams {
   /** Name of the bucket to list. */
   bucket: string;
   /** Maximum number of files to return, between `1` and `200`.
@@ -248,13 +252,13 @@ export interface ListPrivateFilesParams {
 }
 
 /**
- * Result of the ListPrivateFiles function.
+ * Result of the ListFiles function.
  *
  * @alpha Developer preview. Requires file buckets to be enabled for the app.
  */
-export interface ListPrivateFilesResult {
-  /** Files in the bucket, newest first. No links are included. */
-  files: PrivateFileItem[];
+export interface ListFilesResult {
+  /** Files in the bucket, newest first, private and public. Only public files include a `file_url`. */
+  files: FileItem[];
   /** Cursor for the next page of files, or `null` when there are no more. */
   next_cursor: string | null;
 }
@@ -480,7 +484,7 @@ export interface CoreIntegrations {
    *
    * Create a signed URL to access uploaded files using the {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()} function.
    *
-   * To store the file in a file bucket, set `bucket`, and optionally `data`. You can then list bucket files with [`ListPrivateFiles()`](#listprivatefiles), update them with [`UpdatePrivateFile()`](#updateprivatefile), and delete them with [`DeletePrivateFile()`](#deleteprivatefile). File buckets are a developer preview and require file buckets to be enabled for the app. Without `bucket`, the call works the same way as before file buckets.
+   * To store the file in a file bucket, set `bucket`, and optionally `data`. You can then list bucket files with [`ListFiles()`](#listfiles), update them with [`UpdateFile()`](#updatefile), and delete them with [`DeleteFile()`](#deletefile). File buckets are a developer preview and require file buckets to be enabled for the app. Without `bucket`, the call works the same way as before file buckets.
    *
    * @param params - Parameters for private file upload
    * @returns Promise resolving to an object with a `file_uri` used to create a signed URL to access the uploaded file. When you set `bucket`, it rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws).
@@ -558,7 +562,7 @@ export interface CoreIntegrations {
   /**
    * Replaces the data stored with a bucket file.
    *
-   * The new `data` object replaces the stored one. The file's contents, bucket, and `file_uri` don't change.
+   * The new `data` object replaces the stored one. The file's contents, bucket, visibility, and `file_uri` don't change. It works on private and public files. For a public file, the result also includes `file_url`.
    *
    * File buckets are a developer preview and require file buckets to be enabled for the app.
    *
@@ -576,19 +580,21 @@ export interface CoreIntegrations {
    * @example
    * ```typescript
    * // Replace a file's data
-   * const updated = await base44.integrations.Core.UpdatePrivateFile({
+   * const updated = await base44.integrations.Core.UpdateFile({
    *   file_uri,
    *   data: { customer_id: "cus_123", status: "paid" }
    * });
    * console.log(updated.data.status); // "paid"
    * ```
    */
-  UpdatePrivateFile(
-    params: UpdatePrivateFileParams,
-  ): Promise<PrivateFileItem>;
+  UpdateFile(
+    params: UpdateFileParams,
+  ): Promise<FileItem>;
 
   /**
    * Deletes a bucket file.
+   *
+   * It works on private and public files.
    *
    * File buckets are a developer preview and require file buckets to be enabled for the app.
    *
@@ -606,19 +612,19 @@ export interface CoreIntegrations {
    * @example
    * ```typescript
    * // Delete a bucket file
-   * const { deleted } = await base44.integrations.Core.DeletePrivateFile({ file_uri });
+   * const { deleted } = await base44.integrations.Core.DeleteFile({ file_uri });
    * ```
    */
-  DeletePrivateFile(
-    params: DeletePrivateFileParams,
-  ): Promise<DeletePrivateFileResult>;
+  DeleteFile(
+    params: DeleteFileParams,
+  ): Promise<DeleteFileResult>;
 
   /**
    * Lists the files in a file bucket.
    *
    * Files are sorted newest first. To get the next page, call again with `cursor` set to `next_cursor`. A cursor works only with the same `bucket`.
    *
-   * The result has no links to the files. To read a file, create a link with {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()}.
+   * The result includes private and public files. Each file has a `visibility`, and a public file also has a `file_url`. To read a private file, create a link with {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()}.
    *
    * File buckets are a developer preview and require file buckets to be enabled for the app.
    *
@@ -634,16 +640,19 @@ export interface CoreIntegrations {
    *
    * @example
    * ```typescript
-   * // List a bucket and create a link for the newest file
-   * const { files } = await base44.integrations.Core.ListPrivateFiles({
+   * // List a bucket and get a link for the newest file
+   * const { files } = await base44.integrations.Core.ListFiles({
    *   bucket: "invoices",
    *   limit: 50
    * });
    *
    * if (files.length > 0) {
-   *   const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({
-   *     file_uri: files[0].file_uri
-   *   });
+   *   const newest = files[0];
+   *   // A public file has a file_url. A private file needs a signed URL.
+   *   const url = newest.file_url
+   *     ?? (await base44.integrations.Core.CreateFileSignedUrl({
+   *       file_uri: newest.file_uri
+   *     })).signed_url;
    * }
    * ```
    *
@@ -653,7 +662,7 @@ export interface CoreIntegrations {
    * const allFiles = [];
    * let cursor: string | undefined;
    * do {
-   *   const page = await base44.integrations.Core.ListPrivateFiles({
+   *   const page = await base44.integrations.Core.ListFiles({
    *     bucket: "invoices",
    *     cursor
    *   });
@@ -662,9 +671,9 @@ export interface CoreIntegrations {
    * } while (cursor);
    * ```
    */
-  ListPrivateFiles(
-    params: ListPrivateFilesParams,
-  ): Promise<ListPrivateFilesResult>;
+  ListFiles(
+    params: ListFilesParams,
+  ): Promise<ListFilesResult>;
 }
 
 /**

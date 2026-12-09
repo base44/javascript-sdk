@@ -42,27 +42,29 @@ async function fileBuckets(file: File) {
     data: { customer_id: "cus_123", nested: { paid: false } },
   });
 
-  const item = await base44.integrations.Core.UpdatePrivateFile({ file_uri: uri, data: { status: "paid" } });
+  const item = await base44.integrations.Core.UpdateFile({ file_uri: uri, data: { status: "paid" } });
   const itemBucket: string = item.bucket;
-  // @ts-expect-error UpdatePrivateFile requires data
-  await base44.integrations.Core.UpdatePrivateFile({ file_uri: uri });
+  // @ts-expect-error UpdateFile requires data
+  await base44.integrations.Core.UpdateFile({ file_uri: uri });
   const size: number = item.size;
   const itemData: Record<string, unknown> = item.data;
 
-  const deleted = await base44.integrations.Core.DeletePrivateFile({ file_uri: uri });
+  const deleted = await base44.integrations.Core.DeleteFile({ file_uri: uri });
   const yes: true = deleted.deleted;
 
-  const page = await base44.integrations.Core.ListPrivateFiles({
+  const page = await base44.integrations.Core.ListFiles({
     bucket: "invoices",
     limit: 50,
     cursor: "c1",
   });
   const next: string | null = page.next_cursor;
   const firstUri: string | undefined = page.files[0]?.file_uri;
+  const visibility: "private" | "public" | undefined = page.files[0]?.visibility;
+  const publicUrl: string | undefined = item.file_url;
 
   // @ts-expect-error bucket is required to list files
-  await base44.integrations.Core.ListPrivateFiles({ limit: 10 });
+  await base44.integrations.Core.ListFiles({ limit: 10 });
 
-  return [size, itemData, itemBucket, yes, next, firstUri];
+  return [size, itemData, itemBucket, yes, next, firstUri, visibility, publicUrl];
 }
 void fileBuckets;
