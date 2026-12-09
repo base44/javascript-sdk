@@ -164,7 +164,7 @@ export interface CreateCheckoutParams {
   /** How the buyer pays. Defaults to `'redirect'`. PayPal apps must pass `'embedded'`. Base44 Payments supports `'embedded'` for one-time payments only and rejects it for subscriptions with [`presentation_not_supported`](#paymentserrorcode). */
   presentation?: CheckoutPresentation;
   /**
-   * Shipping address and fee. Allowed only when at least one item is `shippable`. Supported for PayPal one-time checkouts. Base44 Payments embedded checkouts take `amount` and reject `address`. Other providers and subscriptions reject it with [`invalid_request`](#paymentserrorcode).
+   * Shipping address and fee. Allowed only when at least one item is `shippable`. Supported for PayPal one-time checkouts and Base44 Payments embedded checkouts. Other providers and subscriptions reject it with [`invalid_request`](#paymentserrorcode).
    *
    * Compute the fee in a backend function, never in the browser. When the fee depends on the address, such as by distance or zone, collect the address in your app and pass it in `address`. PayPal shows the address to the buyer locked, so the order ships to the address you computed the fee for. When the fee doesn't depend on the address, pass only `amount` and PayPal asks the buyer for the address.
    */
