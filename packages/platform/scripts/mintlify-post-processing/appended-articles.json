@@ -1,0 +1,32 @@
+{
+  "interfaces/chat": [
+    "interfaces/ChatSession",
+    "interfaces/SocketSession",
+    "type-aliases/PlatformEvent",
+    "interfaces/PlatformSnapshot",
+    "classes/PlatformSocketError",
+    "type-aliases/SessionErrorCode",
+    "type-aliases/AppErrorCode"
+  ],
+  "interfaces/webhooks": [
+    "type-aliases/WebhookEvent",
+    "interfaces/UnknownWebhookEvent",
+    "classes/WebhookVerificationError",
+    "type-aliases/WebhookVerificationErrorCode",
+    "classes/WebhookConfigurationError",
+    "type-aliases/WebhookConfigurationErrorCode"
+  ],
+  "functions/useChat": [
+    "interfaces/UseChatResult",
+    "interfaces/ChatBackend",
+    "type-aliases/ChatStatus",
+    "type-aliases/ChatConnection",
+    "type-aliases/ChatQuestion",
+    "interfaces/ChoiceQuestion",
+    "interfaces/ChoiceEntry",
+    "interfaces/SecretsQuestion",
+    "interfaces/SecretField",
+    "interfaces/ApprovalQuestion",
+    "interfaces/ApprovalDetails"
+  ]
+}

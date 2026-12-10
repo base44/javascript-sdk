@@ -1,0 +1,43 @@
+{
+  "typesWithOwnMethods": {
+    "EntityHandler": "Entity Handler Methods",
+    "ActorConnectable": "Session methods",
+    "Connection": "Connection methods",
+    "ActorSubscription": "Subscription methods",
+    "ServiceRolePaymentsModule": "Service role methods"
+  },
+  "typeDefinitionGroups": [
+    [
+      "ConnectorIntegrationType",
+      "ConnectorIntegrationTypeRegistry"
+    ],
+    [
+      "EntityRecord",
+      "EntityTypeRegistry",
+      "SortField",
+      "EntityFilterQuery"
+    ],
+    [
+      "FunctionName",
+      "FunctionNameRegistry"
+    ],
+    [
+      "AgentName",
+      "AgentNameRegistry"
+    ],
+    [
+      "ActorClient",
+      "ActorRegistry",
+      "ActorNameRegistry"
+    ],
+    [
+      "AppPublicSettings"
+    ],
+    {
+      "title": "Errors",
+      "types": [
+        "PaymentsErrorCode"
+      ]
+    }
+  ]
+}
