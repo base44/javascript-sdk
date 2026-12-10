@@ -1,4 +1,4 @@
-import type { Base44Client } from "../../src/index.js";
+import type { Base44Client, FileRules } from "../../src/index.js";
 
 declare const base44: Base44Client;
 
@@ -71,8 +71,15 @@ async function fileBuckets(file: File) {
   const itemFolder: string | null = item.folder;
   const itemVisibility: "private" | "public" = item.visibility;
   const itemBucket: string = item.bucket;
-  // @ts-expect-error UpdateFile requires data
-  await base44.integrations.Core.UpdateFile({ file_uri: uri });
+  // rls: an object sets the file's rules, null clears them, and data can be omitted.
+  await base44.asServiceRole.integrations.Core.UpdateFile({
+    file_uri: uri,
+    rls: { read: { created_by_id: "{{user.id}}" } },
+  });
+  await base44.asServiceRole.integrations.Core.UpdateFile({ file_uri: uri, rls: null });
+  await base44.asServiceRole.integrations.Core.UploadPrivateFile({ file, rls: { delete: {} } });
+  await base44.asServiceRole.integrations.Core.UploadFile({ file, bucket: "b", rls: { update: {} } });
+  const itemRls: FileRules | null | undefined = item.rls;
   const size: number = item.size;
   const itemData: Record<string, unknown> = item.data;
 
@@ -95,7 +102,7 @@ async function fileBuckets(file: File) {
 
   return [
     size, itemData, itemBucket, yes, next, firstUri, visibility, publicUrl,
-    privateFolder, publicUrl0, publicUri, publicFolder, itemFolder, itemVisibility,
+    privateFolder, publicUrl0, publicUri, publicFolder, itemFolder, itemVisibility, itemRls,
   ];
 }
 void fileBuckets;

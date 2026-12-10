@@ -107,6 +107,14 @@ export interface UploadFileParams {
    * @alpha Developer preview. Requires file buckets to be enabled for the app.
    */
   folder?: string;
+  /**
+   * Access rules for this file only, in the same rule language as entity access rules. Each rule you set replaces the bucket's rule for that operation on this file. Omit it to use the bucket's rules. Works with or without `bucket`.
+   *
+   * Only the service role (`base44.asServiceRole.integrations.Core`, in backend functions) can set it. A call from an app user that sets `rls` is refused with `file_bucket_access_denied`. The SDK sends it as JSON text.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  rls?: FileRules;
 }
 
 /**
@@ -205,6 +213,14 @@ export interface UploadPrivateFileParams {
    * @alpha Developer preview. Requires file buckets to be enabled for the app.
    */
   folder?: string;
+  /**
+   * Access rules for this file only, in the same rule language as entity access rules. Each rule you set replaces the bucket's rule for that operation on this file. Omit it to use the bucket's rules. Works with or without `bucket`.
+   *
+   * Only the service role (`base44.asServiceRole.integrations.Core`, in backend functions) can set it. A call from an app user that sets `rls` is refused with `file_bucket_access_denied`. The SDK sends it as JSON text.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  rls?: FileRules;
 }
 
 export interface UploadPrivateFileResult {
@@ -216,6 +232,22 @@ export interface UploadPrivateFileResult {
    * @alpha Developer preview. Requires file buckets to be enabled for the app.
    */
   folder?: string | null;
+}
+
+/**
+ * Access rules for one file, in the same rule language as entity access rules.
+ *
+ * Each rule is optional. For each operation, the file's own rule decides when it's set, and the bucket's rule decides otherwise.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface FileRules {
+  /** Rule for reading the file. */
+  read?: Record<string, unknown>;
+  /** Rule for updating the file with [`UpdateFile()`](#updatefile). */
+  update?: Record<string, unknown>;
+  /** Rule for deleting the file with [`DeleteFile()`](#deletefile). */
+  delete?: Record<string, unknown>;
 }
 
 /**
@@ -244,6 +276,8 @@ export interface FileItem {
   visibility: "private" | "public";
   /** Folder label of the file, or `null` when the file has no folder. */
   folder: string | null;
+  /** The file's own access rules, or `null` when it uses only the bucket's rules. */
+  rls?: FileRules | null;
   /** Public URL of the file. Only set when `visibility` is `"public"`. */
   file_url?: string;
 }
@@ -256,8 +290,14 @@ export interface FileItem {
 export interface UpdateFileParams {
   /** URI of the file to update. It can be any file with a record, private or public. */
   file_uri: string;
-  /** Your app's own JSON object to store with the file. It replaces the stored object. The limits are the same as for [`UploadPrivateFile()`](#uploadprivatefile). */
-  data: Record<string, unknown>;
+  /** Your app's own JSON object to store with the file. It replaces the stored object. The limits are the same as for [`UploadPrivateFile()`](#uploadprivatefile). Required unless you set `rls`. Omit it with `rls` to keep the stored object. */
+  data?: Record<string, unknown>;
+  /**
+   * The file's own access rules. An object replaces the file's rules, and `null` clears them so the bucket's rules apply. Omit it to leave the rules unchanged.
+   *
+   * Only the service role (`base44.asServiceRole.integrations.Core`, in backend functions) can set it. A call from an app user that sets `rls`, even to `null`, is refused with `file_bucket_access_denied`.
+   */
+  rls?: FileRules | null;
   /** The file's bucket. A file's bucket is set at upload and can't be changed, so if you set it, it must match the file's record. */
   bucket?: string;
   /** The file's folder label. A file's folder is set at upload and can't be changed, so if you set it, it must match the file's record. */
@@ -418,12 +458,14 @@ export interface CoreIntegrations {
   /**
    * Upload files to public storage and get a URL.
    *
-   * To give the file a record in a file bucket, set `bucket`, and optionally `data` and `folder`. The result then also has a `file_uri` that you can use with [`ListFiles()`](#listfiles), [`UpdateFile()`](#updatefile), and [`DeleteFile()`](#deletefile). File buckets are a developer preview and require file buckets to be enabled for the app. Without `bucket` and `folder`, the call works the same way as before file buckets and returns only `file_url`.
+   * To give the file a record in a file bucket, set `bucket`, and optionally `data` and `folder`. The result then also has a `file_uri` that you can use with [`ListFiles()`](#listfiles), [`UpdateFile()`](#updatefile), and [`DeleteFile()`](#deletefile). File buckets are a developer preview and require file buckets to be enabled for the app. Without `bucket`, `folder`, and `rls`, the call works the same way as before file buckets and returns only `file_url`.
+   *
+   * To give the file its own access rules, set `rls`. Only the service role can set it.
    *
    * @param params - Parameters for file upload
-   * @returns Promise resolving to an object containing the uploaded file URL. With `bucket`, it also has `file_uri` and `folder`. With `folder` and no `bucket`, it also has `folder`. When you set `bucket`, `data`, or `folder`, it rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws).
-   * @throws `invalid_inputs`: An input is invalid. The error's `data.error.details.field` names the input, which is `bucket`, `data`, or `folder`.
-   * @throws `file_bucket_access_denied`: The caller can't access the bucket.
+   * @returns Promise resolving to an object containing the uploaded file URL. With `bucket`, it also has `file_uri` and `folder`. With `folder` and no `bucket`, it also has `folder`. When you set `bucket`, `data`, `folder`, or `rls`, it rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws).
+   * @throws `invalid_inputs`: An input is invalid. The error's `data.error.details.field` names the input, which is `bucket`, `data`, `folder`, or `rls`.
+   * @throws `file_bucket_access_denied`: The caller can't access the bucket, or an app user set `rls`. For `rls`, the error's `data.error.details.field` is `rls`.
    * @throws `file_bucket_unavailable`: File storage is temporarily unavailable. Retry the call.
    * @throws `file_record_unavailable`: The file record store is temporarily unavailable. Retry the call.
    *
@@ -554,12 +596,14 @@ export interface CoreIntegrations {
    *
    * Create a signed URL to access uploaded files using the {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()} function.
    *
-   * To store the file in a file bucket, set `bucket`, and optionally `data` and `folder`. You can then list bucket files with [`ListFiles()`](#listfiles), update them with [`UpdateFile()`](#updatefile), and delete them with [`DeleteFile()`](#deletefile). File buckets are a developer preview and require file buckets to be enabled for the app. Without `bucket` and `folder`, the call works the same way as before file buckets and returns only `file_uri`.
+   * To store the file in a file bucket, set `bucket`, and optionally `data` and `folder`. You can then list bucket files with [`ListFiles()`](#listfiles), update them with [`UpdateFile()`](#updatefile), and delete them with [`DeleteFile()`](#deletefile). File buckets are a developer preview and require file buckets to be enabled for the app. Without `bucket`, `folder`, and `rls`, the call works the same way as before file buckets and returns only `file_uri`.
+   *
+   * To give the file its own access rules, set `rls`. Only the service role can set it.
    *
    * @param params - Parameters for private file upload
-   * @returns Promise resolving to an object with a `file_uri` used to create a signed URL to access the uploaded file. With `bucket` or `folder`, it also has `folder`. When you set `bucket`, `data`, or `folder`, it rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-2).
+   * @returns Promise resolving to an object with a `file_uri` used to create a signed URL to access the uploaded file. With `bucket` or `folder`, it also has `folder`. When you set `bucket`, `data`, `folder`, or `rls`, it rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-2).
    * @throws `file_buckets_not_enabled`: File buckets aren't enabled for the app.
-   * @throws `file_bucket_access_denied`: The caller can't access the bucket or file.
+   * @throws `file_bucket_access_denied`: The caller can't access the bucket or file, or an app user set `rls`. For `rls`, the error's `data.error.details.field` is `rls`.
    * @throws `invalid_inputs`: An input is invalid. The error's `data.error.details.field` names the input.
    * @throws `file_bucket_unavailable`: File storage is temporarily unavailable. Retry the call.
    * @throws `file_record_unavailable`: The file record store is temporarily unavailable. Retry the call.
@@ -631,9 +675,9 @@ export interface CoreIntegrations {
   ): Promise<CreateFileSignedUrlResult>;
 
   /**
-   * Replaces the data stored with a file.
+   * Replaces the data or access rules stored with a file.
    *
-   * The new `data` object replaces the stored one. The file's contents, bucket, folder, visibility, and `file_uri` don't change. A file's bucket and folder are set at upload, so if you pass `bucket` or `folder`, each must match the file's record. It works on any file with a record, private or public. For a public file, the result also includes `file_url`.
+   * The new `data` object replaces the stored one. To change the file's own access rules, set `rls` to an object, or to `null` to clear them. Without `rls`, the rules don't change. Only the service role can set `rls`, and with `rls` you can omit `data`. The file's contents, bucket, folder, visibility, and `file_uri` don't change. A file's bucket and folder are set at upload, so if you pass `bucket` or `folder`, each must match the file's record. It works on any file with a record, private or public. For a public file, the result also includes `file_url`.
    *
    * File buckets are a developer preview and require file buckets to be enabled for the app.
    *
@@ -641,7 +685,7 @@ export interface CoreIntegrations {
    * @param params - Parameters for updating the file
    * @returns Promise resolving to the updated file. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-3).
    * @throws `file_buckets_not_enabled`: File buckets aren't enabled for the app.
-   * @throws `file_bucket_access_denied`: The caller can't access the bucket or file.
+   * @throws `file_bucket_access_denied`: The caller can't access the bucket or file, or an app user set `rls`. For `rls`, the error's `data.error.details.field` is `rls`.
    * @throws `file_not_recorded`: The file has no record, so it can't be changed here. The error's `data.error.details.field` is `file_uri`.
    * @throws `file_not_found`: No file has this `file_uri`.
    * @throws `invalid_inputs`: An input is invalid, or `bucket` or `folder` doesn't match the file's record. The error's `data.error.details.field` names the input.
@@ -656,6 +700,18 @@ export interface CoreIntegrations {
    *   data: { customer_id: "cus_123", status: "paid" }
    * });
    * console.log(updated.data.status); // "paid"
+   * ```
+   *
+   * @example
+   * ```typescript
+   * // In a backend function, give one file its own read rule
+   * await base44.asServiceRole.integrations.Core.UpdateFile({
+   *   file_uri,
+   *   rls: { read: { created_by_id: "{{user.id}}" } }
+   * });
+   *
+   * // Clear the file's own rules so the bucket's rules apply again
+   * await base44.asServiceRole.integrations.Core.UpdateFile({ file_uri, rls: null });
    * ```
    */
   UpdateFile(
