@@ -102,6 +102,17 @@ describe("RoomsSocket", () => {
     expect(logged).not.toContain("test-token");
   });
 
+  test("logs the message of an error the server sends as an object", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    createRoomsSocket();
+
+    await socketMock.listeners.error({ message: "Access denied to this room" });
+
+    const logged = inspect(consoleError.mock.calls, { depth: 10 });
+    consoleError.mockRestore();
+    expect(logged).toContain("Access denied to this room");
+  });
+
   test("shares one room join across multiple listeners until the last unsubscribe", () => {
     vi.useFakeTimers();
     const socket = createRoomsSocket();

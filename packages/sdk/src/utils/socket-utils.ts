@@ -38,7 +38,13 @@ const TOKEN_QUERY_PARAM = /([?&]token=)[^&\s'"]+/g;
 
 // Only the message, minus the token: a connection error holds the socket URL, whose query carries the token.
 function socketErrorMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
+  // The server emits errors as plain objects such as `{ message: "Access denied" }`.
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === "object" && error !== null
+        ? JSON.stringify(error)
+        : String(error);
   return message.replace(TOKEN_QUERY_PARAM, "$1[REDACTED]");
 }
 
