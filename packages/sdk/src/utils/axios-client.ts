@@ -314,6 +314,12 @@ function sanitizeError(error: unknown) {
     delete target.event;
     if (target.response && typeof target.response === "object") {
       delete target.response.request;
+      // A validation error can echo the rejected request body (FastAPI's `input`).
+      try {
+        target.response.data = redactBody(target.response.data);
+      } catch {
+        target.response.data = REDACTED;
+      }
     }
     const config = target.config;
     if (config && typeof config === "object") {

@@ -59,6 +59,33 @@ describe("Credential redaction in request errors", () => {
     expect(error.originalError.config.headers.Authorization).toBe("[REDACTED]");
   });
 
+  test("a secret field the server echoes in a validation error is redacted", async () => {
+    nock(serverUrl)
+      .post(`/api/apps/${appId}/auth/login`)
+      .reply(422, {
+        detail: [
+          {
+            type: "missing",
+            loc: ["body", "email"],
+            input: { password: "ECHOED-SECRET" },
+          },
+        ],
+      });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const base44 = createClient({ serverUrl, appId });
+
+    const error = await rejection(
+      base44.auth.loginViaEmailPassword(undefined as any, "ECHOED-SECRET")
+    );
+    const printed = JSON.stringify(consoleError.mock.calls);
+    consoleError.mockRestore();
+
+    expect(logged(error)).not.toContain("ECHOED-SECRET");
+    expect(JSON.stringify(error)).not.toContain("ECHOED-SECRET");
+    expect(printed).not.toContain("ECHOED-SECRET");
+    expect(error.status).toBe(422);
+  });
+
   test("a secret field in an entity filter query is redacted", async () => {
     nock(serverUrl)
       .get(`/api/apps/${appId}/entities/Invite`)
