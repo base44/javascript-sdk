@@ -77,7 +77,7 @@ async function fileBuckets(file: File) {
     rls: { read: { created_by_id: "{{user.id}}" } },
   });
   await base44.asServiceRole.integrations.Core.UpdateFile({ file_uri: uri, rls: null });
-  await base44.asServiceRole.integrations.Core.UploadPrivateFile({ file, rls: { delete: {} } });
+  await base44.asServiceRole.integrations.Core.UploadPrivateFile({ file, rls: { delete: false, read: true } });
   await base44.asServiceRole.integrations.Core.UploadFile({ file, bucket: "b", rls: { update: {} } });
   const itemRls: FileRules | null | undefined = item.rls;
   const size: number = item.size;

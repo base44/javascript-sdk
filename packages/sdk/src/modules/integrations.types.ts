@@ -237,17 +237,17 @@ export interface UploadPrivateFileResult {
 /**
  * Access rules for one file, in the same rule language as entity access rules.
  *
- * Each rule is optional. For each operation, the file's own rule decides when it's set, and the bucket's rule decides otherwise.
+ * Each rule is `true`, `false`, or a rule object, such as `{ created_by_id: "{{user.id}}" }`. Each rule is optional. For each operation, the file's own rule decides when it's set, and the bucket's rule decides otherwise.
  *
  * @alpha Developer preview. Requires file buckets to be enabled for the app.
  */
 export interface FileRules {
   /** Rule for reading the file. */
-  read?: Record<string, unknown>;
+  read?: boolean | Record<string, unknown>;
   /** Rule for updating the file with [`UpdateFile()`](#updatefile). */
-  update?: Record<string, unknown>;
+  update?: boolean | Record<string, unknown>;
   /** Rule for deleting the file with [`DeleteFile()`](#deletefile). */
-  delete?: Record<string, unknown>;
+  delete?: boolean | Record<string, unknown>;
 }
 
 /**
