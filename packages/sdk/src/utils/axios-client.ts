@@ -162,8 +162,9 @@ const SECRET_KEY_PARTS = [
   "sessionid",
   "signature",
 ];
-// Too short to match inside other names (`keyword`, `footprint`), so these match only whole.
-const SECRET_KEY_NAMES = ["key", "pwd", "otp", "pin", "auth", "xauth"];
+// Too short to match inside other names (`footprint`, `author`), so these match only whole. A
+// name ending in `key` (`apiKey`, `key`) is secret too, but `keyword` is not.
+const SECRET_KEY_NAMES = ["pwd", "otp", "pin", "auth", "xauth"];
 
 function isSecretKey(key: string): boolean {
   const normalized = key.toLowerCase().replace(/[-_]/g, "");
