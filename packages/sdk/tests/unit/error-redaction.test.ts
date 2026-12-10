@@ -1,5 +1,6 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from "vitest";
 import nock from "nock";
+import { AxiosError } from "axios";
 import { inspect } from "node:util";
 import { createClient } from "../../src/index.ts";
 import { createAxiosClient } from "../../src/utils/axios-client.ts";
@@ -93,6 +94,22 @@ describe("Credential redaction in request errors", () => {
     expect(JSON.stringify(error)).not.toContain(USER_TOKEN);
   });
 
+  test("an xhr network error does not keep the request on its event", async () => {
+    const client = createAxiosClient({ baseURL: serverUrl, token: USER_TOKEN });
+    // As the xhr adapter rejects; React Native's XMLHttpRequest keeps its headers.
+    client.defaults.adapter = async (config) => {
+      const xhr = { _headers: { authorization: `Bearer ${USER_TOKEN}` } };
+      throw Object.assign(
+        new AxiosError("Network Error", "ERR_NETWORK", config, xhr),
+        { event: { target: xhr } }
+      );
+    };
+
+    const error = await rejection(client.get("/api/apps/x"));
+
+    expect(loggedWithHidden(error)).not.toContain(USER_TOKEN);
+  });
+
   test("a network error does not carry the token", async () => {
     nock(serverUrl)
       .get(`/api/apps/${appId}/entities/Todo/1`)
@@ -137,6 +154,10 @@ describe("Credential redaction in request errors", () => {
         apiKey: "KEY_ONE",
         clientSecret: "KEY_TWO",
         headers: { "X-API-Key": "KEY_THREE" },
+        private_key: "KEY_FOUR",
+        passphrase: "KEY_FIVE",
+        key: "KEY_SIX",
+        keyword: "keep",
         note: "keep",
       })
     );
@@ -145,6 +166,10 @@ describe("Credential redaction in request errors", () => {
       apiKey: "[REDACTED]",
       clientSecret: "[REDACTED]",
       headers: { "X-API-Key": "[REDACTED]" },
+      private_key: "[REDACTED]",
+      passphrase: "[REDACTED]",
+      key: "[REDACTED]",
+      keyword: "keep",
       note: "keep",
     });
   });

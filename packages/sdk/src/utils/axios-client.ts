@@ -153,11 +153,23 @@ const SECRET_KEY_PARTS = [
   "authorization",
   "otpcode",
   "credential",
+  "privatekey",
+  "passphrase",
+  "passwd",
+  "jwt",
+  "cookie",
+  "sessionid",
+  "signature",
 ];
+// Too short to match inside other names (`keyword`, `footprint`), so these match only whole.
+const SECRET_KEY_NAMES = ["key", "pwd", "otp", "pin", "auth", "xauth"];
 
 function isSecretKey(key: string): boolean {
   const normalized = key.toLowerCase().replace(/[-_]/g, "");
-  return SECRET_KEY_PARTS.some((part) => normalized.includes(part));
+  return (
+    SECRET_KEY_NAMES.includes(normalized) ||
+    SECRET_KEY_PARTS.some((part) => normalized.includes(part))
+  );
 }
 
 /**
@@ -271,6 +283,9 @@ function sanitizeError(error: unknown) {
     const target = error as Record<string, any>;
     // The Node request object also holds the raw header block (`_header`).
     delete target.request;
+    // The xhr adapter's network error also keeps the request as `event.target`
+    // (React Native's XMLHttpRequest holds its headers).
+    delete target.event;
     if (target.response && typeof target.response === "object") {
       delete target.response.request;
     }
