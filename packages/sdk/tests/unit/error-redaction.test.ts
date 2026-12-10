@@ -69,6 +69,11 @@ describe("Credential redaction in request errors", () => {
             loc: ["body", "email"],
             input: { password: "ECHOED-SECRET" },
           },
+          {
+            type: "string_type",
+            loc: ["body", "password"],
+            input: "ECHOED-SECRET",
+          },
         ],
       });
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -84,6 +89,18 @@ describe("Credential redaction in request errors", () => {
     expect(JSON.stringify(error)).not.toContain("ECHOED-SECRET");
     expect(printed).not.toContain("ECHOED-SECRET");
     expect(error.status).toBe(422);
+  });
+
+  test("a failed function's own response fields are kept", async () => {
+    const body = { error: "quota", tokens_used: 1234, nextPageToken: "p2" };
+    nock(serverUrl)
+      .post(`/api/apps/${appId}/functions/report`)
+      .reply(400, body);
+    const base44 = createClient({ serverUrl, appId, token: USER_TOKEN });
+
+    const error = await rejection(base44.functions.invoke("report", {}));
+
+    expect(error.response.data).toEqual(body);
   });
 
   test("a secret field in an entity filter query is redacted", async () => {

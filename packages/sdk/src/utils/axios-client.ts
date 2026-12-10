@@ -291,6 +291,35 @@ function redactParams(params: unknown): unknown {
 }
 
 /**
+ * Returns a copy of a FastAPI validation error with secret request values
+ * removed from each `detail[].input`, which echoes the rejected request.
+ * Other response data is the app's own and is returned unchanged.
+ *
+ * @param data - The failed response's body, left unchanged
+ * @returns The body with echoed secrets redacted
+ * @internal
+ */
+function redactValidationInputs(data: unknown): unknown {
+  const detail = (data as { detail?: unknown } | null)?.detail;
+  if (!Array.isArray(detail)) return data;
+  return {
+    ...(data as object),
+    detail: detail.map((item) => {
+      if (!item || typeof item !== "object" || !("input" in item)) return item;
+      const loc: unknown[] = Array.isArray(item.loc) ? item.loc : [];
+      const field = loc[loc.length - 1];
+      return {
+        ...item,
+        input:
+          typeof field === "string" && isSecretKey(field)
+            ? REDACTED
+            : redactSecretKeys(item.input, new WeakSet()),
+      };
+    }),
+  };
+}
+
+/**
  * Removes credentials from a failed request's error before app code sees it.
  *
  * An axios error carries its request config and the raw Node request, so
@@ -314,9 +343,8 @@ function sanitizeError(error: unknown) {
     delete target.event;
     if (target.response && typeof target.response === "object") {
       delete target.response.request;
-      // A validation error can echo the rejected request body (FastAPI's `input`).
       try {
-        target.response.data = redactBody(target.response.data);
+        target.response.data = redactValidationInputs(target.response.data);
       } catch {
         target.response.data = REDACTED;
       }
