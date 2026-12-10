@@ -126,6 +126,46 @@ describe("Credential redaction in request errors", () => {
     });
   });
 
+  test("secret fields in other spellings are redacted from a function payload", async () => {
+    nock(serverUrl)
+      .post(`/api/apps/${appId}/functions/broken`)
+      .reply(500, { error: "boom" });
+    const base44 = createClient({ serverUrl, appId, token: USER_TOKEN });
+
+    const error = await rejection(
+      base44.functions.invoke("broken", {
+        apiKey: "KEY_ONE",
+        clientSecret: "KEY_TWO",
+        headers: { "X-API-Key": "KEY_THREE" },
+        note: "keep",
+      })
+    );
+
+    expect(JSON.parse(error.config.data)).toEqual({
+      apiKey: "[REDACTED]",
+      clientSecret: "[REDACTED]",
+      headers: { "X-API-Key": "[REDACTED]" },
+      note: "keep",
+    });
+  });
+
+  test("a body too deep to redact is dropped and the token is still redacted", async () => {
+    nock(serverUrl).post("/api/thing").reply(500, {});
+    const client = createAxiosClient({
+      baseURL: `${serverUrl}/api`,
+      token: USER_TOKEN,
+      interceptResponses: false,
+    });
+    const deepJson = "[".repeat(100_000) + "]".repeat(100_000);
+
+    const error = await rejection(
+      client.post("/thing", deepJson, { headers: { "Content-Type": "application/json" } })
+    );
+
+    expect(error.config.data).toBe("[REDACTED]");
+    expect(logged(error)).not.toContain(USER_TOKEN);
+  });
+
   test("a logged error does not carry the Base44-State header", async () => {
     nock(serverUrl)
       .get(`/api/apps/${appId}/entities/Todo/missing`)

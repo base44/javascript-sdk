@@ -34,6 +34,14 @@ type THandler<E extends TEvent> = RoomsSocketEventsMap["listen"][E];
 
 const ROOM_LEAVE_GRACE_MS = 250;
 
+const TOKEN_QUERY_PARAM = /([?&]token=)[^&\s'"]+/g;
+
+// Only the message, minus the token: a connection error holds the socket URL, whose query carries the token.
+function socketErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.replace(TOKEN_QUERY_PARAM, "$1[REDACTED]");
+}
+
 function initializeSocket(
   config: RoomsSocketConfig,
   handlers: Partial<RoomsSocketEventsMap["listen"]>
@@ -72,7 +80,7 @@ function initializeSocket(
   });
 
   socket.on("connect_error", async (error) => {
-    console.error("connect_error", error);
+    console.error("connect_error", socketErrorMessage(error));
     return handlers.error?.(error);
   });
 
@@ -115,7 +123,7 @@ export function RoomsSocket({ config }: { config: RoomsSocketConfig }) {
       await Promise.all(promises);
     },
     error: async (error) => {
-      console.error("error", error);
+      console.error("error", socketErrorMessage(error));
       const promises = Object.values(roomsToListeners)
         .flat()
         .map((listener) => listener.error?.(error));

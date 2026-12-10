@@ -142,18 +142,22 @@ const CREDENTIAL_HEADERS = [
   "Base44-State",
 ];
 
-// Request body fields that hold secrets (see the bodies built in modules/auth.ts).
-const SECRET_BODY_KEYS = new Set([
+// A request body field holds a secret when its name, lowercased without `-` and `_`, contains one of these
+// (the bodies built in modules/auth.ts, and common names in function and integration payloads).
+const SECRET_BODY_KEY_PARTS = [
   "password",
-  "current_password",
-  "new_password",
-  "reset_token",
-  "turnstile_token",
-  "otp_code",
-  "access_token",
-  "refresh_token",
+  "secret",
   "token",
-]);
+  "apikey",
+  "authorization",
+  "otpcode",
+  "credential",
+];
+
+function isSecretBodyKey(key: string): boolean {
+  const normalized = key.toLowerCase().replace(/[-_]/g, "");
+  return SECRET_BODY_KEY_PARTS.some((part) => normalized.includes(part));
+}
 
 /**
  * Returns a copy of request headers with credential values replaced.
@@ -179,20 +183,20 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
-function redactSecretKeys(value: unknown, seen: WeakSet<object>): unknown {
-  if (Array.isArray(value)) {
-    if (seen.has(value)) return value;
-    seen.add(value);
-    return value.map((item) => redactSecretKeys(item, seen));
-  }
-  if (!isPlainObject(value) || seen.has(value)) return value;
-  seen.add(value);
-  const copy: Record<string, unknown> = {};
-  for (const [key, item] of Object.entries(value)) {
-    copy[key] = SECRET_BODY_KEYS.has(key.toLowerCase())
-      ? REDACTED
-      : redactSecretKeys(item, seen);
-  }
+// `ancestors` holds only the current path, so a value seen twice in sibling positions is still redacted.
+function redactSecretKeys(value: unknown, ancestors: WeakSet<object>): unknown {
+  if (!Array.isArray(value) && !isPlainObject(value)) return value;
+  if (ancestors.has(value)) return "[Circular]";
+  ancestors.add(value);
+  const copy = Array.isArray(value)
+    ? value.map((item) => redactSecretKeys(item, ancestors))
+    : Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [
+          key,
+          isSecretBodyKey(key) ? REDACTED : redactSecretKeys(item, ancestors),
+        ])
+      );
+  ancestors.delete(value);
   return copy;
 }
 
@@ -239,22 +243,29 @@ function sanitizeError(error: unknown) {
   if (!error || typeof error !== "object") return;
   try {
     const target = error as Record<string, any>;
+    // The Node request object also holds the raw header block (`_header`).
+    delete target.request;
+    if (target.response && typeof target.response === "object") {
+      delete target.response.request;
+    }
     const config = target.config;
     if (config && typeof config === "object") {
+      let data: unknown;
+      try {
+        data = redactBody(config.data);
+      } catch {
+        // A body too deep to walk is dropped, so the headers are still redacted below.
+        data = REDACTED;
+      }
       const redactedConfig = {
         ...config,
         headers: redactHeaders(config.headers),
-        data: redactBody(config.data),
+        data,
       };
       target.config = redactedConfig;
       if (target.response?.config === config) {
         target.response.config = redactedConfig;
       }
-    }
-    // The Node request object also holds the raw header block (`_header`).
-    delete target.request;
-    if (target.response && typeof target.response === "object") {
-      delete target.response.request;
     }
   } catch {
     /* leave the error as it is */
