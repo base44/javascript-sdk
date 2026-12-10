@@ -291,33 +291,63 @@ function redactParams(params: unknown): unknown {
 }
 
 /**
- * Returns a copy of a FastAPI validation error with secret request values
- * removed from each `detail[].input`, which echoes the rejected request.
- * Other response data is the app's own and is returned unchanged.
+ * Returns a copy of validation errors with secret request values removed from
+ * each `input`, which echoes the rejected request.
+ *
+ * @param errors - FastAPI's `exc.errors()` items, left unchanged
+ * @returns The items with echoed secrets redacted
+ * @internal
+ */
+function redactEchoedInputs(errors: unknown[]): unknown[] {
+  return errors.map((item) => {
+    if (!item || typeof item !== "object" || !("input" in item)) return item;
+    const { loc, input } = item as { loc?: unknown; input: unknown };
+    const inSecretField =
+      Array.isArray(loc) &&
+      loc.some(
+        (segment) => typeof segment === "string" && isSecretKey(segment)
+      );
+    return {
+      ...item,
+      input: inSecretField
+        ? REDACTED
+        : typeof input === "string"
+          ? redactBody(input)
+          : redactSecretKeys(input, new WeakSet()),
+    };
+  });
+}
+
+/**
+ * Returns a copy of a failed response's body with echoed secret inputs
+ * redacted, in FastAPI's `detail[]` and in the platform's error envelope
+ * (`error.details.errors[]`). Other response data is the app's own and is
+ * returned unchanged.
  *
  * @param data - The failed response's body, left unchanged
  * @returns The body with echoed secrets redacted
  * @internal
  */
 function redactValidationInputs(data: unknown): unknown {
-  const detail = (data as { detail?: unknown } | null)?.detail;
-  if (!Array.isArray(detail)) return data;
-  return {
-    ...(data as object),
-    detail: detail.map((item) => {
-      if (!item || typeof item !== "object" || !("input" in item)) return item;
-      const loc: unknown[] = Array.isArray(item.loc) ? item.loc : [];
-      const inSecretField = loc.some(
-        (segment) => typeof segment === "string" && isSecretKey(segment)
-      );
-      return {
-        ...item,
-        input: inSecretField
-          ? REDACTED
-          : redactSecretKeys(item.input, new WeakSet()),
-      };
-    }),
-  };
+  const body = data as {
+    detail?: unknown;
+    error?: { details?: { errors?: unknown } };
+  } | null;
+  if (Array.isArray(body?.detail)) {
+    return { ...body, detail: redactEchoedInputs(body.detail) };
+  }
+  const envelope = body?.error;
+  const errors = envelope?.details?.errors;
+  if (envelope && Array.isArray(errors)) {
+    return {
+      ...body,
+      error: {
+        ...envelope,
+        details: { ...envelope.details, errors: redactEchoedInputs(errors) },
+      },
+    };
+  }
+  return data;
 }
 
 /**

@@ -96,6 +96,35 @@ describe("Credential redaction in request errors", () => {
     expect(error.status).toBe(422);
   });
 
+  test("a secret echoed in the error envelope is redacted", async () => {
+    nock(serverUrl)
+      .post(`/api/apps/${appId}/auth/login`)
+      .reply(422, {
+        error: {
+          code: "invalid_request",
+          message: "Invalid request",
+          details: {
+            errors: [
+              {
+                loc: ["body", "email"],
+                input: { password: "ENVELOPE-SECRET" },
+              },
+            ],
+          },
+        },
+      });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const base44 = createClient({ serverUrl, appId });
+
+    const error = await rejection(
+      base44.auth.loginViaEmailPassword(undefined as any, "ENVELOPE-SECRET")
+    );
+    vi.mocked(console.error).mockRestore();
+
+    expect(JSON.stringify(error)).not.toContain("ENVELOPE-SECRET");
+    expect(error.data.error.code).toBe("invalid_request");
+  });
+
   test("a failed function's own response fields are kept", async () => {
     const body = { error: "quota", tokens_used: 1234, nextPageToken: "p2" };
     nock(serverUrl)
