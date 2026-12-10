@@ -307,13 +307,14 @@ function redactValidationInputs(data: unknown): unknown {
     detail: detail.map((item) => {
       if (!item || typeof item !== "object" || !("input" in item)) return item;
       const loc: unknown[] = Array.isArray(item.loc) ? item.loc : [];
-      const field = loc[loc.length - 1];
+      const inSecretField = loc.some(
+        (segment) => typeof segment === "string" && isSecretKey(segment)
+      );
       return {
         ...item,
-        input:
-          typeof field === "string" && isSecretKey(field)
-            ? REDACTED
-            : redactSecretKeys(item.input, new WeakSet()),
+        input: inSecretField
+          ? REDACTED
+          : redactSecretKeys(item.input, new WeakSet()),
       };
     }),
   };
@@ -336,8 +337,9 @@ function sanitizeError(error: unknown) {
   if (!error || typeof error !== "object") return;
   try {
     const target = error as Record<string, any>;
-    // The Node request object also holds the raw header block (`_header`).
-    delete target.request;
+    // The Node request object also holds the raw header block (`_header`). An
+    // empty object keeps `if (error.request)` meaning "no response".
+    if (target.request) target.request = {};
     // The xhr adapter's network error also keeps the request as `event.target`
     // (React Native's XMLHttpRequest holds its headers).
     delete target.event;

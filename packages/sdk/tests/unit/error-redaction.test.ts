@@ -74,6 +74,11 @@ describe("Credential redaction in request errors", () => {
             loc: ["body", "password"],
             input: "ECHOED-SECRET",
           },
+          {
+            type: "string_type",
+            loc: ["body", "api_keys", 0],
+            input: "ECHOED-SECRET",
+          },
         ],
       });
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -136,7 +141,7 @@ describe("Credential redaction in request errors", () => {
 
     expect(loggedWithHidden(error)).not.toContain(SERVICE_TOKEN);
     expect(loggedWithHidden(error)).not.toContain(USER_TOKEN);
-    expect(error.originalError.request).toBeUndefined();
+    expect(error.originalError.request).toEqual({});
     expect(error.originalError.response.request).toBeUndefined();
     expect(error.originalError.response.status).toBe(404);
   });
