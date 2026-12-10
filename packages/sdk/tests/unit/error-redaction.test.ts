@@ -157,6 +157,7 @@ describe("Credential redaction in request errors", () => {
         private_key: "KEY_FOUR",
         passphrase: "KEY_FIVE",
         key: "KEY_SIX",
+        stripeKey: "KEY_SEVEN",
         keyword: "keep",
         note: "keep",
       })
@@ -169,6 +170,7 @@ describe("Credential redaction in request errors", () => {
       private_key: "[REDACTED]",
       passphrase: "[REDACTED]",
       key: "[REDACTED]",
+      stripeKey: "[REDACTED]",
       keyword: "keep",
       note: "keep",
     });

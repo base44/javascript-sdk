@@ -168,6 +168,7 @@ function isSecretKey(key: string): boolean {
   const normalized = key.toLowerCase().replace(/[-_]/g, "");
   return (
     SECRET_KEY_NAMES.includes(normalized) ||
+    normalized.endsWith("key") ||
     SECRET_KEY_PARTS.some((part) => normalized.includes(part))
   );
 }
