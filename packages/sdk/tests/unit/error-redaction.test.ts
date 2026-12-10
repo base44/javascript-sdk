@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach, afterEach } from "vitest";
+import { describe, test, expect, beforeEach, afterEach, vi } from "vitest";
 import nock from "nock";
 import { inspect } from "node:util";
 import { createClient } from "../../src/index.ts";
@@ -166,6 +166,46 @@ describe("Credential redaction in request errors", () => {
     expect(logged(error)).not.toContain("UPLOAD_KEY");
     expect(error.config.data.get("apiKey")).toBe("[REDACTED]");
     expect(error.config.data.get("note")).toBe("keep");
+  });
+
+  test("secret fields nested in a file upload field are redacted", async () => {
+    nock(serverUrl)
+      .post(`/api/apps/${appId}/functions/broken`)
+      .reply(500, { error: "boom" });
+    const base44 = createClient({ serverUrl, appId, token: USER_TOKEN });
+
+    const error = await rejection(
+      base44.functions.invoke("broken", {
+        file: new File(["hello"], "a.txt"),
+        config: { apiKey: "NESTED_KEY", region: "eu" },
+      })
+    );
+
+    expect(logged(error)).not.toContain("NESTED_KEY");
+    expect(JSON.parse(error.config.data.get("config")).region).toBe("eu");
+  });
+
+  test("a token in the page URL is not kept in the origin header", async () => {
+    nock(serverUrl)
+      .get(`/api/apps/${appId}/entities/Todo/missing`)
+      .reply(404, { detail: "Not found" });
+    vi.stubGlobal("window", {
+      location: { href: "https://app.example/cb?access_token=URL_TOKEN#x" },
+    });
+    try {
+      const client = createAxiosClient({ baseURL: serverUrl, token: USER_TOKEN });
+
+      const error = await rejection(
+        client.get(`/api/apps/${appId}/entities/Todo/missing`)
+      );
+
+      expect(logged(error)).not.toContain("URL_TOKEN");
+      expect(error.originalError.config.headers.get("X-Origin-URL")).toBe(
+        "https://app.example/cb"
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   test("custom credential headers are redacted", async () => {

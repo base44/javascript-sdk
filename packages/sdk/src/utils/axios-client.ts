@@ -180,6 +180,11 @@ function redactHeaders(headers: unknown) {
       copy.set(name, REDACTED);
     }
   }
+  // A callback or reset page URL can carry a token in its query or fragment.
+  const originUrl = copy.get("X-Origin-URL");
+  if (typeof originUrl === "string") {
+    copy.set("X-Origin-URL", originUrl.split(/[?#]/)[0]);
+  }
   return copy;
 }
 
@@ -231,8 +236,16 @@ function redactBody(data: unknown): unknown {
   }
   if (data instanceof FormData) {
     const copy = new FormData();
+    // The SDK sends a nested object as a JSON string field, so string values are redacted as bodies.
     data.forEach((value, key) => {
-      copy.append(key, isSecretKey(key) ? REDACTED : value);
+      copy.append(
+        key,
+        isSecretKey(key)
+          ? REDACTED
+          : typeof value === "string"
+            ? (redactBody(value) as string)
+            : value
+      );
     });
     return copy;
   }
@@ -276,12 +289,17 @@ function sanitizeError(error: unknown) {
         data,
       };
       target.config = redactedConfig;
-      if (target.response?.config === config) {
+      if (target.response?.config) {
         target.response.config = redactedConfig;
       }
     }
   } catch {
-    /* leave the error as it is */
+    // Without a redacted copy, the config must not stay on the error.
+    const target = error as Record<string, any>;
+    delete target.config;
+    if (target.response && typeof target.response === "object") {
+      delete target.response.config;
+    }
   }
 }
 
