@@ -41,7 +41,8 @@ export class Base44Error extends Error {
   data: any;
 
   /**
-   * The original error object from Axios.
+   * The original error object from Axios, with its request removed and its
+   * config's credential headers and secret body and query fields redacted.
    */
   originalError: unknown;
 
@@ -266,6 +267,30 @@ function redactBody(data: unknown): unknown {
 }
 
 /**
+ * Returns a copy of a request's query parameters with secret fields replaced.
+ *
+ * `entities.filter()` sends its query as a JSON string in `q`, so string
+ * values are redacted as bodies.
+ *
+ * @param params - The query parameters, left unchanged
+ * @returns The redacted parameters
+ * @internal
+ */
+function redactParams(params: unknown): unknown {
+  if (!params || typeof params !== "object") return params;
+  return Object.fromEntries(
+    Object.entries(params).map(([key, value]) => [
+      key,
+      isSecretKey(key)
+        ? REDACTED
+        : typeof value === "string"
+          ? redactBody(value)
+          : redactSecretKeys(value, new WeakSet()),
+    ])
+  );
+}
+
+/**
  * Removes credentials from a failed request's error before app code sees it.
  *
  * An axios error carries its request config and the raw Node request, so
@@ -293,16 +318,20 @@ function sanitizeError(error: unknown) {
     const config = target.config;
     if (config && typeof config === "object") {
       let data: unknown;
+      let params: unknown;
       try {
         data = redactBody(config.data);
+        params = redactParams(config.params);
       } catch {
         // A body too deep to walk is dropped, so the headers are still redacted below.
         data = REDACTED;
+        params = REDACTED;
       }
       const redactedConfig = {
         ...config,
         headers: redactHeaders(config.headers),
         data,
+        params,
       };
       target.config = redactedConfig;
       if (target.response?.config) {

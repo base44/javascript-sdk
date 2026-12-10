@@ -59,6 +59,24 @@ describe("Credential redaction in request errors", () => {
     expect(error.originalError.config.headers.Authorization).toBe("[REDACTED]");
   });
 
+  test("a secret field in an entity filter query is redacted", async () => {
+    nock(serverUrl)
+      .get(`/api/apps/${appId}/entities/Invite`)
+      .query(true)
+      .reply(500, { detail: "boom" });
+    const base44 = createClient({ serverUrl, appId, token: USER_TOKEN });
+
+    const error = await rejection(
+      base44.entities.Invite.filter({ api_key: "QUERY-SECRET", email: "a@b.c" })
+    );
+
+    expect(logged(error)).not.toContain("QUERY-SECRET");
+    expect(JSON.parse(error.originalError.config.params.q)).toEqual({
+      api_key: "[REDACTED]",
+      email: "a@b.c",
+    });
+  });
+
   test("hidden properties of a Base44Error do not carry the tokens", async () => {
     nock(serverUrl)
       .get(`/api/apps/${appId}/entities/Todo/missing`)
