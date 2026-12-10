@@ -149,6 +149,41 @@ describe("Credential redaction in request errors", () => {
     });
   });
 
+  test("secret fields in a file upload are redacted", async () => {
+    nock(serverUrl)
+      .post(`/api/apps/${appId}/functions/broken`)
+      .reply(500, { error: "boom" });
+    const base44 = createClient({ serverUrl, appId, token: USER_TOKEN });
+
+    const error = await rejection(
+      base44.functions.invoke("broken", {
+        file: new File(["hello"], "a.txt"),
+        apiKey: "UPLOAD_KEY",
+        note: "keep",
+      })
+    );
+
+    expect(logged(error)).not.toContain("UPLOAD_KEY");
+    expect(error.config.data.get("apiKey")).toBe("[REDACTED]");
+    expect(error.config.data.get("note")).toBe("keep");
+  });
+
+  test("custom credential headers are redacted", async () => {
+    nock(serverUrl)
+      .get(`/api/apps/${appId}/entities/Todo/missing`)
+      .reply(404, { detail: "Not found" });
+    const base44 = createClient({
+      serverUrl,
+      appId,
+      headers: { "X-API-Key": "HEADER_KEY", Cookie: "session=COOKIE_VALUE" },
+    });
+
+    const error = await rejection(base44.entities.Todo.get("missing"));
+
+    expect(loggedWithHidden(error)).not.toContain("HEADER_KEY");
+    expect(loggedWithHidden(error)).not.toContain("COOKIE_VALUE");
+  });
+
   test("a body too deep to redact is dropped and the token is still redacted", async () => {
     nock(serverUrl).post("/api/thing").reply(500, {});
     const client = createAxiosClient({

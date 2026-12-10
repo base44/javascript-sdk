@@ -140,11 +140,12 @@ const CREDENTIAL_HEADERS = [
   "Base44-Service-Authorization",
   // Signed proof that the caller passed the IP allowlist; replayable if logged.
   "Base44-State",
+  "Cookie",
 ];
 
-// A request body field holds a secret when its name, lowercased without `-` and `_`, contains one of these
+// A header or body field holds a secret when its name, lowercased without `-` and `_`, contains one of these
 // (the bodies built in modules/auth.ts, and common names in function and integration payloads).
-const SECRET_BODY_KEY_PARTS = [
+const SECRET_KEY_PARTS = [
   "password",
   "secret",
   "token",
@@ -154,9 +155,9 @@ const SECRET_BODY_KEY_PARTS = [
   "credential",
 ];
 
-function isSecretBodyKey(key: string): boolean {
+function isSecretKey(key: string): boolean {
   const normalized = key.toLowerCase().replace(/[-_]/g, "");
-  return SECRET_BODY_KEY_PARTS.some((part) => normalized.includes(part));
+  return SECRET_KEY_PARTS.some((part) => normalized.includes(part));
 }
 
 /**
@@ -171,6 +172,11 @@ function redactHeaders(headers: unknown) {
   const copy = new AxiosHeaders(headers as any);
   for (const name of CREDENTIAL_HEADERS) {
     if (copy.has(name)) {
+      copy.set(name, REDACTED);
+    }
+  }
+  for (const name of Object.keys(copy.toJSON())) {
+    if (isSecretKey(name)) {
       copy.set(name, REDACTED);
     }
   }
@@ -193,7 +199,7 @@ function redactSecretKeys(value: unknown, ancestors: WeakSet<object>): unknown {
     : Object.fromEntries(
         Object.entries(value).map(([key, item]) => [
           key,
-          isSecretBodyKey(key) ? REDACTED : redactSecretKeys(item, ancestors),
+          isSecretKey(key) ? REDACTED : redactSecretKeys(item, ancestors),
         ])
       );
   ancestors.delete(value);
@@ -203,8 +209,8 @@ function redactSecretKeys(value: unknown, ancestors: WeakSet<object>): unknown {
 /**
  * Returns a copy of a request body with secret fields replaced.
  *
- * Handles both a serialized JSON string (the usual case by the time a request
- * has been sent) and a plain object. Other bodies, such as `FormData`, are
+ * Handles a serialized JSON string (the usual case by the time a request has
+ * been sent), a plain object and `FormData` (file uploads). Other bodies are
  * returned unchanged.
  *
  * @param data - The request body, left unchanged
@@ -222,6 +228,13 @@ function redactBody(data: unknown): unknown {
     return typeof parsed === "object" && parsed !== null
       ? JSON.stringify(redactSecretKeys(parsed, new WeakSet()))
       : data;
+  }
+  if (data instanceof FormData) {
+    const copy = new FormData();
+    data.forEach((value, key) => {
+      copy.append(key, isSecretKey(key) ? REDACTED : value);
+    });
+    return copy;
   }
   return redactSecretKeys(data, new WeakSet());
 }
