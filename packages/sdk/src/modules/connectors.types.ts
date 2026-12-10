@@ -188,6 +188,7 @@ export interface ConnectorProxyRawResponse {
  * | Databricks | `databricks` |
  * | Discord | `discord` |
  * | Dropbox | `dropbox` |
+ * | Facebook Pages | `facebook` |
  * | GitHub | `github` |
  * | GitLab | `gitlab` |
  * | Gmail | `gmail` |
