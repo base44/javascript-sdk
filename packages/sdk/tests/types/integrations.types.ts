@@ -71,7 +71,7 @@ async function fileBuckets(file: File) {
   const itemFolder: string | null = item.folder;
   const itemVisibility: "private" | "public" = item.visibility;
   const itemBucket: string = item.bucket;
-  // data is optional on UpdateFile.
+  // @ts-expect-error UpdateFile requires data
   await base44.integrations.Core.UpdateFile({ file_uri: uri, folder: "2026/march" });
   const size: number = item.size;
   const itemData: Record<string, unknown> = item.data;

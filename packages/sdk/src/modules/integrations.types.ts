@@ -256,8 +256,8 @@ export interface FileItem {
 export interface UpdateFileParams {
   /** URI of the file to update. It can be any file with a record, private or public. */
   file_uri: string;
-  /** Your app's own JSON object to store with the file. It replaces the stored object. The limits are the same as for [`UploadPrivateFile()`](#uploadprivatefile). The bucket's rules can read it, so changing it can change who can access the file. */
-  data?: Record<string, unknown>;
+  /** Your app's own JSON object to store with the file. The limits are the same as for [`UploadPrivateFile()`](#uploadprivatefile). It replaces the stored object whole, without merging. The bucket's rules can read it, so changing it can change who can access the file. */
+  data: Record<string, unknown>;
   /** The file's bucket. A file's bucket is set at upload and can't be changed, so if you set it, it must match the file's record. */
   bucket?: string;
   /** The file's folder label. A file's folder is set at upload and can't be changed, so if you set it, it must match the file's record. */
@@ -556,7 +556,9 @@ export interface CoreIntegrations {
    *
    * To store the file in a file bucket, set `bucket`, and optionally `data` and `folder`. You can then list bucket files with [`ListFiles()`](#listfiles), update them with [`UpdateFile()`](#updatefile), and delete them with [`DeleteFile()`](#deletefile). File buckets are a developer preview and require file buckets to be enabled for the app. Without `bucket` and `folder`, the call works the same way as before file buckets and returns only `file_uri`.
    *
-   * The bucket's rules decide who can read, update, and delete each file. A rule can read the file's `data` as `data.<key>`, so to give one file different access, such as sharing it with another user, write that to the file's `data` and have the bucket's rule check it.
+   * The bucket's rules decide who can read, update, and delete each file. A rule can read the file's `data` as `data.<key>`, so to give one file different access, such as sharing it with another user, write that to the file's `data` and have the bucket's rule check it. For example, with a `shared_with` list in `data` (the key name is your app's choice), the read rule `{ "$or": [{ "created_by_id": "{{user.id}}" }, { "data.shared_with": "{{user.id}}" }] }` lets the uploader and every user in the list read the file. Comparing a list to a value matches when the list contains it.
+   *
+   * A rule can read only top-level `data` keys, so `data.a.b` is refused. It supports equality, `$in`, `$nin`, and `$ne`, but `$nin` and `$ne` are refused on a `data` key. Matching is exact, including the case of emails, and a visitor who isn't logged in never matches a `{{user.*}}` value.
    *
    * @param params - Parameters for private file upload
    * @returns Promise resolving to an object with a `file_uri` used to create a signed URL to access the uploaded file. With `bucket` or `folder`, it also has `folder`. When you set `bucket`, `data`, or `folder`, it rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-2).
@@ -635,7 +637,7 @@ export interface CoreIntegrations {
   /**
    * Replaces the data stored with a file.
    *
-   * The new `data` object replaces the stored one. The bucket's update rule decides whether the change is allowed, and it's checked on the file as it is and as it would be after the change. The file's contents, bucket, folder, visibility, and `file_uri` don't change. A file's bucket and folder are set at upload, so if you pass `bucket` or `folder`, each must match the file's record. It works on any file with a record, private or public. For a public file, the result also includes `file_url`.
+   * The new `data` object replaces the stored one whole, without merging. The bucket's update rule decides whether the change is allowed, and it's checked on the file as it is and as it would be after the change. The file's contents, bucket, folder, visibility, and `file_uri` don't change. A file's bucket and folder are set at upload, so if you pass `bucket` or `folder`, each must match the file's record. It works on any file with a record, private or public. For a public file, the result also includes `file_url`.
    *
    * File buckets are a developer preview and require file buckets to be enabled for the app.
    *
@@ -646,7 +648,7 @@ export interface CoreIntegrations {
    * @throws `file_bucket_access_denied`: The caller can't access the bucket or file.
    * @throws `file_not_recorded`: The file has no record, so it can't be changed here. The error's `data.error.details.field` is `file_uri`.
    * @throws `file_not_found`: No file has this `file_uri`.
-   * @throws `invalid_inputs`: An input is invalid, or `bucket` or `folder` doesn't match the file's record. The error's `data.error.details.field` names the input.
+   * @throws `invalid_inputs`: An input is invalid, `data` is missing or `null`, or `bucket` or `folder` doesn't match the file's record. The error's `data.error.details.field` names the input.
    * @throws `file_bucket_unavailable`: File storage is temporarily unavailable. Retry the call.
    * @throws `file_record_unavailable`: The file record store is temporarily unavailable. Retry the call.
    *
@@ -662,8 +664,9 @@ export interface CoreIntegrations {
    *
    * @example
    * ```typescript
-   * // Share a file with another user through its data.
-   * // The bucket's read rule checks data.shared_with.
+   * // Share a file with another user through its data. The bucket's read rule
+   * // is { "$or": [{ "created_by_id": "{{user.id}}" }, { "data.shared_with": "{{user.id}}" }] }.
+   * // To match by ID or email, use { "data.shared_with": { "$in": ["{{user.id}}", "{{user.email}}"] } }.
    * await base44.integrations.Core.UpdateFile({
    *   file_uri,
    *   data: { customer_id: "cus_123", shared_with: [otherUserId] }
