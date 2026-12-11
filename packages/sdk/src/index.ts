@@ -46,6 +46,8 @@ export type {
   EntityFilterOperators,
   EntityFilterQuery,
   EntityFilterValue,
+  EntityFileLinks,
+  EntityReadExtraFields,
   EntityHandler,
   EntityListOptions,
   EntityPage,
@@ -89,6 +91,12 @@ export type {
   UploadPrivateFileResult,
   CreateFileSignedUrlParams,
   CreateFileSignedUrlResult,
+  FileItem,
+  UpdateFileParams,
+  DeleteFileParams,
+  DeleteFileResult,
+  ListFilesParams,
+  ListFilesResult,
 } from "./modules/integrations.types.js";
 
 export type {

@@ -89,11 +89,44 @@ export interface GenerateImageResult {
 export interface UploadFileParams {
   /** The file object to upload. */
   file: File;
+  /**
+   * Name of the file bucket to store the file in, up to 100 characters. The name `_default` is reserved. Omit `bucket` and `folder` to upload the file the same way as before file buckets.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  bucket?: string;
+  /**
+   * Your app's own JSON object to store with the file. Only used with `bucket`. It can be up to 16,384 bytes as JSON and up to 8 levels deep. Keys must be non-empty, can't contain `.`, and can't start with `$`. The SDK sends it as JSON text.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  data?: Record<string, unknown>;
+  /**
+   * Folder label to show the file under, such as `"2026/march"`. It's a display label only and doesn't change where the file is stored. It can be 1 to 255 characters, with segments separated by `/`. It can't start or end with `/`, can't have an empty, `.`, or `..` segment, and can't contain backslashes or control characters. A file's folder is set at upload and can't be changed later.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  folder?: string;
 }
 
+/**
+ * Result of the UploadFile function.
+ */
 export interface UploadFileResult {
   /** URL of the uploaded file. */
   file_url: string;
+  /**
+   * URI of the file's record. Only set when you upload with `bucket`. Use it with [`UpdateFile()`](#updatefile) and [`DeleteFile()`](#deletefile).
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  file_uri?: string;
+  /**
+   * Folder label of the file. Only set when you upload with `bucket` or `folder`. It's `null` for a bucket upload without a folder.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  folder?: string | null;
 }
 
 /**
@@ -154,11 +187,133 @@ export type ExtractDataFromUploadedFileResult = object;
 export interface UploadPrivateFileParams {
   /** The file object to upload. */
   file: File;
+  /**
+   * Name of the file bucket to store the file in, up to 100 characters. The name `_default` is reserved. Omit `bucket` and `folder` to upload the file the same way as before file buckets.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  bucket?: string;
+  /**
+   * Your app's own JSON object to store with the file. Only used with `bucket`. It can be up to 16,384 bytes as JSON and up to 8 levels deep. Keys must be non-empty, can't contain `.`, and can't start with `$`. The SDK sends it as JSON text.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  data?: Record<string, unknown>;
+  /**
+   * Folder label to show the file under, such as `"2026/march"`. It's a display label only and doesn't change where the file is stored. It can be 1 to 255 characters, with segments separated by `/`. It can't start or end with `/`, can't have an empty, `.`, or `..` segment, and can't contain backslashes or control characters. A file's folder is set at upload and can't be changed later.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  folder?: string;
 }
 
 export interface UploadPrivateFileResult {
   /** URI of the uploaded private file, used to create a signed URL. */
   file_uri: string;
+  /**
+   * Folder label of the file. Only set when you upload with `bucket` or `folder`. It's `null` for a bucket upload without a folder.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  folder?: string | null;
+}
+
+/**
+ * A file that has a record in a file bucket. The file can be private or public.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface FileItem {
+  /** URI of the file. It never changes. */
+  file_uri: string;
+  /** Name of the bucket the file is in. */
+  bucket: string;
+  /** File name. */
+  name: string;
+  /** File size in bytes. */
+  size: number;
+  /** MIME type of the file, such as `"application/pdf"`. */
+  content_type: string;
+  /** ISO 8601 timestamp in UTC when the file was uploaded. */
+  created_date: string;
+  /** ID of the app user who uploaded the file. */
+  created_by_id: string;
+  /** Your app's own JSON object stored with the file. */
+  data: Record<string, unknown>;
+  /** Whether the file is `"private"` or `"public"`. A file uploaded with [`UploadFile()`](#uploadfile) is public. A file uploaded with [`UploadPrivateFile()`](#uploadprivatefile) is private until an app editor makes it public. */
+  visibility: "private" | "public";
+  /** Folder label of the file, or `null` when the file has no folder. */
+  folder: string | null;
+  /** Public URL of the file. Only set when `visibility` is `"public"`. */
+  file_url?: string;
+}
+
+/**
+ * Parameters for the UpdateFile function.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface UpdateFileParams {
+  /** URI of the file to update. It can be any file with a record, private or public. */
+  file_uri: string;
+  /** Your app's own JSON object to store with the file. The limits are the same as for [`UploadPrivateFile()`](#uploadprivatefile). It replaces the stored object whole, without merging. The bucket's rules can read it, so changing it can change who can access the file. */
+  data: Record<string, unknown>;
+  /** The file's bucket. A file's bucket is set at upload and can't be changed, so if you set it, it must match the file's record. */
+  bucket?: string;
+  /** The file's folder label. A file's folder is set at upload and can't be changed, so if you set it, it must match the file's record. */
+  folder?: string;
+}
+
+/**
+ * Parameters for the DeleteFile function.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface DeleteFileParams {
+  /** URI of the file to delete. It can be any file with a record, private or public. */
+  file_uri: string;
+}
+
+/**
+ * Result of the DeleteFile function.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface DeleteFileResult {
+  /** URI of the deleted file. */
+  file_uri: string;
+  /** Always `true`. */
+  deleted: true;
+}
+
+/**
+ * Parameters for the ListFiles function.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface ListFilesParams {
+  /** Name of the bucket to list. */
+  bucket: string;
+  /** Maximum number of files to return, between `1` and `200`.
+   * @default 100
+   */
+  limit?: number;
+  /** The `next_cursor` from a previous page. A cursor works only with the same `bucket` and `folder`. */
+  cursor?: string;
+  /** Folder label to list. Only files whose folder exactly matches it are returned. Omit it to list every file in the bucket. */
+  folder?: string;
+}
+
+/**
+ * Result of the ListFiles function.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface ListFilesResult {
+  /** Files in the bucket, newest first, private and public. Only public files include a `file_url`. */
+  files: FileItem[];
+  /** Cursor for the next page of files, or `null` when there are no more. */
+  next_cursor: string | null;
 }
 
 /**
@@ -263,8 +418,14 @@ export interface CoreIntegrations {
   /**
    * Upload files to public storage and get a URL.
    *
+   * To give the file a record in a file bucket, set `bucket`, and optionally `data` and `folder`. The result then also has a `file_uri` that you can use with [`ListFiles()`](#listfiles), [`UpdateFile()`](#updatefile), and [`DeleteFile()`](#deletefile). File buckets are a developer preview and require file buckets to be enabled for the app. Without `bucket` and `folder`, the call works the same way as before file buckets and returns only `file_url`.
+   *
    * @param params - Parameters for file upload
-   * @returns Promise resolving to an object containing the uploaded file URL.
+   * @returns Promise resolving to an object containing the uploaded file URL. With `bucket`, it also has `file_uri` and `folder`. With `folder` and no `bucket`, it also has `folder`. When you set `bucket`, `data`, or `folder`, it rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws).
+   * @throws `invalid_inputs`: An input is invalid. The error's `data.error.details.field` names the input, which is `bucket`, `data`, or `folder`.
+   * @throws `file_bucket_access_denied`: The caller can't access the bucket.
+   * @throws `file_bucket_unavailable`: File storage is temporarily unavailable. Retry the call.
+   * @throws `file_record_unavailable`: The file record store is temporarily unavailable. Retry the call.
    *
    * @example
    * ```typescript
@@ -276,6 +437,17 @@ export interface CoreIntegrations {
    *   const { file_url } = await base44.integrations.Core.UploadFile({ file });
    *   console.log(file_url); // https://...uploaded_file.pdf
    * };
+   * ```
+   *
+   * @example
+   * ```typescript
+   * // Upload a public file to a file bucket, in a folder, with your own data
+   * const { file_url, file_uri, folder } = await base44.integrations.Core.UploadFile({
+   *   file,
+   *   bucket: "product-images",
+   *   folder: "shoes/summer",
+   *   data: { sku: "SKU-123" }
+   * });
    * ```
    */
   UploadFile(params: UploadFileParams): Promise<UploadFileResult>;
@@ -382,8 +554,19 @@ export interface CoreIntegrations {
    *
    * Create a signed URL to access uploaded files using the {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()} function.
    *
+   * To store the file in a file bucket, set `bucket`, and optionally `data` and `folder`. You can then list bucket files with [`ListFiles()`](#listfiles), update them with [`UpdateFile()`](#updatefile), and delete them with [`DeleteFile()`](#deletefile). File buckets are a developer preview and require file buckets to be enabled for the app. Without `bucket` and `folder`, the call works the same way as before file buckets and returns only `file_uri`.
+   *
+   * The bucket's rules decide who can read, update, and delete each file. A rule can read the file's `data` as `data.<key>`, so to give one file different access, such as sharing it with another user, write that to the file's `data` and have the bucket's rule check it. For example, with a `shared_with` list in `data` (the key name is your app's choice), the read rule `{ "$or": [{ "created_by_id": "{{user.id}}" }, { "data.shared_with": "{{user.id}}" }] }` lets the uploader and every user in the list read the file. Comparing a list to a value matches when the list contains it.
+   *
+   * A rule can read only top-level `data` keys, so `data.a.b` is refused. It supports equality, `$in`, `$nin`, and `$ne`, but `$nin` and `$ne` are refused on a `data` key. Matching is exact, including the case of emails, and a visitor who isn't logged in never matches a `{{user.*}}` value.
+   *
    * @param params - Parameters for private file upload
-   * @returns Promise resolving to an object with a `file_uri` used to create a signed URL to access the uploaded file.
+   * @returns Promise resolving to an object with a `file_uri` used to create a signed URL to access the uploaded file. With `bucket` or `folder`, it also has `folder`. When you set `bucket`, `data`, or `folder`, it rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-2).
+   * @throws `file_buckets_not_enabled`: File buckets aren't enabled for the app.
+   * @throws `file_bucket_access_denied`: The caller can't access the bucket or file.
+   * @throws `invalid_inputs`: An input is invalid. The error's `data.error.details.field` names the input.
+   * @throws `file_bucket_unavailable`: File storage is temporarily unavailable. Retry the call.
+   * @throws `file_record_unavailable`: The file record store is temporarily unavailable. Retry the call.
    *
    * @example
    * ```typescript
@@ -411,6 +594,17 @@ export interface CoreIntegrations {
    *   console.log(signed_url); // Temporary URL to access the private file
    * };
    * ```
+   *
+   * @example
+   * ```typescript
+   * // Upload a file to a file bucket, with your own data
+   * const { file_uri } = await base44.integrations.Core.UploadPrivateFile({
+   *   file,
+   *   bucket: "invoices",
+   *   folder: "2026/march",
+   *   data: { customer_id: "cus_123", status: "unpaid" }
+   * });
+   * ```
    */
   UploadPrivateFile(
     params: UploadPrivateFileParams,
@@ -420,6 +614,8 @@ export interface CoreIntegrations {
    * Generate temporary access links for private files.
    *
    * Start by uploading the file to private storage using the {@linkcode UploadPrivateFile | UploadPrivateFile()} function. Then, use the `file_uri` parameter to create a signed URL to access the uploaded file.
+   *
+   * For a file in a file bucket, the bucket's rule decides who can create a link. By default, only the user who uploaded the file and the app's editors can. A file stored in an entity record's file field is opened through the record instead. Reading the record with [`get()`](/developers/references/sdk/docs/type-aliases/entities#get), [`list()`](/developers/references/sdk/docs/type-aliases/entities#list), or [`filter()`](/developers/references/sdk/docs/type-aliases/entities#filter) returns short-lived links in `_file_links` for the file fields the current user can see. File buckets are a developer preview.
    *
    * @param params - Parameters for creating signed URL
    * @returns Promise resolving to an object with a temporary `signed_url`.
@@ -437,6 +633,134 @@ export interface CoreIntegrations {
   CreateFileSignedUrl(
     params: CreateFileSignedUrlParams,
   ): Promise<CreateFileSignedUrlResult>;
+
+  /**
+   * Replaces the data stored with a file.
+   *
+   * The new `data` object replaces the stored one whole, without merging. The bucket's update rule decides whether the change is allowed, and it's checked on the file as it is and as it would be after the change. The file's contents, bucket, folder, visibility, and `file_uri` don't change. A file's bucket and folder are set at upload, so if you pass `bucket` or `folder`, each must match the file's record. It works on any file with a record, private or public. For a public file, the result also includes `file_url`.
+   *
+   * File buckets are a developer preview and require file buckets to be enabled for the app.
+   *
+   * @alpha
+   * @param params - Parameters for updating the file
+   * @returns Promise resolving to the updated file. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-3).
+   * @throws `file_buckets_not_enabled`: File buckets aren't enabled for the app.
+   * @throws `file_bucket_access_denied`: The caller can't access the bucket or file.
+   * @throws `file_not_recorded`: The file has no record, so it can't be changed here. The error's `data.error.details.field` is `file_uri`.
+   * @throws `file_not_found`: No file has this `file_uri`.
+   * @throws `invalid_inputs`: An input is invalid, `data` is missing or `null`, or `bucket` or `folder` doesn't match the file's record. The error's `data.error.details.field` names the input.
+   * @throws `file_bucket_unavailable`: File storage is temporarily unavailable. Retry the call.
+   * @throws `file_record_unavailable`: The file record store is temporarily unavailable. Retry the call.
+   *
+   * @example
+   * ```typescript
+   * // Replace a file's data
+   * const updated = await base44.integrations.Core.UpdateFile({
+   *   file_uri,
+   *   data: { customer_id: "cus_123", status: "paid" }
+   * });
+   * console.log(updated.data.status); // "paid"
+   * ```
+   *
+   * @example
+   * ```typescript
+   * // Share a file with another user through its data. The bucket's read rule
+   * // is { "$or": [{ "created_by_id": "{{user.id}}" }, { "data.shared_with": "{{user.id}}" }] }.
+   * // To match by ID or email, use { "data.shared_with": { "$in": ["{{user.id}}", "{{user.email}}"] } }.
+   * await base44.integrations.Core.UpdateFile({
+   *   file_uri,
+   *   data: { customer_id: "cus_123", shared_with: [otherUserId] }
+   * });
+   * ```
+   */
+  UpdateFile(
+    params: UpdateFileParams,
+  ): Promise<FileItem>;
+
+  /**
+   * Deletes a file that has a record.
+   *
+   * It works on any file with a record, private or public.
+   *
+   * File buckets are a developer preview and require file buckets to be enabled for the app.
+   *
+   * @alpha
+   * @param params - Parameters for deleting the file
+   * @returns Promise resolving to the deleted file's `file_uri` and `deleted: true`. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-4).
+   * @throws `file_buckets_not_enabled`: File buckets aren't enabled for the app.
+   * @throws `file_bucket_access_denied`: The caller can't access the bucket or file.
+   * @throws `file_not_recorded`: The file has no record, so it can't be changed here. The error's `data.error.details.field` is `file_uri`.
+   * @throws `file_not_found`: No file has this `file_uri`.
+   * @throws `invalid_inputs`: An input is invalid. The error's `data.error.details.field` names the input.
+   * @throws `file_bucket_unavailable`: File storage is temporarily unavailable. Retry the call.
+   * @throws `file_record_unavailable`: The file record store is temporarily unavailable. Retry the call.
+   *
+   * @example
+   * ```typescript
+   * // Delete a file
+   * const { deleted } = await base44.integrations.Core.DeleteFile({ file_uri });
+   * ```
+   */
+  DeleteFile(
+    params: DeleteFileParams,
+  ): Promise<DeleteFileResult>;
+
+  /**
+   * Lists the files in a file bucket.
+   *
+   * Files are sorted newest first. To list only one folder, set `folder`. It matches the folder label exactly, so it doesn't include files in other folders whose labels start with it. To get the next page, call again with `cursor` set to `next_cursor`. A cursor works only with the same `bucket` and `folder`.
+   *
+   * The result includes private and public files. Each file has a `visibility`, and a public file also has a `file_url`. To read a private file, create a link with {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()}.
+   *
+   * File buckets are a developer preview and require file buckets to be enabled for the app.
+   *
+   * @alpha
+   * @param params - Parameters for listing files
+   * @returns Promise resolving to a page of files and a cursor for the next page. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-5).
+   * @throws `file_buckets_not_enabled`: File buckets aren't enabled for the app.
+   * @throws `file_bucket_access_denied`: The caller can't access the bucket or file.
+   * @throws `invalid_inputs`: An input is invalid. The error's `data.error.details.field` names the input.
+   * @throws `invalid_cursor`: The cursor isn't valid, or it came from a call with a different `bucket` or `folder`.
+   * @throws `file_bucket_unavailable`: File storage is temporarily unavailable. Retry the call.
+   * @throws `file_record_unavailable`: The file record store is temporarily unavailable. Retry the call.
+   *
+   * @example
+   * ```typescript
+   * // List a bucket and get a link for the newest file
+   * const { files } = await base44.integrations.Core.ListFiles({
+   *   bucket: "invoices",
+   *   limit: 50
+   * });
+   *
+   * if (files.length > 0) {
+   *   const newest = files[0];
+   *   // A public file has a file_url. A private file needs a signed URL.
+   *   const url = newest.file_url
+   *     ?? (await base44.integrations.Core.CreateFileSignedUrl({
+   *       file_uri: newest.file_uri
+   *     })).signed_url;
+   * }
+   * ```
+   *
+   * @example
+   * ```typescript
+   * // Get every file in one folder of a bucket
+   * const allFiles = [];
+   * let cursor: string | undefined;
+   * do {
+   *   const page = await base44.integrations.Core.ListFiles({
+   *     bucket: "invoices",
+   *     folder: "2026/march",
+   *     cursor
+   *   });
+   *   allFiles.push(...page.files);
+   *   cursor = page.next_cursor ?? undefined;
+   * } while (cursor);
+   * ```
+   */
+  ListFiles(
+    params: ListFilesParams,
+  ): Promise<ListFilesResult>;
 }
 
 /**

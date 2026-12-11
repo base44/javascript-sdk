@@ -29,3 +29,73 @@ base44.integrations.Core.SendEmail({
     { filename: "invoice.pdf", content: "JVBERi0x" },
   ],
 });
+
+// File bucket calls (developer preview).
+async function fileBuckets(file: File) {
+  // Without bucket, UploadPrivateFile is unchanged.
+  const plain = await base44.integrations.Core.UploadPrivateFile({ file });
+  const uri: string = plain.file_uri;
+
+  await base44.integrations.Core.UploadPrivateFile({
+    file,
+    bucket: "invoices",
+    data: { customer_id: "cus_123", nested: { paid: false } },
+  });
+
+  const privateInFolder = await base44.integrations.Core.UploadPrivateFile({
+    file,
+    bucket: "invoices",
+    folder: "2026/march",
+  });
+  const privateFolder: string | null | undefined = privateInFolder.folder;
+
+  // Without bucket or folder, UploadFile is unchanged.
+  const publicPlain = await base44.integrations.Core.UploadFile({ file });
+  const publicUrl0: string = publicPlain.file_url;
+  const publicBucket = await base44.integrations.Core.UploadFile({
+    file,
+    bucket: "product-images",
+    folder: "shoes",
+    data: { sku: "SKU-1" },
+  });
+  const publicUri: string | undefined = publicBucket.file_uri;
+  const publicFolder: string | null | undefined = publicBucket.folder;
+
+  const item = await base44.integrations.Core.UpdateFile({ file_uri: uri, data: { status: "paid" } });
+  await base44.integrations.Core.UpdateFile({
+    file_uri: uri,
+    data: {},
+    bucket: "invoices",
+    folder: "2026/march",
+  });
+  const itemFolder: string | null = item.folder;
+  const itemVisibility: "private" | "public" = item.visibility;
+  const itemBucket: string = item.bucket;
+  // @ts-expect-error UpdateFile requires data
+  await base44.integrations.Core.UpdateFile({ file_uri: uri, folder: "2026/march" });
+  const size: number = item.size;
+  const itemData: Record<string, unknown> = item.data;
+
+  const deleted = await base44.integrations.Core.DeleteFile({ file_uri: uri });
+  const yes: true = deleted.deleted;
+
+  const page = await base44.integrations.Core.ListFiles({
+    bucket: "invoices",
+    limit: 50,
+    cursor: "c1",
+    folder: "2026/march",
+  });
+  const next: string | null = page.next_cursor;
+  const firstUri: string | undefined = page.files[0]?.file_uri;
+  const visibility: "private" | "public" | undefined = page.files[0]?.visibility;
+  const publicUrl: string | undefined = item.file_url;
+
+  // @ts-expect-error bucket is required to list files
+  await base44.integrations.Core.ListFiles({ limit: 10 });
+
+  return [
+    size, itemData, itemBucket, yes, next, firstUri, visibility, publicUrl,
+    privateFolder, publicUrl0, publicUri, publicFolder, itemFolder, itemVisibility,
+  ];
+}
+void fileBuckets;
