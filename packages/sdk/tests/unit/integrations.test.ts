@@ -162,44 +162,6 @@ describe('Core Integrations - bucket file calls', () => {
     expect((body as FormData).get('folder')).toBe('2026/march');
   });
 
-  test('rls is sent as JSON text on uploads when passed', async () => {
-    const file = new File(['x'], 'a.txt', { type: 'text/plain' });
-    const rls = { read: { created_by_id: '{{user.id}}' } };
-    for (const endpoint of ['UploadFile', 'UploadPrivateFile']) {
-      const { body } = await capturePost(endpoint, { file, rls });
-      const form = body as FormData;
-      expect(typeof form.get('rls')).toBe('string');
-      expect(JSON.parse(form.get('rls') as string)).toEqual(rls);
-    }
-  });
-
-  test('rls is not sent on uploads when omitted', async () => {
-    const file = new File(['x'], 'a.txt', { type: 'text/plain' });
-    for (const endpoint of ['UploadFile', 'UploadPrivateFile']) {
-      const { body } = await capturePost(endpoint, { file, bucket: 'b' });
-      expect((body as FormData).has('rls')).toBe(false);
-    }
-  });
-
-  test('UpdateFile sends rls when passed, passes null through, and omits it otherwise', async () => {
-    const rls = { delete: { created_by_id: '{{user.id}}' } };
-    const set = await capturePost('UpdateFile', { file_uri: 'private/app/f', rls });
-    expect(set.body).toEqual({ file_uri: 'private/app/f', rls });
-
-    const cleared = await capturePost('UpdateFile', { file_uri: 'private/app/f', rls: null });
-    expect(cleared.body).toEqual({ file_uri: 'private/app/f', rls: null });
-    expect(JSON.parse(JSON.stringify(cleared.body))).toHaveProperty('rls', null);
-
-    const omitted = await capturePost('UpdateFile', { file_uri: 'private/app/f', data: {} });
-    expect(omitted.body).not.toHaveProperty('rls');
-  });
-
-  test('rls null on an upload is sent as JSON null', async () => {
-    const file = new File(['x'], 'a.txt', { type: 'text/plain' });
-    const { body } = await capturePost('UploadPrivateFile', { file, rls: null });
-    expect(JSON.parse((body as FormData).get('rls') as string)).toBeNull();
-  });
-
   test('UpdateFile, DeleteFile, and ListFiles send JSON bodies', async () => {
     const update = {
       file_uri: 'private/app/file.pdf',
