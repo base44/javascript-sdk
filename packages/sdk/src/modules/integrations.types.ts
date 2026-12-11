@@ -179,6 +179,48 @@ export interface CreateFileSignedUrlResult {
 }
 
 /**
+ * Parameters for the SetFilesVisibility function.
+ */
+export interface SetFilesVisibilityParams {
+  /** URLs of the files to change, such as the `file_url` returned by [`UploadFile()`](#uploadfile). Accepts between `1` and `20` URLs. Files uploaded by other apps are reported as `unsupported_file`. */
+  file_urls: string[];
+  /** The visibility to set. Only `"private"` is supported. */
+  visibility: "private";
+}
+
+/**
+ * Why the SetFilesVisibility function didn't move a file.
+ */
+export interface SetFilesVisibilityFileError {
+  /**
+   * Stable code for the failure.
+   *
+   * - `unsupported_file`: The URL isn't a public file that this app stores with Base44.
+   * - `move_failed`: File storage couldn't move the file. Call the function again with the same URL.
+   */
+  code: "unsupported_file" | "move_failed";
+  /** Description of the failure, for people to read. */
+  message: string;
+}
+
+/**
+ * Outcome for one file passed to the SetFilesVisibility function.
+ */
+export interface SetFilesVisibilityFileResult {
+  /** The URL that was passed in. */
+  file_url: string;
+  /** URI of the private file, used to create a signed URL. `null` when the file wasn't moved. */
+  file_uri: string | null;
+  /** Why the file wasn't moved, or `null` when it was. */
+  error: SetFilesVisibilityFileError | null;
+}
+
+export interface SetFilesVisibilityResult {
+  /** One outcome per URL, in the order the URLs were passed. */
+  results: SetFilesVisibilityFileResult[];
+}
+
+/**
  * Core package containing built-in Base44 integration functions.
  */
 export interface CoreIntegrations {
@@ -437,6 +479,60 @@ export interface CoreIntegrations {
   CreateFileSignedUrl(
     params: CreateFileSignedUrlParams,
   ): Promise<CreateFileSignedUrlResult>;
+
+  /**
+   * Sets the visibility of uploaded files.
+   *
+   * Only `"private"` is supported. Use this to migrate files that were uploaded with [`UploadFile()`](#uploadfile) and should no longer be public. Base44 moves each file to private storage and deletes the public copy, so the old URL stops working everywhere it's used. There's no way to make a file public again. Save the returned `file_uri` in place of the old URL, and use {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()} to access the file.
+   *
+   * A file that can't be moved doesn't stop the others, so check `error` on every result. Calling the function again with a URL that was already moved returns the same `file_uri`.
+   *
+   * Requires [service role authentication](/developers/references/sdk/getting-started/client#service-role) (`base44.asServiceRole.integrations`), so call it from backend code.
+   *
+   * @param params - Parameters for setting file visibility
+   * @returns Promise resolving to an object with one result per URL. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws).
+   * @throws `service_role_required`: The client isn't using service role authentication.
+   * @throws `qa_not_checked`: The call runs inside a Tester QA check, which doesn't make files private.
+   *
+   * @example
+   * ```typescript
+   * // Make two public files private
+   * const { results } = await base44.asServiceRole.integrations.Core.SetFilesVisibility({
+   *   file_urls: [document.file_url, invoice.file_url],
+   *   visibility: "private"
+   * });
+   * console.log(results[0].file_uri); // "mp/private/app123/document.pdf"
+   * ```
+   *
+   * @example
+   * ```typescript
+   * // Migrate the files stored on an entity's records, 20 records at a time
+   * let page = await base44.asServiceRole.entities.Document.list({ sort: 'created_date', limit: 20 });
+   * while (true) {
+   *   const withFiles = page.items.filter((record) => record.file_url);
+   *   if (withFiles.length > 0) {
+   *     const { results } = await base44.asServiceRole.integrations.Core.SetFilesVisibility({
+   *       file_urls: withFiles.map((record) => record.file_url),
+   *       visibility: "private"
+   *     });
+   *
+   *     // Replace the public URL with the private file URI on every moved record, in one request
+   *     const updates = results.flatMap((result, index) =>
+   *       result.file_uri ? [{ id: withFiles[index].id, file_url: null, file_uri: result.file_uri }] : []
+   *     );
+   *     if (updates.length > 0) {
+   *       await base44.asServiceRole.entities.Document.bulkUpdate(updates);
+   *     }
+   *   }
+   *
+   *   if (!page.has_more) break;
+   *   page = await base44.asServiceRole.entities.Document.list({ cursor: page.next_cursor, limit: 20 });
+   * }
+   * ```
+   */
+  SetFilesVisibility(
+    params: SetFilesVisibilityParams,
+  ): Promise<SetFilesVisibilityResult>;
 }
 
 /**

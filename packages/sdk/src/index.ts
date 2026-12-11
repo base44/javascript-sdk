@@ -89,6 +89,10 @@ export type {
   UploadPrivateFileResult,
   CreateFileSignedUrlParams,
   CreateFileSignedUrlResult,
+  SetFilesVisibilityParams,
+  SetFilesVisibilityFileError,
+  SetFilesVisibilityFileResult,
+  SetFilesVisibilityResult,
 } from "./modules/integrations.types.js";
 
 export type {
