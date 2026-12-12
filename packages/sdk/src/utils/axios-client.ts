@@ -67,7 +67,13 @@ export class Base44Error extends Error {
     this.status = status;
     this.code = code;
     this.data = data;
-    this.originalError = originalError;
+    // Non-enumerable so logging the error doesn't print the request config.
+    Object.defineProperty(this, "originalError", {
+      value: originalError,
+      writable: true,
+      configurable: true,
+      enumerable: false,
+    });
   }
 
   /**
@@ -129,6 +135,41 @@ function safeErrorLog(prefix: string, error: unknown) {
     console.error(
       `${prefix} ${error instanceof Error ? error.message : String(error)}`
     );
+  }
+}
+
+const CREDENTIAL_HEADERS = [
+  "authorization",
+  "base44-service-authorization",
+  "on-behalf-of",
+];
+const REDACTED = "[REDACTED]";
+
+/**
+ * Keeps a failed request's credentials out of anything that logs the error:
+ * credential headers on its config are replaced, and the underlying request
+ * object, whose internals hold the sent headers, is made non-enumerable.
+ *
+ * @internal
+ */
+function redactCredentialHeaders(error: any) {
+  for (const headers of [error?.config?.headers, error?.response?.config?.headers]) {
+    if (!headers || typeof headers !== "object") continue;
+    for (const key of Object.keys(headers)) {
+      if (CREDENTIAL_HEADERS.includes(key.toLowerCase())) {
+        headers[key] = REDACTED;
+      }
+    }
+  }
+  for (const owner of [error, error?.response]) {
+    if (owner && typeof owner === "object" && "request" in owner) {
+      Object.defineProperty(owner, "request", {
+        value: owner.request,
+        writable: true,
+        configurable: true,
+        enumerable: false,
+      });
+    }
   }
 }
 
@@ -212,6 +253,12 @@ export function createAxiosClient({
       }
     }
     return config;
+  });
+
+  // Registered first so it runs before the error becomes a Base44Error.
+  client.interceptors.response.use(undefined, (error) => {
+    redactCredentialHeaders(error);
+    return Promise.reject(error);
   });
 
   // Handle responses
