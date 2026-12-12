@@ -1,4 +1,4 @@
-import { createAxiosClient } from "./utils/axios-client.js";
+import { Base44Error, createAxiosClient } from "./utils/axios-client.js";
 import { createEntitiesModule } from "./modules/entities.js";
 import { createIntegrationsModule } from "./modules/integrations.js";
 import { createAuthModule } from "./modules/auth.js";
@@ -387,14 +387,18 @@ function buildClient(
   if (requiresAuth && typeof window !== "undefined") {
     // We perform this check asynchronously to not block client creation
     setTimeout(async () => {
+      const authorization = axiosClient.defaults.headers.common.Authorization;
       try {
-        const isAuthenticated = await userModules.auth.isAuthenticated();
-        if (!isAuthenticated) {
+        await userModules.auth.me();
+      } catch (error) {
+        if (authorization !== axiosClient.defaults.headers.common.Authorization) return;
+        if (
+          error instanceof Base44Error &&
+          (error.status === 401 ||
+            (error.status === 403 && error.data?.extra_data?.reason === "auth_required"))
+        ) {
           userModules.auth.redirectToLogin(window.location.href);
         }
-      } catch (error) {
-        console.error("Authentication check failed:", error);
-        userModules.auth.redirectToLogin(window.location.href);
       }
     }, 0);
   }
