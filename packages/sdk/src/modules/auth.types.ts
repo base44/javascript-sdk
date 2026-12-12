@@ -333,6 +333,8 @@ export interface AuthModule {
   /**
    * Checks if the current user is authenticated.
    *
+   * Confirms the session with the server. When the check fails for a temporary reason, such as a network failure, a server error, a timeout, or rate limiting, it returns `true` if an access token is set and `false` otherwise, so a dropped connection doesn't count as being signed out. Any other error from the server, such as an authentication error, returns `false`.
+   *
    * @returns Promise resolving to true if authenticated, false otherwise.
    *
    * @example
