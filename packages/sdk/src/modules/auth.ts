@@ -101,6 +101,11 @@ function clearTokenOnRejection(
   }
 }
 
+const isTransientError = (error: unknown) => {
+  const status = (error as { status?: number })?.status;
+  return !status || status >= 500 || status === 408 || status === 429;
+};
+
 /**
  * Creates the auth module for the Base44 SDK.
  *
@@ -317,7 +322,9 @@ export function createAuthModule(
         await this.me();
         return true;
       } catch (error) {
-        return false;
+        // A network failure or server error says nothing about the session, and
+        // reporting it as signed out sends `requiresAuth` apps to login.
+        return isTransientError(error) ? hasAccessToken : false;
       }
     },
 
