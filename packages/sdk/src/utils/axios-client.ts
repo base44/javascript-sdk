@@ -68,7 +68,13 @@ export class Base44Error extends Error {
     this.status = status;
     this.code = code;
     this.data = data;
-    this.originalError = originalError;
+    // Non-enumerable so logging the error doesn't print the request config.
+    Object.defineProperty(this, "originalError", {
+      value: originalError,
+      writable: true,
+      configurable: true,
+      enumerable: false,
+    });
   }
 
   /**
