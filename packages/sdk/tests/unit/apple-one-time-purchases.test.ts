@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { appAccountTokenFor, createApplePurchaseVerifier } from "../../src/iap/index.js";
 import { createVerifier } from "../../src/iap/verifier.js";
 import fixture from "./fixtures/apple-one-time-purchases.json";
+import restores from "./fixtures/apple-notifications.json";
 
 const account = fixture.claims.appAccountToken;
 const config = {
@@ -56,17 +57,26 @@ describe("one-time iOS purchase verification", () => {
   it("returns the same signed transaction and quantity on recovery", async () => {
     const request = { ...proof(), appAccountToken: account.toUpperCase() };
     const expected = {
-      transactionId: "2000000123456789", productId: "com.example.credits", quantity: 3,
+      transactionId: "2000000123456789", originalTransactionId: "2000000123456789", productId: "com.example.credits", quantity: 3,
       type: "Consumable", environment: "Sandbox",
     };
     await expect(verifyPurchase(request)).resolves.toEqual(expected);
     await expect(verifyPurchase(request)).resolves.toEqual(expected);
   });
 
-  it("accepts a signed permanent unlock in the merchant's catalog", async () => {
-    await expect(verifyPurchase(proof("permanent"))).resolves.toMatchObject({
-      productId: "com.example.unlock", type: "Non-Consumable", quantity: 1,
-    });
+  it("keeps the original purchase ID and the current transaction ID on restore", async () => {
+    const { claims, signature } = restores.device.restore;
+    const verify = createVerifier({
+      ...config, bundleId: restores.app.bundleId, products: { [claims.productId]: "Non-Consumable" },
+    }, [Buffer.from(restores.header.x5c[2], "base64")], false);
+    await expect(verify({
+      signedTransaction: [encode(restores.header), encode(claims), signature].join("."),
+      appAccountToken: claims.appAccountToken,
+    })).resolves.toMatchObject({ transactionId: claims.transactionId, originalTransactionId: claims.originalTransactionId });
+  });
+
+  it("requires the original ID to correlate permanent unlocks with later refunds", async () => {
+    await expect(verifyPurchase(proof("permanent"))).rejects.toThrow("original Apple transaction ID");
   });
 
   it("rejects another account's purchase and a catalog type mismatch", async () => {

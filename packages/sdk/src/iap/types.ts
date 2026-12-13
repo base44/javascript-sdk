@@ -25,8 +25,10 @@ export interface ApplePurchaseInput {
 
 /** Verified transaction fields used to identify and deliver a one-time purchase. */
 export interface VerifiedApplePurchase {
-  /** Apple transaction ID. Use it as the delivery key within this app and environment. */
+  /** Finish this transaction ID after delivery. Use it to deduplicate consumables. */
   transactionId: string;
+  /** Use this verified ID to match a permanent unlock with restores and refunds. */
+  originalTransactionId: string;
   productId: string;
   quantity: number;
   type: AppleOneTimeProductType;

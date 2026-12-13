@@ -233,5 +233,28 @@ export type {
 } from "./utils/auth-utils.types.js";
 
 // Expose the IAP types to the reference generator. The runtime is server-only.
-export type { appAccountTokenFor, createApplePurchaseVerifier, createAppleSubscriptionService } from "./iap/index.js";
-export type { AppleAppIdentity, AppleOneTimeProductType, ApplePurchaseConfig, ApplePurchaseInput, AppleSubscriptionAccess, AppleSubscriptionConfig, AppleSubscriptionService, VerifiedApplePurchase, VerifiedAppleSubscription } from "./iap/types.js";
+export type {
+  APPLE_PURCHASE_SCHEMAS,
+  appAccountTokenFor,
+  createAppleProductCatalog,
+  createApplePurchaseVerifier,
+  createAppleSubscriptionService,
+  createIapClient,
+  AppleAppIdentity,
+  AppleEntitlements,
+  AppleOneTimeProductType,
+  AppleProduct,
+  AppleProductCatalog,
+  AppleProductCatalogConfig,
+  ApplePurchaseAcknowledgment,
+  ApplePurchaseConfig,
+  ApplePurchaseInput,
+  AppleSubscriptionAccess,
+  AppleSubscriptionConfig,
+  AppleSubscriptionPeriod,
+  AppleSubscriptionService,
+  IapClient,
+  IapClientConfig,
+  VerifiedApplePurchase,
+  VerifiedAppleSubscription,
+} from "./iap/index.js";

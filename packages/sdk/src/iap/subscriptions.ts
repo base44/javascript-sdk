@@ -1,4 +1,4 @@
-import type { AppStoreServerAPIClient, StatusResponse } from "@apple/app-store-server-library";
+import type { AppStoreServerAPIClient, JWSTransactionDecodedPayload, StatusResponse } from "@apple/app-store-server-library";
 import { validate as isUuid } from "uuid";
 import { createAppleVerification, isRevoked } from "./signed-data.js";
 import type { AppleSubscriptionAccess, AppleSubscriptionConfig, AppleSubscriptionService } from "./types.js";
@@ -10,6 +10,18 @@ function denied(status: "billingRetry" | "expired" | "revoked" | "inactive", pro
 function through(status: "active" | "gracePeriod", productId: string, deadline: number | undefined): AppleSubscriptionAccess {
   if (deadline === undefined || !Number.isSafeInteger(deadline)) throw new Error("Missing Apple access deadline.");
   return deadline > Date.now() ? { active: true, status, productId, accessUntil: deadline } : denied("expired", productId);
+}
+
+/** @internal */
+export function verifiedSubscription(
+  tx: JWSTransactionDecodedPayload, products: ReadonlySet<string>, environment: AppleSubscriptionConfig["environment"],
+) {
+  const { transactionId, originalTransactionId, productId } = tx;
+  if (!transactionId || !originalTransactionId || !productId || !products.has(productId) ||
+      tx.type !== "Auto-Renewable Subscription" || isRevoked(tx)) {
+    throw new Error("The transaction is not an eligible subscription for this app.");
+  }
+  return { transactionId, originalTransactionId, productId, environment };
 }
 
 /** @internal */
@@ -37,12 +49,7 @@ export function createSubscriptionService(
   return {
     async verifyPurchase(input) {
       const tx = await apple.accountTransaction(input);
-      const { transactionId, originalTransactionId, productId } = tx;
-      if (!transactionId || !originalTransactionId || !productId || !products.has(productId) ||
-          tx.type !== "Auto-Renewable Subscription" || isRevoked(tx)) {
-        throw new Error("The transaction is not an eligible subscription for this app.");
-      }
-      return { transactionId, originalTransactionId, productId, environment };
+      return verifiedSubscription(tx, products, environment);
     },
 
     async getStatus({ originalTransactionId, appAccountToken }) {

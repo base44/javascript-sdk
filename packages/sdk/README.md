@@ -33,31 +33,76 @@ The SDK provides access to Base44's functionality through the following modules:
 
 ## iOS in-app purchases
 
-In a branded iOS app, the hosted paywall uses `window.base44NativeBridge.iap` for Apple checkout.
-Import `appAccountTokenFor` and `createApplePurchaseVerifier` from `@base44/sdk/iap` in the
-app's authenticated backend functions. This integration verifies direct purchases for the current user. Configure products with Family Sharing off.
-Use the current user's ID to derive the account token
-and configure the verifier with the app's bundle ID, environment, and one-time product catalog.
-Production also requires the numeric App Store app ID. Keep TestFlight grants in a separate sandbox store.
+Use `window.base44NativeBridge.iap` for checkout in a branded iOS app. Import the SDK's
+`@base44/sdk/iap` entry in backend code only. Use direct purchases with Family Sharing off.
 
-After verification, record the Apple transaction ID and grant the verified product and quantity
-in one durable operation. A retry for that ID should return the original acknowledgment.
-The paywall calls `finishTransaction` only after the backend acknowledges delivery of that ID.
-For later refunds or revocations, reconcile with [App Store Server Notifications](https://developer.apple.com/documentation/appstoreservernotifications).
+### Set up the app
 
-### Auto-renewable subscriptions
+Configure the app's products in App Store Connect. To create drafts programmatically, run
+`createAppleProductCatalog({appAppleId, issuerId, keyId, signingKey})` in an owner-authorized
+setup operation with a separate App Store Connect team API key. Use `createProduct` for a credit
+pack or permanent unlock. Use `createSubscriptionGroup` and `createSubscription` for plans.
+Check App Store Connect before retrying an uncertain creation. The owner completes prices,
+availability, localizations and review there. Keep the team key out of the checkout flow.
 
-Use `createAppleSubscriptionService` from `@base44/sdk/iap` with the app identity, subscription product IDs,
-and an App Store Connect In-App Purchase signing key configured in backend secrets. After purchase or restore,
-call `verifyPurchase` with the signed transaction and the current user's expected account token.
-Persist the returned original transaction ID for that account before acknowledging delivery.
+Save each object exported in `APPLE_PURCHASE_SCHEMAS` as `base44/entities/<name>.jsonc`.
+Deploy both `ApplePurchaseGrant` and `ApplePurchaseEvent` with their service-only permissions
+before accepting payments. Create a client for each request using server configuration.
 
-For protected access, call `getStatus` with the stored original transaction ID and account token. It retrieves
-the latest subscription status from Apple and verifies its signed evidence. Use `active` to decide access.
-Turning off auto-renewal keeps access through the paid term. Billing grace lasts until Apple's signed deadline.
-Expiration, revocation, and billing retry outside grace disable access. If Apple is unavailable, retry without
-extending the previous grant. Use [App Store Server Notifications](https://developer.apple.com/documentation/appstoreservernotifications)
-when the app also needs background updates between access checks.
+```typescript
+import { createClientFromRequest } from "@base44/sdk";
+import { createIapClient } from "@base44/sdk/iap";
+
+const iap = createIapClient({
+  base44: createClientFromRequest(request),
+  bundleId: "com.example.shop",
+  appAppleId: 123456789,
+  products: {
+    "shop.credits.10": { type: "Consumable", credits: 10 },
+    "shop.unlock": { type: "Non-Consumable" },
+    "shop.pro.monthly": { type: "Auto-Renewable Subscription" },
+  },
+  sandboxUserIds: ["dedicated-test-account"],
+  subscriptionKey: { issuerId, keyId, signingKey },
+});
+```
+
+Use an App Store Connect In-App Purchase key from backend secrets for subscriptions.
+Omit `subscriptionKey` for one-time purchases alone. Keep retired products in the server
+catalog for restores and unfinished purchases. Use dedicated app user IDs for TestFlight
+and App Review. Only listed users receive Sandbox grants. All others use Production.
+
+### Deliver purchases and check access
+
+1. Return `{appAccountToken: await iap.getAccountToken()}` to the signed-in buyer.
+   Pass that UUID to the bridge's `purchase` method with the chosen product ID.
+2. Send each completed, outstanding or restored transaction's `jws` to the authenticated
+   backend. Return `await iap.fulfillPurchase({signedTransaction: jws})`. The SDK checks
+   Apple's signature, app, environment, buyer, product and quantity before recording delivery.
+3. Call `finishTransaction` only when `fulfilled === true` and the returned `transactionId`
+   matches that transaction. Retry unfinished deliveries after sign-in or relaunch.
+4. Use `await iap.getEntitlements()` on the server before granting access. Check `unlocks`
+   for a product ID or `subscriptions` for an active plan with the expected product ID.
+   Apple determines current subscription access, including grace and paid-through cancellation.
+   If verification fails, retry without extending access.
+
+`credits` counts each signed purchase once, even if simultaneous deliveries inserted duplicate
+records. It is the total purchased after refunds. Track and subtract spending separately for
+the same user and `environment`. Never increment a second credit balance on acknowledgment.
+
+### Handle notifications
+
+Configure [App Store Server Notifications V2](https://developer.apple.com/documentation/appstoreservernotifications)
+for Sandbox and Production. In a dedicated public backend function, read `signedPayload` from
+Apple's POST body and call `await iap.handleNotification({signedPayload})`. Apple authenticates
+this request with its signature. Respond with success only after the call resolves. A failed
+write must let Apple retry. A refund or revocation removes the entire one-time grant,
+even if Apple notifies the app before delivery. This includes partial refunds. A later signed
+reversal restores the grant. Apps that prorate credits need their own reconciliation policy.
+
+Apps with their own purchase storage can use `appAccountTokenFor`, `createApplePurchaseVerifier`
+and `createAppleSubscriptionService` directly. Those lower-level helpers leave delivery,
+deduplication and reconciliation to the app.
 
 ## Quickstarts
 

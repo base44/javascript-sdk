@@ -1,29 +1,17 @@
-import { v5 as uuidv5 } from "uuid";
 import { appleRoots } from "./apple-roots.js";
+import { createPurchaseClient } from "./client.js";
+import type { IapClient, IapClientConfig } from "./purchases.types.js";
 import type { ApplePurchaseConfig, ApplePurchaseInput, AppleSubscriptionConfig, AppleSubscriptionService, VerifiedApplePurchase } from "./types.js";
 import { createSubscriptionService } from "./subscriptions.js";
 import { createVerifier } from "./verifier.js";
 
 export type { AppleAppIdentity, AppleOneTimeProductType, ApplePurchaseConfig, ApplePurchaseInput, AppleSubscriptionAccess, AppleSubscriptionConfig, AppleSubscriptionService, VerifiedApplePurchase, VerifiedAppleSubscription } from "./types.js";
 
-/**
- * Derives a stable StoreKit account token from a Base44 app user ID.
- *
- * @param userId - The current user's ID from an authenticated backend request.
- * @returns The UUID to supply to StoreKit and compare during verification.
- * @throws {TypeError} When the user ID is empty.
- * @example
- * ```typescript
- * // Get an account token for the current user
- * import { appAccountTokenFor } from "@base44/sdk/iap";
- * const user = await base44.auth.me();
- * const appAccountToken = appAccountTokenFor(user.id);
- * ```
- */
-export function appAccountTokenFor(userId: string): string {
-  if (typeof userId !== "string" || !userId) throw new TypeError("A Base44 app user ID is required.");
-  return uuidv5(userId, "8f2b6a1e-4c5d-4e7a-9b3f-6d1a2c8e5f04");
-}
+export { appAccountTokenFor } from "./account-token.js";
+export { APPLE_PURCHASE_SCHEMAS } from "./schemas.js";
+export { createAppleProductCatalog } from "./catalog.js";
+export type { AppleProductCatalog, AppleProductCatalogConfig, AppleSubscriptionPeriod } from "./catalog.js";
+export type { AppleProduct, ApplePurchaseAcknowledgment, AppleEntitlements, IapClient, IapClientConfig } from "./purchases.types.js";
 
 /**
  * Creates a server-side verifier for one-time purchases using the [App Store Server Library](https://github.com/apple/app-store-server-library-node).
@@ -75,4 +63,28 @@ export function createApplePurchaseVerifier(
  */
 export function createAppleSubscriptionService(config: AppleSubscriptionConfig): AppleSubscriptionService {
   return createSubscriptionService(config, appleRoots(), true);
+}
+
+/**
+ * Creates a server-side client for a branded iOS app. Configure both protected entities
+ * from `APPLE_PURCHASE_SCHEMAS` before accepting payments. Create one client per request.
+ * @param config - Request client, app identity, server product catalog, test accounts, and any subscription key.
+ * @returns A client for checkout, delivery, current access, and App Store notifications.
+ * @throws {TypeError} When the app, products, or subscription credentials are missing or invalid.
+ * @example
+ * ```typescript
+ * // Deliver an authenticated purchase
+ * import { createClientFromRequest } from "@base44/sdk";
+ * import { createIapClient } from "@base44/sdk/iap";
+ * const iap = createIapClient({
+ *   base44: createClientFromRequest(request),
+ *   bundleId: "com.example.shop", appAppleId: 123456789,
+ *   products: { "shop.credits": { type: "Consumable", credits: 10 } },
+ * });
+ * const { signedTransaction } = await request.json();
+ * const acknowledgment = await iap.fulfillPurchase({ signedTransaction });
+ * ```
+ */
+export function createIapClient(config: IapClientConfig): IapClient {
+  return createPurchaseClient(config, appleRoots(), true);
 }

@@ -4,7 +4,7 @@ export const Headers = globalThis.Headers;
 
 // Apple's OCSP client uses node-fetch v2's timeout and binary response methods.
 export default async function appleFetch(url, { timeout, ...options } = {}) {
-  if (timeout) options.signal = AbortSignal.timeout(timeout);
+  options.signal ??= AbortSignal.timeout(timeout ?? 10000);
   const response = await globalThis.fetch(url, options);
   return {
     ok: response.ok,
