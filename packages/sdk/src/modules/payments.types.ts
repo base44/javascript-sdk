@@ -86,6 +86,9 @@ export interface CheckoutAttribution {
   /**
    * Your app's ID for the order, 1 to 64 characters with no spaces. Send the same value as the `transaction_id` of
    * your Google Ads purchase tag, so Google counts the sale once. The platform reports nothing to Google Ads without it.
+   *
+   * Save this ID on the order record and have the purchase tag read it from there. Keep the tag itself: the
+   * platform's report doesn't replace it, and a tag that sends a different ID counts every sale twice.
    */
   order_id?: string;
   /** Buyer's Google `ad_user_data` consent. The platform reports nothing to Google Ads when it's `'denied'`. */
@@ -188,6 +191,25 @@ export interface CreateCheckoutParams {
   /**
    * Ad-click match keys for the buyer, kept with the checkout and sent with the purchase the platform reports to Meta and Google Ads.
    * Call `createCheckout` from a backend function and pass the values the browser sent you.
+   *
+   * For Google Ads, read the click in the browser with `window.__b44GadsCtx?.()`. The platform adds this function to
+   * the pages of apps whose Google Ads it manages. It returns the visitor's `gclid`, `gbraid` or `wbraid` and their
+   * `ad_user_data` consent, or `{}` when there's none. Send that object to your backend function with the order, and
+   * pass its keys here with an `order_id`.
+   *
+   * @example
+   * ```typescript
+   * // Browser: send the Google Ads click with the order
+   * await base44.functions.invoke('create-checkout', { orderId, googleAds: window.__b44GadsCtx?.() || {} });
+   *
+   * // Backend function: pass only the expected keys, and the order's own ID
+   * const { gclid, gbraid, wbraid, ad_user_data } = googleAds ?? {};
+   * const checkout = await base44.asServiceRole.payments.createCheckout({
+   *   items,
+   *   success_path: '/thank-you',
+   *   attribution: { gclid, gbraid, wbraid, ad_user_data, order_id: order.id },
+   * });
+   * ```
    */
   attribution?: CheckoutAttribution;
 }
