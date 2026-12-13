@@ -341,6 +341,8 @@ export interface PurchaseItem {
 export interface Purchase {
   /** ID of the checkout the purchase came from. */
   checkout_id: string;
+  /** Whether this is a test purchase, where no real money moved. Don't fulfill a test purchase as a real sale. For Stripe and PayPal, it's the payment's own mode. For Base44 Payments, it's the provider's own test mark when there is one, and otherwise the mode the checkout was created in, so a checkout created as a test or while the app was in test mode stays `true` after the app goes live. It never follows the app's current mode. The payment workflow event carries the payment's own mark as `is_live`, which is the opposite of this flag. */
+  test: boolean;
   /** Status of the purchase. */
   status: PurchaseStatus;
   /** Line items of the purchase. */
@@ -914,6 +916,8 @@ export interface ServiceRolePaymentsModule {
    * Lists the app's purchases.
    *
    * Unlike {@linkcode PaymentsModule.listPurchases | base44.payments.listPurchases()}, it returns any buyer's purchases and includes their `metadata`.
+   *
+   * Check each purchase's `test` before you fulfill an order. A test payment moves no real money.
    *
    * PayPal can't list purchases, so for PayPal apps, pass `checkout_id` or `subscription_id`. The call looks up that one purchase and rejects with [`invalid_request`](#paymentserrorcode) without either.
    *
