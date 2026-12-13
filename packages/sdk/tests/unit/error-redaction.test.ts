@@ -54,8 +54,8 @@ describe("Credential redaction in request errors", () => {
 
     expect(error.name).toBe("Base44Error");
     expect(error.status).toBe(404);
-    expect(logged(error)).not.toContain(SERVICE_TOKEN);
-    expect(logged(error)).not.toContain(USER_TOKEN);
+    expect(loggedWithHidden(error)).not.toContain(SERVICE_TOKEN);
+    expect(loggedWithHidden(error)).not.toContain(USER_TOKEN);
     expect(error.originalError.config.headers.Authorization).toBe("[REDACTED]");
   });
 
@@ -90,7 +90,7 @@ describe("Credential redaction in request errors", () => {
     const printed = JSON.stringify(consoleError.mock.calls);
     consoleError.mockRestore();
 
-    expect(logged(error)).not.toContain("ECHOED-SECRET");
+    expect(loggedWithHidden(error)).not.toContain("ECHOED-SECRET");
     expect(JSON.stringify(error)).not.toContain("ECHOED-SECRET");
     expect(printed).not.toContain("ECHOED-SECRET");
     expect(error.status).toBe(422);
@@ -148,7 +148,7 @@ describe("Credential redaction in request errors", () => {
       base44.entities.Invite.filter({ api_key: "QUERY-SECRET", email: "a@b.c" })
     );
 
-    expect(logged(error)).not.toContain("QUERY-SECRET");
+    expect(loggedWithHidden(error)).not.toContain("QUERY-SECRET");
     expect(JSON.parse(error.originalError.config.params.q)).toEqual({
       api_key: "[REDACTED]",
       email: "a@b.c",
@@ -286,7 +286,7 @@ describe("Credential redaction in request errors", () => {
       })
     );
 
-    expect(logged(error)).not.toContain("UPLOAD_KEY");
+    expect(loggedWithHidden(error)).not.toContain("UPLOAD_KEY");
     expect(error.config.data.get("apiKey")).toBe("[REDACTED]");
     expect(error.config.data.get("note")).toBe("keep");
   });
@@ -304,7 +304,7 @@ describe("Credential redaction in request errors", () => {
       })
     );
 
-    expect(logged(error)).not.toContain("NESTED_KEY");
+    expect(loggedWithHidden(error)).not.toContain("NESTED_KEY");
     expect(JSON.parse(error.config.data.get("config")).region).toBe("eu");
   });
 
@@ -322,7 +322,7 @@ describe("Credential redaction in request errors", () => {
         client.get(`/api/apps/${appId}/entities/Todo/missing`)
       );
 
-      expect(logged(error)).not.toContain("URL_TOKEN");
+      expect(loggedWithHidden(error)).not.toContain("URL_TOKEN");
       expect(error.originalError.config.headers.get("X-Origin-URL")).toBe(
         "https://app.example/cb"
       );
@@ -361,7 +361,7 @@ describe("Credential redaction in request errors", () => {
     );
 
     expect(error.config.data).toBe("[REDACTED]");
-    expect(logged(error)).not.toContain(USER_TOKEN);
+    expect(loggedWithHidden(error)).not.toContain(USER_TOKEN);
   });
 
   test("a logged error does not carry the Base44-State header", async () => {
