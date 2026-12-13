@@ -3053,6 +3053,14 @@ function headingAnchor(text) {
 }
 
 /**
+ * Mintlify's anchor for a ParamField or ResponseField, without the `param-` prefix. Unlike a heading's,
+ * it splits camelCase words and turns underscores into hyphens: `onAppCreated` → `on-app-created`.
+ */
+function fieldAnchor(name) {
+  return headingAnchor(name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/_/g, "-"));
+}
+
+/**
  * Point every in-page link at a heading or explicit anchor that exists. A type whose section was renamed
  * (page-sections.json `typesWithOwnMethods`) is linked by its new heading. A link to anything
  * else the page no longer has, such as a property now shown as a field, keeps its text and loses
@@ -3093,9 +3101,21 @@ function fixInPageAnchors(content) {
     const target = renamed.get(anchor);
     if (target && anchors.has(target)) return `[${text}](#${target})`;
     const field = [...fieldCounts].find(([name, count]) => count === 1 && headingAnchor(name) === anchor);
-    if (field) return `[${text}](#param-${headingAnchor(field[0])})`;
+    if (field) return `[${text}](#param-${fieldAnchor(field[0])})`;
     return text;
   });
+}
+
+/**
+ * TypeDoc links a page in the same folder by its bare name, as in `[auth](auth)`. Mintlify doesn't
+ * resolve a bare name against the page's folder, so the link 404s. Spell it out as
+ * `../<folder>/<name>`, the form TypeDoc already uses for a page in another folder.
+ */
+function qualifySiblingLinks(content, folder) {
+  return content.replace(
+    /\]\(([A-Za-z][\w-]*)(#[^)\s]*)?\)/g,
+    (link, name, fragment = "") => `](../${folder}/${name}${fragment})`
+  );
 }
 
 function applyInPageAnchorFixes(dir) {
@@ -3104,7 +3124,7 @@ function applyInPageAnchorFixes(dir) {
     if (entry.isDirectory()) applyInPageAnchorFixes(entryPath);
     else if (entry.name.endsWith(".mdx")) {
       const content = fs.readFileSync(entryPath, "utf-8");
-      const fixed = fixInPageAnchors(content);
+      const fixed = qualifySiblingLinks(fixInPageAnchors(content), path.basename(dir));
       if (fixed !== content) fs.writeFileSync(entryPath, fixed, "utf-8");
     }
   }
@@ -3246,6 +3266,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(__fi
 
 export {
   fixInPageAnchors,
+  qualifySiblingLinks,
   groupIntroTypes,
   inlineTypesIntoFields,
   inlineStringUnions,
