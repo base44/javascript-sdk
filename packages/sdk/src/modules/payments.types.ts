@@ -221,6 +221,12 @@ export interface CreateCheckoutParams {
    * ```
    */
   attribution?: CheckoutAttribution;
+  /**
+   * Makes this one checkout a test checkout while the app keeps taking real payments, so you can test a purchase without switching the app to test mode. The buyer pays with a test card and no real money moves. Supported only by Base44 Payments. Stripe and PayPal reject it with [`test_checkout_unavailable`](#paymentserrorcode). Defaults to `false`.
+   *
+   * The purchase reports `test: true` in [`listPurchases()`](#listpurchases), and the payment's workflow event has `is_live: false`, so your fulfillment can tell it from a real sale. Set it from your backend's own logic, never from a value the browser sends, or a buyer could pay with a test card.
+   */
+  test?: boolean;
 }
 
 /**
@@ -285,6 +291,8 @@ export interface CreateCheckoutResult {
   redirect_url: string | null;
   /** Data for [`mountCheckout()`](#mountcheckout), for embedded checkouts. */
   embedded: EmbeddedCheckout | null;
+  /** Whether no real money moves when the buyer pays. It's `true` for a checkout created with `test`, and for every checkout of an app whose payments are in test mode, such as a Stripe sandbox or a PayPal sandbox account. */
+  test: boolean;
 }
 
 /**
@@ -450,6 +458,7 @@ export interface SubscriptionResult {
  * - `refund_amount_mismatch`: The `idempotency_key` was already used for a different amount.
  * - `rate_limited`: Too many requests. Wait for the number of seconds in the `Retry-After` response header, available at `error.originalError.response.headers['retry-after']`.
  * - `refund_not_supported`, `subscription_action_not_supported`, `complete_not_supported`, `presentation_not_supported`: The app's payment provider doesn't support the operation.
+ * - `test_checkout_unavailable`: The app's payment provider can't make a test checkout. Only Base44 Payments supports `test` in [`createCheckout()`](#createcheckout).
  */
 export type PaymentsErrorCode =
   | "forbidden"
@@ -486,7 +495,8 @@ export type PaymentsErrorCode =
   | "refund_not_supported"
   | "subscription_not_found"
   | "subscription_not_active"
-  | "subscription_action_not_supported";
+  | "subscription_action_not_supported"
+  | "test_checkout_unavailable";
 
 /**
  * Callbacks for [`mountCheckout()`](#mountcheckout).
@@ -821,6 +831,8 @@ export interface ServiceRolePaymentsModule {
    *
    * A checkout with a `recurring` item creates a subscription.
    *
+   * To test a purchase on an app that takes real payments, set `test` to create one test checkout. The app's other checkouts stay live.
+   *
    * @param params - Items, return paths, and options for the checkout.
    * @returns Promise resolving to the checkout. Exactly one of `redirect_url` and `embedded` is set, depending on the checkout's `presentation`.
    *
@@ -865,6 +877,17 @@ export interface ServiceRolePaymentsModule {
    *   // Pass this to base44.payments.mountCheckout() on the page
    *   return Response.json(checkout);
    * });
+   * ```
+   *
+   * @example
+   * ```typescript
+   * // Test checkout on an app that takes real payments
+   * const checkout = await base44.asServiceRole.payments.createCheckout({
+   *   items: [{ name: 'T-shirt', amount: 2500 }],
+   *   success_path: '/thank-you',
+   *   test: true,
+   * });
+   * // checkout.test is true, and the buyer pays with a test card
    * ```
    */
   createCheckout(params: CreateCheckoutParams): Promise<CreateCheckoutResult>;
