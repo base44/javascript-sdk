@@ -24,6 +24,7 @@ async function handle(body: string, headers: Headers) {
     case "app.published.v1": { const version: string = event.data.published_version; void version; break; }
     case "app.deleted.v1": { const at: string = event.data.deleted_at; void at; break; }
     case "webhook.test.v1": { const challenge: string = event.data.challenge; void challenge; break; }
+    case "webhook.test.v2": { const tenant: string = event.data.tenant.id; void tenant; break; }
     case "unknown": {
       const name: string = event.name;
       const data: Record<string, unknown> = event.data;
@@ -34,7 +35,7 @@ async function handle(body: string, headers: Headers) {
     }
     default: {
       // A default branch still sees the event (the known types not handled above), so it can be logged.
-      const type: Exclude<WebhookEventType, "app.created.v1" | "app.published.v1" | "app.deleted.v1" | "webhook.test.v1"> = event.type;
+      const type: Exclude<WebhookEventType, "app.created.v1" | "app.published.v1" | "app.deleted.v1" | "webhook.test.v1" | "webhook.test.v2"> = event.type;
       void type;
     }
   }

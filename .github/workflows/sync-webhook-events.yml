@@ -2,7 +2,15 @@ name: Sync Platform SDK webhook events
 
 # Adds the webhook event types production publishes to packages/platform/scripts/webhook-event-types.json
 # and regenerates every type from the published schemas, so it picks up a new event and a changed
-# schema alike. Changes go to one rolling PR; closing it
+# schema alike.
+#
+# Alpha events are synced too, from the staff-only alpha spec, read with the BASE44_STAFF_API_TOKEN
+# secret (a Base44 staff credential, sent as a bearer token). They're tagged `@alpha`, with their schema
+# copied from that spec since they have no published one. Without the secret, or if the spec answers 404,
+# the run syncs the public events only, with a warning. manual-publish.yml refuses to release alpha events
+# unless told to.
+#
+# Changes go to one rolling PR; closing it
 # without merging only skips that run, since the next one proposes the same changes again.
 # The sibling of sync-asyncapi.yml, which does the same for the builder socket events.
 
@@ -22,7 +30,10 @@ concurrency:
 env:
   BRANCH: bot/platform-webhook-events-sync
   WEBHOOKS_OPENAPI_URL: https://app.base44.com/api/v1/outbound-webhooks/openapi.json
+  WEBHOOKS_ALPHA_OPENAPI_URL: https://app.base44.com/api/alpha/openapi.json
   EVENT_LIST: packages/platform/scripts/webhook-event-types.json
+  ALPHA_EVENTS: packages/platform/scripts/webhook-alpha-events.json
+  ALPHA_SCHEMAS: packages/platform/scripts/webhook-alpha-schemas
   GENERATED: packages/platform/src/server/modules/webhooks.events.generated.ts
   NOTICES: packages/platform/scripts/webhook-deprecations.json
 
@@ -49,14 +60,17 @@ jobs:
         run: npm ci
 
       - name: Sync the event list and regenerate the types
+        env:
+          BASE44_STAFF_API_TOKEN: ${{ secrets.BASE44_STAFF_API_TOKEN }}
         run: |
-          npm run sync:webhooks -w @base44/platform -- "$WEBHOOKS_OPENAPI_URL"
+          npm run sync:webhooks -w @base44/platform -- "$WEBHOOKS_OPENAPI_URL" "$WEBHOOKS_ALPHA_OPENAPI_URL"
           npm run generate:webhooks -w @base44/platform
 
       - name: Check for changes
         id: changes
         run: |
-          if git diff --quiet -- "$EVENT_LIST" "$GENERATED" "$NOTICES"; then
+          # status, not diff: a new alpha event's schema is an untracked file.
+          if [ -z "$(git status --porcelain -- "$EVENT_LIST" "$GENERATED" "$NOTICES" "$ALPHA_EVENTS" "$ALPHA_SCHEMAS")" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "✅ The webhook event types are up to date"
           else
@@ -85,7 +99,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add "$EVENT_LIST" "$GENERATED" "$NOTICES"
+          git add -A -- "$EVENT_LIST" "$GENERATED" "$NOTICES" "$ALPHA_EVENTS" "$ALPHA_SCHEMAS"
           git commit -m "chore(platform): sync the webhook event types from production"
 
           pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
@@ -97,7 +111,15 @@ jobs:
           # Rebuilt from main every run, so the branch never drifts or conflicts.
           git push --force origin "$BRANCH"
 
-          body="Adds any new webhook event types published at $WEBHOOKS_OPENAPI_URL to \`webhook-event-types.json\` and regenerates \`webhooks.events.generated.ts\` from https://base44.com/webhooks/schemas, which also picks up changed schemas. The docs build and the Platform SDK tests passed on this change. Checked against production every hour."
+          body="Adds any new webhook event types published at $WEBHOOKS_OPENAPI_URL, and the alpha ones at $WEBHOOKS_ALPHA_OPENAPI_URL, to \`webhook-event-types.json\` and regenerates \`webhooks.events.generated.ts\` from https://base44.com/webhooks/schemas, which also picks up changed schemas. The docs build and the Platform SDK tests passed on this change. Checked every hour."
+          alpha=$(jq -r 'map("`\(.)`") | join(", ")' "$ALPHA_EVENTS")
+          if [ -n "$alpha" ]; then
+            body="$body
+
+          **Alpha events:** $alpha. Their types are tagged \`@alpha\` and their schemas come from the alpha spec. The publish workflow refuses a release that includes them unless it is run with \`allow_alpha_events\`."
+          fi
           if [ -z "$pr" ]; then
-            gh pr create --head "$BRANCH" --base main --title "Sync Platform SDK webhook events from production" --body "$body"
+            gh pr create --head "$BRANCH" --base main --title "Sync Platform SDK webhook events" --body "$body"
+          else
+            gh pr edit "$pr" --body "$body"
           fi

@@ -50,6 +50,15 @@ export interface AppPublishedV1Data {
    * When the version went live (UTC).
    */
   published_at: string;
+  /**
+   * True only on the app's first publish.
+   */
+  is_first_publish?: boolean;
+  /**
+   * Who can open the published app. New values may be added; handle ones you don't know.
+   */
+  visibility?:
+    "private_with_login" | "workspace_with_login" | "public_with_login" | "public_without_login" | (string & {});
 }
 /**
  * The `data` object of `app.unpublished.v1`. An app was taken offline.
@@ -121,6 +130,8 @@ export interface AppRestoredV1Data {
 }
 /**
  * Carries no domain data — its only job is to be verifiable and echoed.
+ *
+ * @deprecated Deprecated from 2026-12-14; use `webhook.test.v2`.
  */
 export interface WebhookTestV1Data {
   /**
@@ -215,6 +226,84 @@ export interface ChatTurnEndedV1Data {
    */
   ended_at: string;
 }
+/**
+ * Sent at the first charge that finds the budget at or past a threshold not yet reached in
+ * the credit period. Only the highest threshold reached is sent: a budget that goes from 40% to
+ * 92% sends 90, and 50 and 75 are not sent later in that period.
+ */
+export interface CreditsThresholdReachedV1Data {
+  /**
+   * The workspace whose budget reached the threshold.
+   */
+  workspace_id: string;
+  /**
+   * Which monthly budget reached the threshold. `messages`: message credits. `integrations`: integration credits. New values may be added; handle ones you don't know.
+   */
+  budget: "messages" | "integrations" | (string & {});
+  /**
+   * The threshold reached, as a percentage of `limit`. Sent today at 50, 75, 90 and 100. At 100 the workspace can no longer spend this budget until the period resets or the limit is raised.
+   */
+  threshold_percent: number;
+  /**
+   * Credits used in the period when the threshold was detected.
+   */
+  used: number;
+  /**
+   * The budget's limit for the period, including bonus, top-up and gift-card credits.
+   */
+  limit: number;
+  /**
+   * When the credit period started (UTC).
+   */
+  period_start: string;
+  /**
+   * When the credit period ends and the budget resets (UTC).
+   */
+  period_end: string;
+  /**
+   * When Base44 detected the threshold (UTC). Usage that is billed after the fact, such as daily runtime usage, can be detected up to a day after it happened.
+   */
+  reached_at: string;
+}
+/**
+ * Part of the `data` of `webhook.test.v2`.
+ */
+export type TenantType = "workspace" | "app" | "partner_profile" | (string & {});
+
+/**
+ * Carries no domain data — its only job is to be verifiable and echoed.
+ */
+export interface WebhookTestV2Data {
+  /**
+   * The endpoint being activated.
+   */
+  endpoint_id: string;
+  /**
+   * What the endpoint belongs to.
+   */
+  tenant: WebhookTestTenant;
+  /**
+   * When the test was sent (UTC).
+   */
+  sent_at: string;
+  /**
+   * Return this value in your response body to activate the endpoint.
+   */
+  challenge: string;
+}
+/**
+ * Part of the `data` of `webhook.test.v2`.
+ */
+export interface WebhookTestTenant {
+  /**
+   * What owns the endpoint: a workspace, an app or a partner profile.
+   */
+  type: TenantType;
+  /**
+   * The id of the workspace, app or partner profile.
+   */
+  id: string;
+}
 /** Every event type Base44 sends, mapped to the shape of its `data` object. */
 export interface WebhookEventMap {
   /** An app was created. */
@@ -227,16 +316,27 @@ export interface WebhookEventMap {
   "app.deleted.v1": AppDeletedV1Data;
   /** An app was restored from trash. */
   "app.restored.v1": AppRestoredV1Data;
-  /** Carries no domain data — its only job is to be verifiable and echoed. */
+  /**
+   * Carries no domain data — its only job is to be verifiable and echoed.
+   *
+   * @deprecated Deprecated from 2026-12-14; use `webhook.test.v2`.
+   */
   "webhook.test.v1": WebhookTestV1Data;
   /** Sent when the AI picks the message up, not when it is received: a */
   "chat.turn_started.v1": ChatTurnStartedV1Data;
   /** The AI finished responding to a message. */
   "chat.turn_ended.v1": ChatTurnEndedV1Data;
+  /** Sent at the first charge that finds the budget at or past a threshold not yet reached in */
+  "credits.threshold_reached.v1": CreditsThresholdReachedV1Data;
+  /** Carries no domain data — its only job is to be verifiable and echoed. */
+  "webhook.test.v2": WebhookTestV2Data;
 }
 
 /** Every event type in {@link WebhookEventMap}, so events from a newer Base44 can be told apart at runtime. @internal */
-export const WEBHOOK_EVENT_TYPES = ["app.created.v1","app.published.v1","app.unpublished.v1","app.deleted.v1","app.restored.v1","webhook.test.v1","chat.turn_started.v1","chat.turn_ended.v1"] as const;
+export const WEBHOOK_EVENT_TYPES = ["app.created.v1","app.published.v1","app.unpublished.v1","app.deleted.v1","app.restored.v1","webhook.test.v1","chat.turn_started.v1","chat.turn_ended.v1","credits.threshold_reached.v1","webhook.test.v2"] as const;
+
+/** Each event type's maturity: `alpha` ones are not a public contract yet; `public` ones are beta or ga. @internal */
+export const WEBHOOK_EVENT_MATURITY: Record<string, "alpha" | "public"> = {"app.created.v1":"public","app.published.v1":"public","app.unpublished.v1":"public","app.deleted.v1":"public","app.restored.v1":"public","webhook.test.v1":"public","chat.turn_started.v1":"public","chat.turn_ended.v1":"public","credits.threshold_reached.v1":"public","webhook.test.v2":"public"};
 
 /** The deprecation notice of each deprecated event type, for verifyEvent()'s warning. @internal */
-export const WEBHOOK_DEPRECATIONS: Partial<Record<string, string>> = {};
+export const WEBHOOK_DEPRECATIONS: Partial<Record<string, string>> = {"webhook.test.v1":"Deprecated from 2026-12-14; use `webhook.test.v2`."};

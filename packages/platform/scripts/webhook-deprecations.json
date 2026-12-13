@@ -1,1 +1,3 @@
-{}
+{
+  "webhook.test.v1": "Deprecated from 2026-12-14; use `webhook.test.v2`."
+}
