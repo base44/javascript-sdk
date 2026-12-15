@@ -154,7 +154,25 @@ jobs:
 
           echo "✅ Safety check passed. Package name is safe to publish."
 
+      # Fork PRs run without the OIDC write permission npm requires.
+      - name: Pack fork preview
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        working-directory: packages/${{ matrix.package }}
+        run: |
+          mkdir "$RUNNER_TEMP/preview"
+          npm pack --pack-destination "$RUNNER_TEMP/preview"
+
+      - name: Upload fork preview
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ matrix.package }}-preview
+          path: ${{ runner.temp }}/preview/*.tgz
+          if-no-files-found: error
+
       - name: Publish preview package
+        id: publish
+        if: github.event.pull_request.head.repo.full_name == github.repository
         working-directory: packages/${{ matrix.package }}
         # Authenticates via npm trusted publishing (OIDC), so no NPM_TOKEN reaches
         # the build. Needs a trusted publisher for each `@base44-preview/<package>` on
@@ -182,6 +200,7 @@ jobs:
           fi
 
       - name: Comment PR with install instructions
+        if: steps.publish.outcome == 'success'
         uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410 # v6
         with:
           script: |
