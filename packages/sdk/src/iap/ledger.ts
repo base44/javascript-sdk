@@ -1,12 +1,16 @@
 import type { EntitiesModule, EntityFilterQuery, EntityHandler, EntityPage } from "../modules/entities.types.js";
 import type { VerifiedAppleEvent } from "./notifications.js";
-import type { AppleAppIdentity, AppleSubscriptionService } from "./types.js";
-import type { AppleEntitlements, AppleProduct } from "./purchases.types.js";
+import type { AppleAppIdentity } from "./types.js";
+import type { verifiedPurchase } from "./verifier.js";
 
 type Scope = Pick<AppleAppIdentity, "bundleId" | "environment">;
-type Purchase = Scope & { transactionId: string; originalTransactionId: string; productId: string };
-type Grant = Purchase & { appUserId: string; type: AppleProduct["type"]; quantity: number; credits: number };
-type Refund = Purchase & Pick<VerifiedAppleEvent, "notificationUUID" | "notificationType" | "signedDate">;
+type Grant = Scope & ReturnType<typeof verifiedPurchase> & { appUserId: string; credits: number };
+type Refund = Scope & VerifiedAppleEvent;
+
+// StoreKit can assign a new transaction ID to a restore or a renewal.
+function grantKey(type: Grant["type"]) {
+  return type === "Consumable" ? "transactionId" : "originalTransactionId";
+}
 
 async function* records<T>(entity: EntityHandler<T>, query: EntityFilterQuery<T>) {
   let cursor: string | null = null;
@@ -21,9 +25,10 @@ async function append<T extends object>(entity: EntityHandler<T>, key: EntityFil
   const { items } = await entity.filter(key, { limit: 1 });
   const saved = items[0] ?? await entity.create(record);
   const fields = Object.keys(record) as (keyof T)[];
-  // A restore or renewal can have a new transaction ID for the same original purchase.
-  const incomplete = fields.some(field => typeof saved[field] !== typeof record[field]);
-  if (incomplete || (!items.length && fields.some(field => saved[field] !== record[field]))) {
+  const intact = items.length
+    ? fields.every(field => typeof saved[field] === typeof record[field])
+    : fields.every(field => saved[field] === record[field]);
+  if (!intact) {
     throw new Error("Purchase record was not saved intact. Check the Apple purchase entity schemas.");
   }
 }
@@ -53,51 +58,41 @@ export function purchaseLedger(entities: EntitiesModule, identity: AppleAppIdent
 
   return {
     async grant(purchase: Omit<Grant, keyof Scope>) {
-      const { transactionId, originalTransactionId, type, appUserId } = purchase;
-      const key = type === "Consumable" ? { transactionId } : { originalTransactionId };
-      await append(grants, { ...scope, appUserId, ...key }, { ...scope, ...purchase });
+      const key = grantKey(purchase.type);
+      await append(grants, { ...scope, appUserId: purchase.appUserId, [key]: purchase[key] }, { ...scope, ...purchase });
     },
 
     async record(event: VerifiedAppleEvent) {
-      const { notificationUUID, notificationType, signedDate, transactionId, originalTransactionId, productId } = event;
-      await append(events, { ...scope, notificationUUID }, {
-        ...scope, notificationUUID, notificationType, signedDate, transactionId, originalTransactionId, productId,
-      });
+      await append(events, { ...scope, notificationUUID: event.notificationUUID }, { ...scope, ...event });
     },
 
-    async access(appUserId: string, appAccountToken: string, service?: AppleSubscriptionService): Promise<AppleEntitlements> {
+    async read(appUserId: string) {
       // Concurrent deliveries can both insert. Only distinct signed purchases contribute to access.
       const purchases = new Map<string, Grant>();
-      const subscriptions = new Set<string>();
+      const subscriptionIds = new Set<string>();
       for await (const row of records(grants, { ...scope, appUserId })) {
         if (row.type === "Auto-Renewable Subscription") {
-          subscriptions.add(row.originalTransactionId);
+          subscriptionIds.add(row.originalTransactionId);
         } else {
-          const key = row.type === "Consumable" ? row.transactionId : row.originalTransactionId;
+          const key = row[grantKey(row.type)];
           if (!purchases.has(key)) purchases.set(key, row);
         }
       }
       const eventsById = await refunds(events, scope, [...purchases.values()].map(row => row.originalTransactionId));
       const unlocks = new Set<string>();
-      const access: AppleEntitlements = { environment, credits: 0, unlocks: [], subscriptions: [] };
+      let credits = 0;
       for (const row of purchases.values()) {
         const event = eventsById.get(row.originalTransactionId);
         if (event && event.notificationType !== "REFUND_REVERSED") continue;
         if (row.type === "Non-Consumable") {
           unlocks.add(row.productId);
         } else if (row.type === "Consumable" && Number.isSafeInteger(row.credits) && row.credits > 0) {
-          access.credits += row.credits;
+          credits += row.credits;
         } else {
           throw new Error("Invalid Apple purchase grant. Check the ApplePurchaseGrant schema.");
         }
       }
-      access.unlocks = [...unlocks];
-      // A refund of a previous period must not revoke a later paid renewal.
-      for (const originalTransactionId of subscriptions) {
-        if (!service) throw new Error("Configure Apple subscription products and credentials for existing plans.");
-        access.subscriptions.push(await service.getStatus({ originalTransactionId, appAccountToken }));
-      }
-      return access;
+      return { credits, unlocks: [...unlocks], subscriptionIds };
     },
   };
 }

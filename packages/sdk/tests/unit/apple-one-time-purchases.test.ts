@@ -1,7 +1,6 @@
-import { Buffer } from "node:buffer";
 import { describe, expect, it, vi } from "vitest";
 import { appAccountTokenFor, createApplePurchaseVerifier } from "../../src/iap/index.js";
-import { createVerifier } from "../../src/iap/verifier.js";
+import { purchase, signedSample, trustFixtures } from "./fixtures/apple.js";
 import fixture from "./fixtures/apple-one-time-purchases.json";
 import restores from "./fixtures/apple-notifications.json";
 
@@ -12,15 +11,13 @@ const config = {
   products: { "com.example.credits": "Consumable", "com.example.unlock": "Non-Consumable" },
 } as const;
 
-// The synthetic chain has no private keys in the repo. Only this test trusts its root.
-const roots = [Buffer.from(fixture.header.x5c[2], "base64")];
-const verifyPurchase = createVerifier(config, roots, false);
-const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const verifyWithAppleRoots = createApplePurchaseVerifier(config);
+trustFixtures(fixture.header, restores.header);
+const verifyPurchase = createApplePurchaseVerifier(config);
 
 function proof(sample: keyof typeof fixture.samples = "paid") {
-  const { claims, signature } = fixture.samples[sample];
   return {
-    signedTransaction: [encode(fixture.header), encode({ ...fixture.claims, ...claims }), signature].join("."),
+    signedTransaction: signedSample(fixture.header, fixture.samples[sample], fixture.claims),
     appAccountToken: account,
   };
 }
@@ -65,14 +62,13 @@ describe("one-time iOS purchase verification", () => {
   });
 
   it("keeps the original purchase ID and the current transaction ID on restore", async () => {
-    const { claims, signature } = restores.device.restore;
-    const verify = createVerifier({
+    const { claims } = restores.device.restore;
+    const verify = createApplePurchaseVerifier({
       ...config, bundleId: restores.app.bundleId, products: { [claims.productId]: "Non-Consumable" },
-    }, [Buffer.from(restores.header.x5c[2], "base64")], false);
-    await expect(verify({
-      signedTransaction: [encode(restores.header), encode(claims), signature].join("."),
-      appAccountToken: claims.appAccountToken,
-    })).resolves.toMatchObject({ transactionId: claims.transactionId, originalTransactionId: claims.originalTransactionId });
+    });
+    await expect(verify({ ...purchase("restore"), appAccountToken: claims.appAccountToken })).resolves.toMatchObject({
+      transactionId: claims.transactionId, originalTransactionId: claims.originalTransactionId,
+    });
   });
 
   it("requires the original ID to correlate permanent unlocks with later refunds", async () => {
@@ -84,9 +80,9 @@ describe("one-time iOS purchase verification", () => {
       ...proof(), appAccountToken: appAccountTokenFor("another-member"),
     })).rejects.toThrow();
 
-    const wrongType = createVerifier({
+    const wrongType = createApplePurchaseVerifier({
       ...config, products: { "com.example.credits": "Non-Consumable" },
-    }, roots, false);
+    });
     await expect(wrongType(proof())).rejects.toThrow();
   });
 
@@ -96,7 +92,7 @@ describe("one-time iOS purchase verification", () => {
       { ...config, environment: "Production" as const, appAppleId: 123456789 },
       { ...config, products: { "com.example.other": "Consumable" as const } },
     ]) {
-      await expect(createVerifier(other, roots, false)(proof())).rejects.toThrow();
+      await expect(createApplePurchaseVerifier(other)(proof())).rejects.toThrow();
     }
   });
 
@@ -111,6 +107,6 @@ describe("one-time iOS purchase verification", () => {
     await expect(verifyPurchase({
       ...request, signedTransaction: [header, payload, fixture.samples.revoked.signature].join("."),
     })).rejects.toThrow();
-    await expect(createApplePurchaseVerifier(config)(request)).rejects.toThrow();
+    await expect(verifyWithAppleRoots(request)).rejects.toThrow();
   });
 });

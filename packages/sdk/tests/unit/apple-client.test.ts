@@ -1,31 +1,16 @@
-import { Buffer } from "node:buffer";
 import { generateKeyPairSync } from "node:crypto";
 import nock from "nock";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createClientFromRequest } from "../../src/client.js";
-import { createPurchaseClient } from "../../src/iap/client.js";
-import { APPLE_PURCHASE_SCHEMAS } from "../../src/iap/schemas.js";
+import { APPLE_PURCHASE_SCHEMAS, createIapClient } from "../../src/iap/index.js";
+import { purchase, signedNotification, trustFixtures } from "./fixtures/apple.js";
 import fixture from "./fixtures/apple-notifications.json";
 
 const owner = "example-iap-member";
 const server = "https://app.example.test";
 const entities = "/api/apps/brand/entities";
-const roots = [Buffer.from(fixture.header.x5c[2], "base64")];
+trustFixtures(fixture.header);
 const signingKey = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ type: "pkcs8", format: "pem" }).toString();
-const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-const jws = (claims: object, signature: string) => [encode(fixture.header), encode(claims), signature].join(".");
-
-function purchase(key: keyof typeof fixture.device) {
-  const { claims, signature } = fixture.device[key];
-  return { signedTransaction: jws(claims, signature) };
-}
-
-function notification(key: "refund" | "consumableReversal" | "revoked" | "reversal" | "badSignature" | "subscription") {
-  const sample = fixture.samples[key];
-  const signedTransactionInfo = jws({ ...fixture.transaction, ...sample.transaction }, sample.transactionSignature);
-  const data = { ...fixture.app, signedTransactionInfo };
-  return { signedPayload: jws({ ...sample.notification, version: "2.0", data }, sample.signature) };
-}
 
 function client(userId = owner, sandboxUserIds = [owner]) {
   const base44 = createClientFromRequest(new Request(server, {
@@ -34,7 +19,7 @@ function client(userId = owner, sandboxUserIds = [owner]) {
       ...(userId && { Authorization: `Bearer ${userId}` }),
     },
   }));
-  return createPurchaseClient({
+  return createIapClient({
     base44, bundleId: fixture.app.bundleId, appAppleId: 12345, sandboxUserIds,
     products: {
       "store.credits": { type: "Consumable", credits: 10 },
@@ -42,7 +27,11 @@ function client(userId = owner, sandboxUserIds = [owner]) {
       "store.monthly": { type: "Auto-Renewable Subscription" },
     },
     subscriptionKey: { issuerId: "test-issuer", keyId: "TEST", signingKey },
-  }, roots, false);
+  });
+}
+
+function notify(key: keyof typeof fixture.samples) {
+  return client("").handleNotification({ signedPayload: signedNotification(key) });
 }
 
 function mockEntity(name: string, failNextWrite = false) {
@@ -74,9 +63,9 @@ function mockEntity(name: string, failNextWrite = false) {
   });
 }
 
-function store(failFirstGrant = false) {
-  mockEntity("ApplePurchaseGrant", failFirstGrant);
-  mockEntity("ApplePurchaseEvent");
+function store(failFirstWrite?: "grant" | "event") {
+  mockEntity("ApplePurchaseGrant", failFirstWrite === "grant");
+  mockEntity("ApplePurchaseEvent", failFirstWrite === "event");
   return client();
 }
 
@@ -105,18 +94,17 @@ describe("branded iOS purchase client", () => {
 
   it("removes credits on a refund and ignores a late duplicate after a reversal", async () => {
     const iap = store();
-    const webhook = client("");
     await iap.fulfillPurchase(purchase("paid"));
-    await webhook.handleNotification(notification("refund"));
+    await notify("refund");
     expect((await iap.getEntitlements()).credits).toBe(0);
-    await webhook.handleNotification(notification("consumableReversal"));
-    await webhook.handleNotification(notification("refund"));
+    await notify("consumableReversal");
+    await notify("refund");
     expect((await iap.getEntitlements()).credits).toBe(30);
   });
 
   it("keeps a refund that arrives before the original delivery", async () => {
     const iap = store();
-    await client("").handleNotification(notification("refund"));
+    await notify("refund");
     await iap.fulfillPurchase(purchase("paid"));
     expect((await iap.getEntitlements()).credits).toBe(0);
   });
@@ -124,8 +112,8 @@ describe("branded iOS purchase client", () => {
   it("honors a later signed reversal when Apple delivers it before the refund", async () => {
     const iap = store();
     await iap.fulfillPurchase(purchase("paid"));
-    await client("").handleNotification(notification("consumableReversal"));
-    await client("").handleNotification(notification("refund"));
+    await notify("consumableReversal");
+    await notify("refund");
     expect((await iap.getEntitlements()).credits).toBe(30);
   });
 
@@ -136,9 +124,9 @@ describe("branded iOS purchase client", () => {
       fulfilled: true, transactionId: fixture.device.restore.claims.transactionId,
     });
     expect((await iap.getEntitlements()).unlocks).toEqual(["store.unlock"]);
-    await client("").handleNotification(notification("revoked"));
+    await notify("revoked");
     expect((await iap.getEntitlements()).unlocks).toEqual([]);
-    await client("").handleNotification(notification("reversal"));
+    await notify("reversal");
     expect((await iap.getEntitlements()).unlocks).toEqual(["store.unlock"]);
   });
 
@@ -153,7 +141,7 @@ describe("branded iOS purchase client", () => {
   });
 
   it("leaves a failed grant unacknowledged and recovers on redelivery", async () => {
-    const iap = store(true);
+    const iap = store("grant");
     await expect(iap.fulfillPurchase(purchase("paid"))).rejects.toThrow("Storage unavailable");
     expect((await iap.getEntitlements()).credits).toBe(0);
     await expect(iap.fulfillPurchase(purchase("paid"))).resolves.toMatchObject({ fulfilled: true });
@@ -182,23 +170,21 @@ describe("branded iOS purchase client", () => {
   it("rejects a notification with a bad transaction signature without revoking credits", async () => {
     const iap = store();
     await iap.fulfillPurchase(purchase("paid"));
-    await expect(client("").handleNotification(notification("badSignature"))).rejects.toThrow();
+    await expect(notify("badSignature")).rejects.toThrow();
     expect((await iap.getEntitlements()).credits).toBe(30);
   });
 
   it("lets Apple retry a refund when its first write fails", async () => {
-    mockEntity("ApplePurchaseGrant");
-    mockEntity("ApplePurchaseEvent", true);
-    await client().fulfillPurchase(purchase("paid"));
-    await expect(client("").handleNotification(notification("refund"))).rejects.toThrow("Storage unavailable");
+    await store("event").fulfillPurchase(purchase("paid"));
+    await expect(notify("refund")).rejects.toThrow("Storage unavailable");
     expect((await client().getEntitlements()).credits).toBe(30);
-    await client("").handleNotification(notification("refund"));
+    await notify("refund");
     expect((await client().getEntitlements()).credits).toBe(0);
   });
 
   it("authorizes the signed renewal even after Apple refunded an earlier period", async () => {
     await store().fulfillPurchase(purchase("monthly"));
-    await client("").handleNotification(notification("subscription"));
+    await notify("subscription");
     const { originalTransactionId, subscriptionGroupIdentifier, expiresDate } = fixture.device.renewal.claims;
     const renewal = { status: 1, originalTransactionId, signedTransactionInfo: purchase("renewal").signedTransaction };
     const apple = nock("https://api.storekit-sandbox.apple.com")

@@ -2,8 +2,8 @@ import { Buffer } from "node:buffer";
 
 // DER trust anchors from https://www.apple.com/certificateauthority/. Bundlers must be able to load them without filesystem access.
 /** @internal */
-export function appleRoots(): Buffer[] {
-  return [
+export function appleTrust() {
+  const roots = [
     // Apple Root CA - G3, SHA-256 63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179
     Buffer.from(
       "MIICQzCCAcmgAwIBAgIILcX8iNLFS5UwCgYIKoZIzj0EAwMwZzEbMBkGA1UEAwwSQXBwbGUgUm9vdCBDQSAtIEczMSYwJAYD" +
@@ -63,4 +63,5 @@ export function appleRoots(): Buffer[] {
       "base64",
     ),
   ];
+  return { roots, online: true };
 }
