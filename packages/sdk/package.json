@@ -6,7 +6,7 @@
   "types": "dist/index.d.ts",
   "typesVersions": {
     "*": {
-      "iap": ["dist/iap/index.d.ts"]
+      "iap": ["dist/modules/payments/iap/index.d.ts"]
     }
   },
   "exports": {
@@ -15,8 +15,8 @@
       "default": "./dist/index.js"
     },
     "./iap": {
-      "types": "./dist/iap/index.d.ts",
-      "default": "./dist/iap/index.cjs"
+      "types": "./dist/modules/payments/iap/index.d.ts",
+      "default": "./dist/modules/payments/iap/index.cjs"
     },
     "./dist/*.js": "./dist/*.js",
     "./dist/*.d.ts": "./dist/*.d.ts",

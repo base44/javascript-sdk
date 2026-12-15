@@ -7,7 +7,7 @@ import type {
   PayPalCheckoutOnClick,
   PayPalEmbeddedCheckout,
   StripeEmbeddedCheckout,
-} from "./payments.types.js";
+} from "./types.js";
 
 // The backend picks each script URL, but the script runs on the buyer's page, so only these hosts may load.
 const ALLOWED_SCRIPT_HOSTS: Record<"paypal" | "stripe" | "wix", readonly string[]> = {

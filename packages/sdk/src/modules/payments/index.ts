@@ -4,7 +4,7 @@ import {
   mountCheckout,
   PaymentsCheckoutConfig,
   preloadCheckout,
-} from "./payments-checkout.js";
+} from "./checkout.js";
 import {
   CancelSubscriptionOptions,
   CompleteCheckoutResult,
@@ -17,7 +17,7 @@ import {
   ServiceRolePaymentsModule,
   ServiceRoleListPurchasesParams,
   SubscriptionResult,
-} from "./payments.types.js";
+} from "./types.js";
 
 function requireId(value: string, name: string): string {
   if (!value || typeof value !== "string") {

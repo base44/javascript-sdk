@@ -1,4 +1,4 @@
-import type { EntitiesModule, EntityFilterQuery, EntityHandler, EntityPage } from "../modules/entities.types.js";
+import type { EntitiesModule, EntityFilterQuery, EntityHandler, EntityPage } from "../../entities.types.js";
 import type { VerifiedAppleEvent } from "./notifications.js";
 import type { AppleAppIdentity } from "./types.js";
 import type { verifiedPurchase } from "./verifier.js";

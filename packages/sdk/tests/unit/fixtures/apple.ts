@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { vi } from "vitest";
-import * as apple from "../../../src/iap/apple-roots.js";
+import * as apple from "../../../src/modules/payments/iap/apple-roots.js";
 import fixture from "./apple-notifications.json";
 
 // Each synthetic chain has its own test root. No private keys are stored.

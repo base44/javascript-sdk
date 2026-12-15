@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { verifyNotification } from "../../src/iap/notifications.js";
-import { createAppleVerification } from "../../src/iap/verifier.js";
+import { verifyNotification } from "../../src/modules/payments/iap/notifications.js";
+import { createAppleVerification } from "../../src/modules/payments/iap/verifier.js";
 import { signedNotification as payload, trustFixtures } from "./fixtures/apple.js";
 import fixture from "./fixtures/apple-notifications.json";
 

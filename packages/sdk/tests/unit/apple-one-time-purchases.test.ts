@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { appAccountTokenFor, createApplePurchaseVerifier } from "../../src/iap/index.js";
+import { appAccountTokenFor, createApplePurchaseVerifier } from "../../src/modules/payments/iap/index.js";
 import { purchase, signedSample, trustFixtures } from "./fixtures/apple.js";
 import fixture from "./fixtures/apple-one-time-purchases.json";
 import restores from "./fixtures/apple-notifications.json";
@@ -34,7 +34,7 @@ describe("one-time iOS purchase verification", () => {
       vi.doUnmock("@apple/app-store-server-library");
       vi.resetModules();
     });
-    const sdk = await import("../../src/iap/index.js");
+    const sdk = await import("../../src/modules/payments/iap/index.js");
     const verify = sdk.createApplePurchaseVerifier(config);
     expect(appleLoaded).toBe(false);
     await expect(verify(proof())).rejects.toThrow();

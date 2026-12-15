@@ -2,7 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import nock from "nock";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createClientFromRequest } from "../../src/client.js";
-import { APPLE_PURCHASE_SCHEMAS, withIap } from "../../src/iap/index.js";
+import { APPLE_PURCHASE_SCHEMAS, withIap } from "../../src/modules/payments/iap/index.js";
 import { purchase, signedNotification, trustFixtures } from "./fixtures/apple.js";
 import fixture from "./fixtures/apple-notifications.json";
 

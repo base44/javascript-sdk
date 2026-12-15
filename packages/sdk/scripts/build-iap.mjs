@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rolldown } from "rolldown";
 
-const outDir = fileURLToPath(new URL("../dist/iap/", import.meta.url));
+const outDir = fileURLToPath(new URL("../dist/modules/payments/iap/", import.meta.url));
 const transport = fileURLToPath(new URL("./iap-fetch.mjs", import.meta.url));
 const build = await rolldown({
   input: join(outDir, "index.js"),

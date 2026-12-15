@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import nock from "nock";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createAppleSubscriptionService } from "../../src/iap/index.js";
+import { createAppleSubscriptionService } from "../../src/modules/payments/iap/index.js";
 import { signedSample, trustFixtures } from "./fixtures/apple.js";
 import fixture from "./fixtures/apple-subscriptions.json";
 

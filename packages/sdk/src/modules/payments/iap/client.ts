@@ -1,5 +1,5 @@
-import type { Base44Client } from "../client.types.js";
-import type { PaymentsWithIap } from "../modules/payments.types.js";
+import type { Base44Client } from "../../../client.types.js";
+import type { PaymentsWithIap } from "../types.js";
 import { appAccountTokenFor } from "./apple.js";
 import { purchaseLedger } from "./ledger.js";
 import { notificationEnvironment, verifyNotification } from "./notifications.js";

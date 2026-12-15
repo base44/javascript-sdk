@@ -1,4 +1,4 @@
-import type { IapModule } from "../iap/types.js";
+import type { IapModule } from "./iap/types.js";
 
 /**
  * How often a recurring item bills.
