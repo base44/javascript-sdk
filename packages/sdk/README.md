@@ -31,6 +31,59 @@ The SDK provides access to Base44's functionality through the following modules:
 - **[`integrations`](https://docs.base44.com/developers/references/sdk/docs/type-aliases/integrations)**: Access pre-built and third-party integrations.
 - **[`payments`](https://docs.base44.com/developers/references/sdk/docs/interfaces/payments)**: Embed checkouts, look up purchases, and handle refunds and subscriptions with the service role.
 
+## iOS in-app purchases
+
+The hosted paywall uses `window.base44NativeBridge.iap` for checkout in a branded iOS app.
+Use `@base44/sdk/iap` only in backend code. Configure direct purchases with Family Sharing off.
+
+### Setup
+
+1. Configure products in App Store Connect. For owner-approved draft creation, call
+   `createAppleProductCatalog({appAppleId, issuerId, keyId, signingKey})` in a separate setup
+   operation with an App Store Connect team API key. Use `createProduct` for credit packs and
+   permanent unlocks, or `createSubscriptionGroup` and `createSubscription` for plans.
+   Check the catalog before retrying. The owner completes pricing, localization, availability, and review.
+2. Save each definition from `APPLE_PURCHASE_SCHEMAS` as `base44/entities/<name>.jsonc`.
+   Deploy both entities with service-only access before accepting payments.
+3. Create a client per request with server-defined products. Keep retired products available
+   for restores. Only listed TestFlight and App Review accounts use Sandbox. For subscriptions,
+   supply a separate In-App Purchase key from backend secrets. Omit `subscriptionKey` otherwise.
+
+```typescript
+import { createClientFromRequest } from "@base44/sdk";
+import { createIapClient } from "@base44/sdk/iap";
+
+const iap = createIapClient({
+  base44: createClientFromRequest(request),
+  bundleId: "com.example.shop",
+  appAppleId: 123456789,
+  products: {
+    "shop.credits.10": { type: "Consumable", credits: 10 },
+    "shop.unlock": { type: "Non-Consumable" },
+    "shop.pro.monthly": { type: "Auto-Renewable Subscription" },
+  },
+  sandboxUserIds: ["dedicated-test-account"],
+  subscriptionKey: { issuerId, keyId, signingKey },
+});
+```
+
+### Purchase flow
+
+| When | Call on the server |
+| --- | --- |
+| Before checkout | Pass the current user's `await iap.getAccountToken()` to the bridge as `appAccountToken`. |
+| Completed, restored, or unfinished purchase | Return `await iap.fulfillPurchase({signedTransaction: jws})`. Call `finishTransaction` on the device only for a matching transaction ID with `fulfilled === true`. Retry unfinished deliveries on sign-in or relaunch. |
+| Before granting access | Call `await iap.getEntitlements()`. Check `unlocks` or match an active subscription's product ID. Apple determines current access, including grace and paid-through cancellation. Retry failed checks without extending access. |
+| Apple webhook | Configure [App Store Server Notifications V2](https://developer.apple.com/documentation/appstoreservernotifications) for both environments. In a dedicated public handler, acknowledge Apple's POST only after `await iap.handleNotification({signedPayload})` verifies and records the event. |
+
+The `credits` total counts each purchase once. Subtract server-recorded spending per user and
+environment. Never credit a second balance on acknowledgment. Refunds, including partial refunds,
+and revocations remove the entire one-time grant even if received before delivery. A signed
+reversal restores it. Apps that prorate credits need their own reconciliation policy.
+
+Apps with custom delivery and storage can use `appAccountTokenFor`, `createApplePurchaseVerifier`,
+and `createAppleSubscriptionService` directly and handle deduplication and reconciliation themselves.
+
 ## Quickstarts
 
 How you get started depends on whether you're working inside a Base44-generated app or building your own.
