@@ -2,7 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import nock from "nock";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createClientFromRequest } from "../../src/client.js";
-import { APPLE_PURCHASE_SCHEMAS, createIapClient } from "../../src/iap/index.js";
+import { APPLE_PURCHASE_SCHEMAS, withIap } from "../../src/iap/index.js";
 import { purchase, signedNotification, trustFixtures } from "./fixtures/apple.js";
 import fixture from "./fixtures/apple-notifications.json";
 
@@ -19,15 +19,15 @@ function client(userId = owner, sandboxUserIds = [owner]) {
       ...(userId && { Authorization: `Bearer ${userId}` }),
     },
   }));
-  return createIapClient({
-    base44, bundleId: fixture.app.bundleId, appAppleId: 12345, sandboxUserIds,
+  return withIap(base44, {
+    bundleId: fixture.app.bundleId, appAppleId: 12345, sandboxUserIds,
     products: {
       "store.credits": { type: "Consumable", credits: 10 },
       "store.unlock": { type: "Non-Consumable" },
       "store.monthly": { type: "Auto-Renewable Subscription" },
     },
     subscriptionKey: { issuerId: "test-issuer", keyId: "TEST", signingKey },
-  });
+  }).payments.iap;
 }
 
 function notify(key: keyof typeof fixture.samples) {
@@ -69,7 +69,7 @@ function store(failFirstWrite?: "grant" | "event") {
   return client();
 }
 
-describe("branded iOS purchase client", () => {
+describe("base44.payments.iap", () => {
   beforeEach(() => {
     nock.disableNetConnect();
     for (const id of [owner, "other"]) {

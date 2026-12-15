@@ -1,5 +1,3 @@
-import type { Base44Client } from "../client.types.js";
-
 /** StoreKit product types that can be delivered as a one-time purchase. */
 export type AppleOneTimeProductType = "Consumable" | "Non-Consumable";
 
@@ -96,9 +94,7 @@ export type AppleProduct =
   | { type: "Auto-Renewable Subscription" };
 
 /** Server configuration for one branded app. Keep all credentials in backend secrets. */
-export interface IapClientConfig {
-  /** The request's Base44 client, with user and service role access. */
-  base44: Base44Client;
+export interface IapConfig {
   /** The app's iOS bundle identifier. */
   bundleId: string;
   /** The app's numeric Apple ID. */
@@ -138,10 +134,10 @@ export interface AppleEntitlements {
  *
  * ## Authentication modes
  *
- * Use the current user's authentication for purchase operations and reads. Apple signs webhook
- * requests separately. The backend requires service role access for the two protected entities.
+ * Use `base44.payments.iap` on the server. Purchases and access checks require the current user.
+ * Apple signs webhook requests separately. Both protected entities require service role access.
  */
-export interface IapClient {
+export interface IapModule {
   /**
    * Derives the current user's stable account token for checkout.
    * @returns Promise resolving to the UUID to pass to StoreKit.
@@ -149,7 +145,7 @@ export interface IapClient {
    * @example
    * ```typescript
    * // Supply a token to the hosted checkout
-   * const appAccountToken = await iap.getAccountToken();
+   * const appAccountToken = await base44.payments.iap.getAccountToken();
    * ```
    */
   getAccountToken(): Promise<string>;
@@ -163,7 +159,7 @@ export interface IapClient {
    * @example
    * ```typescript
    * // Return the acknowledgment from the backend
-   * const acknowledgment = await iap.fulfillPurchase({ signedTransaction: jws });
+   * const acknowledgment = await base44.payments.iap.fulfillPurchase({ signedTransaction: jws });
    * ```
    */
   fulfillPurchase(input: { signedTransaction: string }): Promise<ApplePurchaseAcknowledgment>;
@@ -174,7 +170,7 @@ export interface IapClient {
    * @example
    * ```typescript
    * // Check access before returning protected content
-   * const access = await iap.getEntitlements();
+   * const access = await base44.payments.iap.getEntitlements();
    * const pro = access.subscriptions.some(plan => plan.active && plan.productId === "shop.pro");
    * ```
    */
@@ -189,7 +185,7 @@ export interface IapClient {
    * ```typescript
    * // Process a notification before acknowledging it
    * const { signedPayload } = await request.json();
-   * await iap.handleNotification({ signedPayload });
+   * await base44.payments.iap.handleNotification({ signedPayload });
    * ```
    */
   handleNotification(input: { signedPayload: string }): Promise<void>;

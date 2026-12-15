@@ -155,6 +155,7 @@ export type { SsoModule, SsoAccessTokenResponse } from "./modules/sso.types.js";
 
 export type {
   PaymentsModule,
+  PaymentsWithIap,
   ServiceRolePaymentsModule,
   PaymentsErrorCode,
   PaymentsRecurringFrequency,
@@ -244,7 +245,7 @@ export type {
   createAppleProductCatalog,
   createApplePurchaseVerifier,
   createAppleSubscriptionService,
-  createIapClient,
+  withIap,
   AppleProductCatalog,
   AppleProductCatalogConfig,
   AppleSubscriptionPeriod,

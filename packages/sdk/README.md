@@ -34,7 +34,9 @@ The SDK provides access to Base44's functionality through the following modules:
 ## iOS in-app purchases
 
 The hosted paywall uses `window.base44NativeBridge.iap` for checkout in a branded iOS app.
-Use `@base44/sdk/iap` only in backend code. Configure direct purchases with Family Sharing off.
+In backend code, use `withIap` from `@base44/sdk/iap` to extend the request client with
+`base44.payments.iap`. The original client and web checkout stay unchanged.
+Configure direct purchases with Family Sharing off.
 
 ### Setup
 
@@ -51,10 +53,9 @@ Use `@base44/sdk/iap` only in backend code. Configure direct purchases with Fami
 
 ```typescript
 import { createClientFromRequest } from "@base44/sdk";
-import { createIapClient } from "@base44/sdk/iap";
+import { withIap } from "@base44/sdk/iap";
 
-const iap = createIapClient({
-  base44: createClientFromRequest(request),
+const base44 = withIap(createClientFromRequest(request), {
   bundleId: "com.example.shop",
   appAppleId: 123456789,
   products: {
@@ -71,10 +72,10 @@ const iap = createIapClient({
 
 | When | Call on the server |
 | --- | --- |
-| Before checkout | Pass the current user's `await iap.getAccountToken()` to the bridge as `appAccountToken`. |
-| Completed, restored, or unfinished purchase | Return `await iap.fulfillPurchase({signedTransaction: jws})`. Call `finishTransaction` on the device only for a matching transaction ID with `fulfilled === true`. Retry unfinished deliveries on sign-in or relaunch. |
-| Before granting access | Call `await iap.getEntitlements()`. Check `unlocks` or match an active subscription's product ID. Apple determines current access, including grace and paid-through cancellation. Retry failed checks without extending access. |
-| Apple webhook | Configure [App Store Server Notifications V2](https://developer.apple.com/documentation/appstoreservernotifications) for both environments. In a dedicated public handler, acknowledge Apple's POST only after `await iap.handleNotification({signedPayload})` verifies and records the event. |
+| Before checkout | Pass the current user's `await base44.payments.iap.getAccountToken()` to the bridge as `appAccountToken`. |
+| Completed, restored, or unfinished purchase | Return `await base44.payments.iap.fulfillPurchase({signedTransaction: jws})`. Call `finishTransaction` on the device only for a matching transaction ID with `fulfilled === true`. Retry unfinished deliveries on sign-in or relaunch. |
+| Before granting access | Call `await base44.payments.iap.getEntitlements()`. Check `unlocks` or match an active subscription's product ID. Apple determines current access, including grace and paid-through cancellation. Retry failed checks without extending access. |
+| Apple webhook | Configure [App Store Server Notifications V2](https://developer.apple.com/documentation/appstoreservernotifications) for both environments. In a dedicated public handler, acknowledge Apple's POST only after `await base44.payments.iap.handleNotification({signedPayload})` verifies and records the event. |
 
 The `credits` total counts each purchase once. Subtract server-recorded spending per user and
 environment. Never credit a second balance on acknowledgment. Refunds, including partial refunds,

@@ -41,6 +41,7 @@
     "build": "tsc && node scripts/build-iap.mjs",
     "test": "npm run test:types && vitest run",
     "test:types": "tsc --noEmit -p tsconfig.type-tests.json",
+    "test:package": "tsc --noEmit --strict --target es2022 --module nodenext tests/package/iap.types.mts && node --test tests/package/iap.test.mjs",
     "test:unit": "vitest run tests/unit",
     "test:e2e": "vitest run tests/e2e",
     "test:watch": "vitest",
@@ -55,7 +56,6 @@
     "create-docs:process": "node scripts/mintlify-post-processing/file-processing/file-processing.js"
   },
   "dependencies": {
-    "@apple/app-store-server-library": "3.1.0",
     "axios": "^1.20.0",
     "partysocket": "^0.0.23",
     "socket.io-client": "^4.8.3",

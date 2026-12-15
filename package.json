@@ -11,6 +11,7 @@
     "test": "npm test --workspaces"
   },
   "devDependencies": {
+    "@apple/app-store-server-library": "3.1.0",
     "@types/hast": "^3.0.4",
     "@types/node": "^25.0.1",
     "@types/unist": "^3.0.3",

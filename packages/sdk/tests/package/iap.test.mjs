@@ -4,21 +4,33 @@ import { generateKeyPairSync, verify } from "node:crypto";
 import test from "node:test";
 import { createClientFromRequest } from "@base44/sdk";
 import {
-  APPLE_PURCHASE_SCHEMAS, appAccountTokenFor, createAppleProductCatalog, createAppleSubscriptionService, createIapClient,
+  APPLE_PURCHASE_SCHEMAS, appAccountTokenFor, createAppleProductCatalog, createAppleSubscriptionService, withIap,
 } from "@base44/sdk/iap";
 import appleFetch from "../../scripts/iap-fetch.mjs";
 
-test("the built server entry exposes the Builder setup and purchase APIs", () => {
-  const base44 = createClientFromRequest(new Request("https://example.test", { headers: {
+test("withIap preserves web checkout and leaves the original client unchanged", () => {
+  const requestClient = createClientFromRequest(new Request("https://example.test", { headers: {
     "Base44-App-Id": "example", "Base44-Service-Authorization": "Bearer test",
   } }));
-  const iap = createIapClient({
-    base44, bundleId: "com.example.shop", appAppleId: 123456789, products: { credits: { type: "Consumable", credits: 10 } },
+  const base44 = withIap(requestClient, {
+    bundleId: "com.example.shop", appAppleId: 123456789, products: { credits: { type: "Consumable", credits: 10 } },
   });
-  assert.equal(typeof iap.fulfillPurchase, "function");
-  assert.equal(typeof iap.handleNotification, "function");
+  assert.equal("iap" in requestClient.payments, false);
+  assert.equal("iap" in base44.asServiceRole.payments, false);
+  assert.equal(base44.payments.listPurchases, requestClient.payments.listPurchases);
+  assert.equal(base44.payments.mountCheckout, requestClient.payments.mountCheckout);
+  assert.equal(base44.asServiceRole.payments.createCheckout, requestClient.asServiceRole.payments.createCheckout);
+  assert.equal(typeof base44.payments.iap.fulfillPurchase, "function");
+  assert.equal(typeof base44.payments.iap.handleNotification, "function");
   assert.equal(typeof createAppleProductCatalog, "function");
   assert.deepEqual(APPLE_PURCHASE_SCHEMAS.map(schema => schema.name), ["ApplePurchaseGrant", "ApplePurchaseEvent"]);
+});
+
+test("a request without a service token cannot enable IAP", () => {
+  const client = createClientFromRequest(new Request("https://example.test", { headers: { "Base44-App-Id": "example" } }));
+  assert.throws(() => withIap(client, {
+    bundleId: "com.example.shop", appAppleId: 123456789, products: { unlock: { type: "Non-Consumable" } },
+  }), /Service token/);
 });
 
 test("the public ESM import uses the native fetch transport for an authenticated App Store lookup", async (t) => {

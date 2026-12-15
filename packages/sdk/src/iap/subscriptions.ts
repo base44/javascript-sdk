@@ -1,7 +1,7 @@
 import type { AppStoreServerAPIClient } from "@apple/app-store-server-library";
 import { validate as isUuid } from "uuid";
-import { createAppleVerification, isRevoked, verifiedPurchase, type AppleVerification } from "./verifier.js";
-import type { AppleSubscriptionAccess, AppleSubscriptionConfig, AppleSubscriptionService, IapClientConfig } from "./types.js";
+import { isRevoked, type AppleVerification } from "./verifier.js";
+import type { AppleSubscriptionAccess, AppleSubscriptionService, IapConfig } from "./types.js";
 
 function denied(status: "billingRetry" | "expired" | "revoked" | "inactive", productId: string | null): AppleSubscriptionAccess {
   return { active: false, status, productId, accessUntil: null };
@@ -14,7 +14,7 @@ function through(status: "active" | "gracePeriod", productId: string, deadline: 
 
 /** @internal */
 export function subscriptionStatus(
-  apple: AppleVerification, products: ReadonlySet<string>, key: IapClientConfig["subscriptionKey"],
+  apple: AppleVerification, products: ReadonlySet<string>, key: IapConfig["subscriptionKey"],
 ): AppleSubscriptionService["getStatus"] {
   if (!key?.signingKey || !key.issuerId || !key.keyId) {
     throw new TypeError("Configure the App Store In-App Purchase key, issuer, and key ID.");
@@ -62,40 +62,5 @@ export function subscriptionStatus(
       }
       default: throw new Error("Unknown App Store subscription status.");
     }
-  };
-}
-
-/**
- * Creates a server-side service for verifying auto-renewable purchases and checking
- * current access with [Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses).
- * Keep the In-App Purchase signing key in your backend secrets. Use a separate service and store for Sandbox.
- *
- * @param config - Trusted app identity, allowed subscription products, and App Store Server API credentials.
- * @returns A service for verifying enrollment and retrieving current access for a stored subscription.
- * @throws {TypeError} When the identity, product catalog, or App Store credentials are missing.
- * @example
- * ```typescript
- * // Check a subscription in an authenticated backend function
- * import { appAccountTokenFor, createAppleSubscriptionService } from "@base44/sdk/iap";
- * const subscriptions = createAppleSubscriptionService({
- *   bundleId: "com.example.shop", environment: "Production", appAppleId: 123456789,
- *   productIds: ["shop.pro.monthly"], issuerId, keyId, signingKey,
- * });
- * const user = await base44.auth.me();
- * const access = await subscriptions.getStatus({ originalTransactionId, appAccountToken: appAccountTokenFor(user.id) });
- * ```
- */
-export function createAppleSubscriptionService(config: AppleSubscriptionConfig): AppleSubscriptionService {
-  const apple = createAppleVerification(config);
-  const products = new Set(config.productIds);
-  if (!products.size || [...products].some(id => !id)) throw new TypeError("Configure subscription products.");
-  return {
-    getStatus: subscriptionStatus(apple, products, config),
-    async verifyPurchase(input) {
-      const tx = await apple.accountTransaction(input);
-      const { transactionId, originalTransactionId, productId } = verifiedPurchase(tx, "Auto-Renewable Subscription");
-      if (!products.has(productId)) throw new Error("Unknown subscription product.");
-      return { transactionId, originalTransactionId, productId, environment: apple.environment };
-    },
   };
 }
