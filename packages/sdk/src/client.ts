@@ -33,7 +33,7 @@ import { createAnalyticsModule } from "./modules/analytics.js";
 import {
   createPaymentsModule,
   createServiceRolePaymentsModule,
-} from "./modules/payments/index.js";
+} from "./modules/payments.js";
 import {
   createActorsModule,
   createServiceRoleActorsModule,

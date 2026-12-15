@@ -7,7 +7,7 @@ import type { VoiceModule } from "./modules/voice.types.js";
 import type {
   PaymentsModule,
   ServiceRolePaymentsModule,
-} from "./modules/payments/types.js";
+} from "./modules/payments.types.js";
 import type {
   ConnectorsModule,
   UserConnectorsModule,

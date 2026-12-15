@@ -191,7 +191,7 @@ export type {
   RefundResult,
   CancelSubscriptionOptions,
   SubscriptionResult,
-} from "./modules/payments/types.js";
+} from "./modules/payments.types.js";
 
 export type {
   BrowserModule,
@@ -240,13 +240,7 @@ export type {
 // Expose the IAP types to the reference generator. The runtime is server-only.
 export type * from "./modules/payments/iap/types.js";
 export type {
-  APPLE_PURCHASE_SCHEMAS,
-  appAccountTokenFor,
-  createAppleProductCatalog,
-  createApplePurchaseVerifier,
-  createAppleSubscriptionService,
-  withIap,
-  AppleProductCatalog,
-  AppleProductCatalogConfig,
-  AppleSubscriptionPeriod,
+  withIap, APPLE_PURCHASE_SCHEMAS, appAccountTokenFor,
+  createApplePurchaseVerifier, createAppleSubscriptionService, createAppleProductCatalog,
+  AppleProductCatalog, AppleProductCatalogConfig, AppleSubscriptionPeriod,
 } from "./modules/payments/iap/index.js";

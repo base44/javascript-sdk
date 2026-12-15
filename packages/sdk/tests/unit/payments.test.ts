@@ -6,7 +6,7 @@ import type {
   PayPalEmbeddedCheckout,
   StripeEmbeddedCheckout,
   WixEmbeddedCheckout,
-} from "../../src/modules/payments/types.ts";
+} from "../../src/modules/payments.types.ts";
 
 describe("Payments module", () => {
   const appId = "test-app-id";
@@ -239,14 +239,14 @@ class FakeElement {
 
 describe("mountCheckout", () => {
   // Fresh module state per test, since script loads and Stripe mounts are page-wide.
-  let mountCheckout: typeof import("../../src/modules/payments/checkout.ts").mountCheckout;
+  let mountCheckout: typeof import("../../src/modules/payments-checkout.ts").mountCheckout;
   let container: FakeElement;
   let loadScript: ReturnType<typeof vi.fn>;
   let completeCheckout: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     vi.resetModules();
-    ({ mountCheckout } = await import("../../src/modules/payments/checkout.ts"));
+    ({ mountCheckout } = await import("../../src/modules/payments-checkout.ts"));
     container = new FakeElement("div");
     vi.stubGlobal("document", {
       createElement: (tag: string) => new FakeElement(tag),
@@ -1149,7 +1149,7 @@ describe("loadScript", () => {
 
   test("adds one async script per URL and retries after a failure", async () => {
     vi.resetModules();
-    const { loadScript } = await import("../../src/modules/payments/checkout.ts");
+    const { loadScript } = await import("../../src/modules/payments-checkout.ts");
     const scripts: any[] = [];
     vi.stubGlobal("document", {
       createElement: () => ({ remove: vi.fn() }),
