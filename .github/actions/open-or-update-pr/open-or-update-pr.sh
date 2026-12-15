@@ -94,7 +94,9 @@ if [ -n "$pr_number" ]; then
   out operation updated
   out url "$(gh pr view "$pr_number" --json url --jq .url)"
 else
-  url="$(gh pr create --head "$BRANCH" --base "$BASE" --title "$TITLE" --body-file "$BODY_PATH")"
+  draft_args=()
+  [ "${DRAFT:-false}" = true ] && draft_args=(--draft)
+  url="$(gh pr create --head "$BRANCH" --base "$BASE" --title "$TITLE" --body-file "$BODY_PATH" ${draft_args[@]+"${draft_args[@]}"})"
   [ ${#label_args[@]} -gt 0 ] && gh pr edit "$url" ${label_args[@]+"${label_args[@]}"} >/dev/null
   # Separate from create, so a reviewer GitHub refuses doesn't fail a run whose PR is already open.
   if [ -n "$REVIEWERS" ]; then

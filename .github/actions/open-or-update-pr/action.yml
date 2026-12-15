@@ -45,6 +45,10 @@ inputs:
     description: Comma-separated GitHub users asked to review the pull request when it's opened
     required: false
     default: ""
+  draft:
+    description: "true opens the pull request as a draft (an existing one keeps its state)"
+    required: false
+    default: "false"
 
 outputs:
   operation:
@@ -71,4 +75,5 @@ runs:
         COMMIT_MESSAGE: ${{ inputs.commit-message }}
         LABELS: ${{ inputs.labels }}
         REVIEWERS: ${{ inputs.reviewers }}
+        DRAFT: ${{ inputs.draft }}
       run: bash "$GITHUB_ACTION_PATH/open-or-update-pr.sh"
