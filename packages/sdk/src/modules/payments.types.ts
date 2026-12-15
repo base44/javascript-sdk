@@ -86,6 +86,9 @@ export interface CheckoutAttribution {
   /**
    * Your app's ID for the order, 1 to 64 characters with no spaces. Send the same value as the `transaction_id` of
    * your Google Ads purchase tag, so Google counts the sale once. The platform reports nothing to Google Ads without it.
+   *
+   * Save this ID on the order record and have the purchase tag read it from there. Keep the tag itself: the
+   * platform's report doesn't replace it, and a tag that sends a different ID counts every sale twice.
    */
   order_id?: string;
   /** Buyer's Google `ad_user_data` consent. The platform reports nothing to Google Ads when it's `'denied'`. */
@@ -188,6 +191,34 @@ export interface CreateCheckoutParams {
   /**
    * Ad-click match keys for the buyer, kept with the checkout and sent with the purchase the platform reports to Meta and Google Ads.
    * Call `createCheckout` from a backend function and pass the values the browser sent you.
+   *
+   * Read the values in the browser with the functions the platform adds to the app's pages:
+   * - Meta: `window.__b44MetaCtx?.()` returns the visitor's `_fbp` and `_fbc` cookies as `fbp` and `fbc`, on apps with
+   *   Meta enrolled. Pass only those two keys.
+   * - Google Ads: `window.__b44GadsCtx?.()` returns the visitor's `gclid`, `gbraid` or `wbraid` and their `ad_user_data`
+   *   consent, on apps whose Google Ads the platform manages. Pass those keys with an `order_id`.
+   *
+   * Both return `{}` when there's nothing to send, and the `?.` keeps the call safe on a page without them. Send the
+   * objects to your backend function with the order.
+   *
+   * @example
+   * ```typescript
+   * // Browser: send the ad clicks with the order
+   * await base44.functions.invoke('create-checkout', {
+   *   orderId,
+   *   meta: window.__b44MetaCtx?.() || {},
+   *   googleAds: window.__b44GadsCtx?.() || {},
+   * });
+   *
+   * // Backend function: pass only the expected keys, and the order's own ID
+   * const { fbp, fbc } = meta ?? {};
+   * const { gclid, gbraid, wbraid, ad_user_data } = googleAds ?? {};
+   * const checkout = await base44.asServiceRole.payments.createCheckout({
+   *   items,
+   *   success_path: '/thank-you',
+   *   attribution: { fbp, fbc, gclid, gbraid, wbraid, ad_user_data, order_id: order.id },
+   * });
+   * ```
    */
   attribution?: CheckoutAttribution;
 }

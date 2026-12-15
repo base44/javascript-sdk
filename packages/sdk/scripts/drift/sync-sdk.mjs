@@ -120,9 +120,10 @@ const CHECKS = {
   models: {
     file: "integrations.types.ts",
     run: (ts, src) => syncModels(ts, src.offered),
-    summary: ({ added, retired }) => [
+    summary: ({ added, retired }, src) => [
       added.length ? `**Added to the \`InvokeLLMParams.model\` union:** ${added.map(code).join(", ")}` : null,
       "The `Options:` line now lists exactly the models apper offers.",
+      previewNote(added, src.preview),
       retired.length ? `**No longer offered by apper, kept in the union** so existing code keeps compiling: ${retired.map(code).join(", ")}. Removing them is a breaking change for a person to decide.` : null,
     ],
   },
@@ -144,6 +145,14 @@ const CHECKS = {
     ],
   },
 };
+
+/** The added models that are still launch previews, for a person to confirm before merging. */
+export function previewNote(added, preview = []) {
+  const open = added.filter((m) => preview.includes(m));
+  return open.length
+    ? `**Launch previews, confirm before merging:** ${open.map(code).join(", ")} ${open.length === 1 ? "is" : "are"} still open per app owner under a launch flag. Merge only once the flag is released to everyone, because the next SDK release offers ${open.length === 1 ? "this model" : "these models"} to every app.`
+    : null;
+}
 
 function code(v) {
   return `\`${v}\``;

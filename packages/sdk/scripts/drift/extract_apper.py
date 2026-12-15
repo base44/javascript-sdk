@@ -5,6 +5,9 @@ never imported or run), and print them as JSON for sync-sdk.mjs.
   models       InvokeLLM model presets apper offers: the RuntimeModel enum minus
                _LEGACY_RUNTIME_MODELS and "automatic", in enum order. Launch previews
                (_LAUNCH_PREVIEW_RUNTIME_MODELS) count as offered: the docs list them.
+               They're also listed under "preview", because each one is open per app
+               owner under a launch flag this check can't read, so a person confirms
+               the flag is released to everyone before the PR merges.
   tool-status  values of the status Literal on apper's ToolCall model
   connectors   connectors in the seed catalog that aren't behind a feature flag or in beta
 
@@ -41,11 +44,13 @@ def module(apper: pathlib.Path, rel: str) -> tuple[str, ast.Module]:
         raise SystemExit(f"Can't parse {rel}") from None
 
 
-def assigned(tree: ast.Module, name: str) -> ast.expr:
+def assigned(tree: ast.Module, name: str, required: bool = True) -> ast.expr | None:
     for node in tree.body:
         target = node.target if isinstance(node, ast.AnnAssign) else node.targets[0] if isinstance(node, ast.Assign) else None
         if isinstance(target, ast.Name) and target.id == name:
             return node.value
+    if not required:
+        return None
     raise SystemExit(f"No module-level {name}")
 
 
@@ -64,7 +69,13 @@ def models(apper: pathlib.Path) -> dict:
     unknown = legacy - members.keys()
     if unknown:
         raise SystemExit(f"_LEGACY_RUNTIME_MODELS names members RuntimeModel doesn't have: {sorted(unknown)}")
-    return {"offered": [v for k, v in members.items() if k not in legacy and v != "automatic"]}
+    offered = [v for k, v in members.items() if k not in legacy and v != "automatic"]
+    # Optional: with no launch previews, apper may drop the set.
+    preview_node = assigned(tree, "_LAUNCH_PREVIEW_RUNTIME_MODELS", required=False)
+    preview = {e.attr for e in preview_node.args[0].elts} if preview_node is not None else set()
+    if preview - members.keys():
+        raise SystemExit(f"_LAUNCH_PREVIEW_RUNTIME_MODELS names members RuntimeModel doesn't have: {sorted(preview - members.keys())}")
+    return {"offered": offered, "preview": [members[k] for k in members if k in preview and members[k] in offered]}
 
 
 def tool_status(apper: pathlib.Path) -> dict:

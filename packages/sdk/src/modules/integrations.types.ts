@@ -48,9 +48,9 @@ export interface InvokeLLMParams {
   prompt: string;
   /** Optionally specify a model to override the app-level model setting for this specific call.
    *
-   * Options: `"gemini_3_8_flash"`, `"gpt_6_luna"`, `"claude-sonnet-5"`, `"claude_opus_5_5"`, `"gpt_6_sol"`, `"gpt_6_astra"`, `"claude_fable_5_1"`, `"glm_5_2"`, `"claude_fable_5_2"`, `"gpt_6_2_sol"`, `"gpt_6_2_astra"`, `"gemini_3_1_pro"`, `"gpt_5_4"`, `"claude_sonnet_4_6"`, `"claude_opus_4_6"`, `"claude_opus_4_7"`, `"claude_opus_4_8"`, `"claude_opus_5"`, `"gpt_5_6_terra"`, `"gpt_5_6_sol"`, `"gpt_5_6_luna"`
+   * Options: `"gemini_3_8_flash"`, `"gpt_6_luna"`, `"claude-sonnet-5"`, `"claude_opus_5_5"`, `"gpt_6_sol"`, `"gpt_6_astra"`, `"claude_fable_5_1"`, `"glm_5_2"`, `"claude_fable_5_2"`, `"gpt_6_2_sol"`, `"gpt_6_2_astra"`, `"gpt_6_3_astra"`
    */
-  model?: 'gemini_3_8_flash' | 'gpt_6_luna' | 'claude-sonnet-5' | 'claude_opus_5_5' | 'gpt_6_sol' | 'gpt_6_astra' | 'claude_fable_5_1' | 'glm_5_2' | 'claude_fable_5_2' | 'gpt_6_2_sol' | 'gpt_6_2_astra' | 'gemini_3_1_pro' | 'gpt_5_4' | 'claude_sonnet_4_6' | 'claude_opus_4_6' | 'claude_opus_4_7' | 'claude_opus_4_8' | 'claude_opus_5' | 'gpt_5_6_terra' | 'gpt_5_6_sol' | 'gpt_5_6_luna';
+  model?: 'gemini_3_8_flash' | 'gpt_6_luna' | 'claude-sonnet-5' | 'claude_opus_5_5' | 'gpt_6_sol' | 'gpt_6_astra' | 'claude_fable_5_1' | 'glm_5_2' | 'claude_fable_5_2' | 'gpt_6_2_sol' | 'gpt_6_2_astra' | 'gpt_6_3_astra' | 'gemini_3_1_pro' | 'gpt_5_4' | 'claude_sonnet_4_6' | 'claude_opus_4_6' | 'claude_opus_4_7' | 'claude_opus_4_8' | 'claude_opus_5' | 'gpt_5_6_terra' | 'gpt_5_6_sol' | 'gpt_5_6_luna';
   /** If set to `true`, the LLM will use Google Search, Maps, and News to gather real-time context before answering.
    * @default false
    */
@@ -176,6 +176,49 @@ export interface CreateFileSignedUrlParams {
 export interface CreateFileSignedUrlResult {
   /** Temporary signed URL to access the private file. */
   signed_url: string;
+}
+
+/**
+ * Parameters for the SetFilesVisibility function.
+ */
+export interface SetFilesVisibilityParams {
+  /** URLs of the app's public files to change, as [`UploadFile()`](#uploadfile) returned them. Send between `1` and `20` URLs. */
+  file_urls: string[];
+  /** The visibility to set. Only `'private'` is supported. */
+  visibility: "private";
+}
+
+/**
+ * The outcome for one file sent to SetFilesVisibility.
+ */
+export interface SetFilesVisibilityFileResult {
+  /** The URL you sent for this file. */
+  file_url: string;
+  /** URI of the file in private storage, used to create a signed URL with [`CreateFileSignedUrl()`](#createfilesignedurl). `null` when the file couldn't be moved. */
+  file_uri: string | null;
+  /** Why the file couldn't be moved, or `null` when it was. */
+  error: SetFilesVisibilityError | null;
+}
+
+/**
+ * Why SetFilesVisibility couldn't move a file.
+ */
+export interface SetFilesVisibilityError {
+  /**
+   * What went wrong:
+   *
+   * - `unsupported_file`: The URL isn't a public file that this app stores with Base44.
+   * - `file_too_large`: The file is over 40 MB, so it can't be moved. Upload it again with [`UploadPrivateFile()`](#uploadprivatefile) instead.
+   * - `move_failed`: File storage couldn't move the file. Send the same URL again.
+   */
+  code: "unsupported_file" | "file_too_large" | "move_failed";
+  /** A readable explanation of the error. Branch on `code`, not on this text. */
+  message: string;
+}
+
+export interface SetFilesVisibilityResult {
+  /** One result per URL you sent, in the same order. */
+  results: SetFilesVisibilityFileResult[];
 }
 
 /**
@@ -437,6 +480,44 @@ export interface CoreIntegrations {
   CreateFileSignedUrl(
     params: CreateFileSignedUrlParams,
   ): Promise<CreateFileSignedUrlResult>;
+
+  /**
+   * Makes up to 20 of the app's public files private in one call.
+   *
+   * Use this when your app stored files with {@linkcode UploadFile | UploadFile()} that should not be public, such as documents your app users uploaded. Each file moves to private storage and its public copy is deleted, so its old URL stops working. Use the `file_uri` returned for each file with {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()} to give access to it. Records that still hold the old URL aren't updated, so save the new `file_uri` in their place.
+   *
+   * Each file gets its own result. A file that can't be moved doesn't stop the others, and its result has an `error` instead of a `file_uri`. Calling again with a URL that was already moved is safe.
+   *
+   * Requires service role authentication. Call it on `base44.asServiceRole.integrations.Core` from a backend function.
+   *
+   * @param params - Parameters for changing the files' visibility.
+   * @returns Promise resolving to an object with one result per file, in the order you sent them. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws).
+   * @throws `service_role_required`: The client isn't using service role authentication.
+   * @throws `qa_not_checked`: The call came from a Tester QA check, which doesn't make files private.
+   *
+   * @example
+   * ```typescript
+   * // Make public uploads private and save their new URIs
+   * const { results } = await base44.asServiceRole.integrations.Core.SetFilesVisibility({
+   *   file_urls: documents.map((doc) => doc.file_url),
+   *   visibility: "private",
+   * });
+   *
+   * for (const [i, result] of results.entries()) {
+   *   if (result.error) {
+   *     console.error(`Couldn't move ${result.file_url}: ${result.error.message}`);
+   *     continue;
+   *   }
+   *   await base44.asServiceRole.entities.Document.update(documents[i].id, {
+   *     file_url: null,
+   *     file_uri: result.file_uri,
+   *   });
+   * }
+   * ```
+   */
+  SetFilesVisibility(
+    params: SetFilesVisibilityParams,
+  ): Promise<SetFilesVisibilityResult>;
 }
 
 /**
