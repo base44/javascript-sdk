@@ -4,13 +4,15 @@
  * an SDK change) to the published pages in a mintlify-docs checkout: English and
  * every locale mirror. Modified pages only; added or removed pages need the full
  * pipeline (docs.json nav), so they are refused, as is a patch that does not
- * apply cleanly.
+ * apply cleanly. A copy whose changed pages already match the generated pages
+ * exactly (as when they were published by hand with `create-docs-local`) is left
+ * alone; when every copy matches, there is nothing to publish.
  *
  * Usage:
  *   node packages/sdk/scripts/drift/scoped-docs-patch.mjs --base <content-dir> --head <content-dir> \
  *     --target <mintlify-docs root> [--apply] [--summary <path>]
  *
- * Exit codes: 0 applied or nothing to apply, 1 validation/apply failure.
+ * Exit codes: 0 applied, nothing to apply, or already published; 1 validation/apply failure.
  * When GITHUB_OUTPUT is set, emits `changed` and `files`.
  */
 
@@ -135,10 +137,27 @@ function main() {
   writeFileSync(patchPath, relPatch);
 
   const prefixes = localePrefixes(opts.target);
-  const failures = [];
+  const label = (prefix) => (prefix ? `\`${prefix.slice(0, -1)}\`` : "English");
+  // Exact match only: a patch check can match the new lines somewhere else on the page.
+  const matchesHead = (prefix, page) => {
+    const published = join(opts.target, `${prefix}${SDK_DOCS_PATH}`, page);
+    return existsSync(published) && readFileSync(published, "utf8") === readFileSync(join(work, "head", page), "utf8");
+  };
+  const pending = [], published = [], failures = [];
   for (const prefix of prefixes) {
+    const matching = entries.filter((e) => matchesHead(prefix, e.path)).length;
+    if (matching === entries.length) {
+      published.push(prefix);
+      continue;
+    }
+    // Patching the pages that already match could change a repeated block a second time.
+    if (matching > 0) {
+      failures.push(`${prefix || "(en)"}: ${matching} of the ${entries.length} pages already match the generated page, the others don't`);
+      continue;
+    }
     try {
       git(["apply", "--check", "-p2", `--directory=${prefix}${SDK_DOCS_PATH}`, patchPath], { cwd: opts.target });
+      pending.push(prefix);
     } catch (err) {
       failures.push(`${prefix || "(en)"}: ${err.message.split("\n").slice(1).join(" ").trim()}`);
     }
@@ -146,20 +165,27 @@ function main() {
   if (failures.length > 0) {
     throw new PatchError(
       "The change does not apply cleanly to the published docs. The published page probably has " +
-        "unpublished drift in the same lines. Regenerate with `npm run create-docs-local` and open that PR by hand.\n  " +
+        "unpublished drift in the same lines, or some of this change's pages were published by hand and others weren't. " +
+        "Regenerate with `npm run create-docs-local` and open that PR by hand.\n  " +
         failures.join("\n  "),
     );
   }
 
+  if (pending.length === 0) {
+    emit({ changed: "false", files: "" });
+    finish(`The published pages already match this change (${prefixes.map(label).join(", ")}), so there is nothing to publish.\n`);
+    return 0;
+  }
+
   if (opts.apply) {
-    for (const prefix of prefixes) {
+    for (const prefix of pending) {
       git(["apply", "-p2", `--directory=${prefix}${SDK_DOCS_PATH}`, patchPath], { cwd: opts.target });
     }
     const touched = git(["status", "--porcelain", "--", SDK_DOCS_PATH, `*/${SDK_DOCS_PATH}/*`], { cwd: opts.target })
       .split("\n").filter(Boolean).length;
-    const expected = entries.length * prefixes.length;
+    const expected = entries.length * pending.length;
     if (touched !== expected) {
-      throw new PatchError(`Expected ${expected} modified files after applying (${entries.length} page(s) x ${prefixes.length} locale dirs), found ${touched}`);
+      throw new PatchError(`Expected ${expected} modified files after applying (${entries.length} page(s) x ${pending.length} locale dirs), found ${touched}`);
     }
   }
 
@@ -167,9 +193,10 @@ function main() {
   summaryLines.push(`**Pages changed (${entries.length}):**`);
   for (const e of entries) summaryLines.push(`- \`${SDK_DOCS_PATH}/${e.path}\``);
   summaryLines.push("");
-  summaryLines.push(`Applied to the English pages and ${prefixes.length - 1} locale mirrors (${prefixes.slice(1).map((p) => `\`${p.slice(0, -1)}\``).join(", ")}). Only the lines this SDK change produced are included; other unpublished reference drift is left alone.`);
+  summaryLines.push(`Applied to ${pending.map(label).join(", ")}. Only the lines this SDK change produced are included; other unpublished reference drift is left alone.`);
+  if (published.length > 0) summaryLines.push("", `Already on the published pages, so left alone: ${published.map(label).join(", ")}.`);
   summaryLines.push("");
-  summaryLines.push("<details><summary>Change applied to each copy</summary>");
+  summaryLines.push(`<details><summary>Change applied to ${pending.length === prefixes.length ? "each copy" : "each of those copies"}</summary>`);
   summaryLines.push("");
   summaryLines.push("~~~~diff");
   summaryLines.push(relPatch.length > MAX_PATCH_IN_SUMMARY ? relPatch.slice(0, MAX_PATCH_IN_SUMMARY) + "\n... (truncated)" : relPatch.trimEnd());
