@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { syncModels, syncToolStatus, syncConnectors, SyncError } from "../../../scripts/drift/sync-sdk.mjs";
+import { syncModels, syncToolStatus, syncConnectors, previewNote, SyncError } from "../../../scripts/drift/sync-sdk.mjs";
 
 const EXTRACT = fileURLToPath(new URL("../../../scripts/drift/extract_apper.py", import.meta.url));
 
@@ -50,6 +50,18 @@ describe("syncModels", () => {
   test("refuses values that would break the TS literal and suspiciously short lists", () => {
     expect(() => syncModels(INTEGRATIONS, ["a", "b", "bad'quote"])).toThrow(SyncError);
     expect(() => syncModels(INTEGRATIONS, ["a"])).toThrow(SyncError);
+  });
+});
+
+describe("previewNote", () => {
+  test("names only the added models that are launch previews", () => {
+    expect(previewNote(["a", "b"], ["b", "c"])).toContain("`b` is still open per app owner under a launch flag");
+    expect(previewNote(["a", "b"], ["b", "c"])).not.toContain("`a`");
+  });
+
+  test("is empty when no added model is a launch preview, or the extract has no preview list", () => {
+    expect(previewNote(["a"], ["b"])).toBeNull();
+    expect(previewNote(["a"])).toBeNull();
   });
 });
 
@@ -103,7 +115,22 @@ describe("extract_apper.py", () => {
         "_LEGACY_RUNTIME_MODELS: frozenset[RuntimeModel] = frozenset({RuntimeModel.OLD})",
       ].join("\n"),
     });
-    expect(extract(root, "models")).toEqual({ offered: ["new_model"] });
+    expect(extract(root, "models")).toEqual({ offered: ["new_model"], preview: [] });
+  });
+
+  test("launch previews are offered and also listed under preview", () => {
+    const root = apper({
+      "backend/app/integrations/core/runtime_model_config.py": [
+        "class RuntimeModel(str, Enum):",
+        '    AUTOMATIC = "automatic"',
+        '    NEW = "new_model"',
+        '    PREVIEW = "preview_model"',
+        '    OLD = "old_model"',
+        "_LEGACY_RUNTIME_MODELS: frozenset[RuntimeModel] = frozenset({RuntimeModel.OLD})",
+        "_LAUNCH_PREVIEW_RUNTIME_MODELS: frozenset[RuntimeModel] = frozenset({RuntimeModel.PREVIEW})",
+      ].join("\n"),
+    });
+    expect(extract(root, "models")).toEqual({ offered: ["new_model", "preview_model"], preview: ["preview_model"] });
   });
 
   test("tool statuses come from the Literal inside Annotated", () => {

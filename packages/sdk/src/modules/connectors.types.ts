@@ -175,7 +175,12 @@ export interface ConnectorProxyRawResponse {
  *
  * ## Available connectors
  *
- * The connectors below can be used as shared connectors or as app user connectors. For a shared platform connector, pass the integration type string to {@linkcode getConnection | getConnection()}. For a connector you register in Workspace Settings with your own OAuth app, use the connector ID with {@linkcode getWorkspaceConnection | getWorkspaceConnection()} for a shared token, or with {@linkcode getCurrentAppUserConnection | getCurrentAppUserConnection()} for a per-user token.
+ * Most connectors below can be used as shared connectors or as app user connectors. For a shared token, pass the integration type string to {@linkcode getConnection | getConnection()}. For a per-user token, register the connector in Workspace Settings with your own OAuth app and pass its connector ID to {@linkcode getCurrentAppUserConnection | getCurrentAppUserConnection()}.
+ *
+ * A few connectors support only some of these:
+ *
+ * - **Facebook Pages, QuickBooks, and Square:** Shared platform connectors only. Retrieve them with {@linkcode getConnection | getConnection()}. You can't register them in Workspace Settings or use them as app user connectors.
+ * - **Databricks and Snowflake:** Only with your own OAuth app, registered in Workspace Settings. Pass the connector ID to {@linkcode getWorkspaceConnection | getWorkspaceConnection()} for a shared token, or to {@linkcode getCurrentAppUserConnection | getCurrentAppUserConnection()} for a per-user token. They aren't platform connectors, so {@linkcode getConnection | getConnection()} doesn't work with them.
  *
  * | Service | Type identifier |
  * |---|---|
@@ -188,6 +193,7 @@ export interface ConnectorProxyRawResponse {
  * | Databricks | `databricks` |
  * | Discord | `discord` |
  * | Dropbox | `dropbox` |
+ * | Facebook Pages | `facebook` |
  * | GitHub | `github` |
  * | GitLab | `gitlab` |
  * | Gmail | `gmail` |

@@ -97,6 +97,10 @@ export type {
   DeleteFileResult,
   ListFilesParams,
   ListFilesResult,
+  SetFilesVisibilityParams,
+  SetFilesVisibilityFileResult,
+  SetFilesVisibilityError,
+  SetFilesVisibilityResult,
 } from "./modules/integrations.types.js";
 
 export type {
@@ -162,6 +166,7 @@ export type {
   ServiceRolePaymentsModule,
   PaymentsErrorCode,
   PaymentsRecurringFrequency,
+  CheckoutBilling,
   CheckoutBuyer,
   CheckoutAttribution,
   CheckoutFreeTrial,
@@ -179,6 +184,7 @@ export type {
   PayPalCheckoutOnClick,
   PayPalEmbeddedCheckout,
   StripeEmbeddedCheckout,
+  WixEmbeddedCheckout,
   MountCheckoutOptions,
   ListPurchasesParams,
   ServiceRoleListPurchasesParams,
@@ -187,6 +193,7 @@ export type {
   PurchaseItem,
   PurchaseStatus,
   RefundParams,
+  Address,
   ShippingAddress,
   RefundResult,
   CancelSubscriptionOptions,
