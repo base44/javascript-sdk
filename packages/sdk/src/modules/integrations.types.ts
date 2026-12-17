@@ -534,12 +534,12 @@ export interface CoreIntegrations {
  *   base44.integrations.Core.FunctionName(params)
  *   ```
  *
- * - **Custom workspace integrations** (`custom`): Pre-configured external APIs set up by workspace administrators. Workspace integration calls are proxied through Base44's backend, so credentials are never exposed to the frontend. Access custom workspace integration methods using:
+ * - **Custom integrations** (`custom`): Pre-configured external APIs set up by workspace owners and admins. Custom integration calls are proxied through Base44's backend, so credentials are never exposed to the frontend. Access custom integration methods using:
  *   ```
  *   base44.integrations.custom.call(slug, operationId, params)
  *   ```
  *
- *   <Info>To call a custom workspace integration, it must be pre-configured by a workspace administrator who imports an OpenAPI specification. Learn more about [custom workspace integrations](/documentation/integrations/managing-workspace-integrations).</Info>
+ *   <Info>To call a custom integration, it must be pre-configured by a workspace owner or admin who imports an OpenAPI specification. Learn more about [custom integrations](/documentation/integrations/using-custom-integrations).</Info>
  *
  * ## Authentication Modes
  *
@@ -563,7 +563,7 @@ export type IntegrationsModule = {
   Core: CoreIntegrations;
 
   /**
-   * Workspace integrations module for calling pre-configured external APIs.
+   * Custom integrations module for calling pre-configured external APIs.
    *
    * @example
    * ```typescript
