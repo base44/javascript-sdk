@@ -1,3 +1,4 @@
+import type { AppConnectionsModule } from "./modules/app-connections.types.js";
 import type { EntitiesModule } from "./modules/entities.types.js";
 import type { IntegrationsModule } from "./modules/integrations.types.js";
 import type { AuthModule } from "./modules/auth.types.js";
@@ -246,6 +247,8 @@ export interface Base44Client {
     agents: AgentsModule;
     /** {@link AiGatewayModule | AI Gateway module} with the service-role token. */
     aiGateway: AiGatewayModule;
+    /** {@link AppConnectionsModule | App connections} for resources shared by another app. */
+    appConnections: AppConnectionsModule;
     /** {@link AppLogsModule | App logs module} with elevated permissions. */
     appLogs: AppLogsModule;
     /** {@link BrowserModule | Browser module} for remote browser sessions. */

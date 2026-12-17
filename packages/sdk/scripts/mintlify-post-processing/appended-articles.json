@@ -1,4 +1,5 @@
 {
+  "interfaces/AppConnectionsModule": ["interfaces/AppConnection"],
   "interfaces/ConnectorsModule": [
     "type-aliases/ConnectorIntegrationType",
     "interfaces/ConnectorIntegrationTypeRegistry",
