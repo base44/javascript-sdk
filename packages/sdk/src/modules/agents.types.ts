@@ -239,7 +239,7 @@ export interface AgentsModule {
    * Retrieves a single conversation using its unique identifier. To retrieve
    * all conversations, use {@linkcode getConversations | getConversations()}. To filter, sort, or paginate conversations, use {@linkcode listConversations | listConversations()}.
    *
-   * This function returns the complete stored conversation including full tool call results, even for large responses.
+   * Returns the conversation with its messages, including full tool call results. For a long conversation, `messages` holds only the most recent messages, up to a size limit, plus the first user message. Older messages stay stored but aren't returned. The response's `summary.message_count` still counts every stored message.
    *
    * @param conversationId - The unique identifier of the conversation.
    * @returns Promise resolving to the conversation, or undefined if not found.
@@ -354,7 +354,7 @@ export interface AgentsModule {
    * to clean up the connection.
    * 
    * <Note>
-   * When receiving messages through this function, tool call data is truncated for efficiency. The `arguments_string` is limited to 500 characters and `results` to 50 characters. The complete tool call data is always saved in storage and can be retrieved by calling {@linkcode getConversation | getConversation()} after the message completes.
+   * When receiving messages through this function, tool call data is truncated for efficiency. The `arguments_string` is limited to 500 characters and `results` to 50 characters. The complete tool call data is saved in storage, and {@linkcode getConversation | getConversation()} returns it after the message completes. In a long conversation, `getConversation()` returns only the most recent messages, so older messages and their tool call data aren't returned.
    * </Note>
    *
    * @param conversationId - The conversation ID to subscribe to.
