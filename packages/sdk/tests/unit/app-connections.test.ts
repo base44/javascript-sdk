@@ -17,7 +17,7 @@ test("connections are only exposed to backend functions", () => {
 test("create uses the caller service token and revocation affects the next request", async () => {
   const client = createClient({ appId, serverUrl, serviceToken: "caller" });
   const crm = client.asServiceRole.appConnections.forApp(provider);
-  const path = `/api/app-connections/${provider}/requests`;
+  const path = `/api/v1/app-connections/${provider}/requests`;
   const body = { action: "create", resource: "Lead", data: { name: "Alice" } };
   nock(serverUrl).matchHeader("X-App-Id", appId).matchHeader("Authorization", "Bearer caller")
     .post(path, body).reply(200, { result: { id: "new" } })

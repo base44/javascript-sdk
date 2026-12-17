@@ -11,7 +11,7 @@ export function createAppConnectionsModule(
       if (![appId, providerId].every(id => typeof id === "string" && /^[a-f0-9]{24}$/.test(id))) {
         throw new Error("App connections require a valid app ID.");
       }
-      const path = `/app-connections/${providerId}/requests`;
+      const path = `/v1/app-connections/${providerId}/requests`;
       const call = async <T>(body: object): Promise<T> => {
         const response = await client.post<unknown, { result: T }>(path, body);
         return response.result;
