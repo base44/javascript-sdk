@@ -1,3 +1,4 @@
+import { createAppConnectionsModule } from "./modules/app-connections.js";
 import { createAxiosClient } from "./utils/axios-client.js";
 import { createEntitiesModule } from "./modules/entities.js";
 import { createIntegrationsModule } from "./modules/integrations.js";
@@ -348,6 +349,7 @@ function buildClient(
     sso: createSsoModule(serviceRoleAxiosClient, appId),
     browser: createBrowserModule(serviceRoleAxiosClient),
     voice: createVoiceModule(serviceRoleAxiosClient, { functionsVersion }),
+    appConnections: createAppConnectionsModule(serviceRoleAxiosClient, appId),
     connectors: createConnectorsModule(serviceRoleAxiosClient, appId),
     functions: createFunctionsModule(serviceRoleFunctionsAxiosClient, appId, {
       getAuthHeaders: () => {
@@ -472,7 +474,7 @@ function buildClient(
     get asServiceRole() {
       if (!serviceToken) {
         throw new Error(
-          "Service token is required to use asServiceRole. Please provide a serviceToken when creating the client."
+          "Service token is required to use asServiceRole. Move this call to a backend function and use createClientFromRequest()."
         );
       }
       return serviceRoleModules;

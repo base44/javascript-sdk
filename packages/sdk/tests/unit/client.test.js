@@ -20,7 +20,7 @@ describe('Client Creation', () => {
     expect(config.requiresAuth).toBe(false);
     
     // Should throw error when accessing asServiceRole without service token
-    expect(() => client.asServiceRole).toThrow('Service token is required to use asServiceRole. Please provide a serviceToken when creating the client.');
+    expect(() => client.asServiceRole).toThrow('Service token is required to use asServiceRole. Move this call to a backend function and use createClientFromRequest().');
   });
   
   test('should create a client with custom options', () => {
@@ -198,7 +198,7 @@ describe('createClientFromRequest', () => {
     expect(client).toBeDefined();
     expect(client.auth).toBeDefined();
     // Should throw error when accessing asServiceRole without service token
-    expect(() => client.asServiceRole).toThrow('Service token is required to use asServiceRole. Please provide a serviceToken when creating the client.');
+    expect(() => client.asServiceRole).toThrow('Service token is required to use asServiceRole. Move this call to a backend function and use createClientFromRequest().');
   });
 
   test('should create client with only service token', () => {
