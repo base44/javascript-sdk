@@ -4,6 +4,29 @@
   "description": "JavaScript SDK for Base44 API",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "iap": ["dist/modules/payments/iap/index.d.ts"]
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./iap": {
+      "types": "./dist/modules/payments/iap/index.d.ts",
+      "default": "./dist/modules/payments/iap/index.cjs"
+    },
+    "./dist/*.js": "./dist/*.js",
+    "./dist/*.d.ts": "./dist/*.d.ts",
+    "./dist/*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./package.json": "./package.json",
+    "./*": "./*"
+  },
   "imports": {
     "#build-commit-source": {
       "module": "./dist/utils/build-commit-source.js",
@@ -15,9 +38,10 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/build-iap.mjs",
     "test": "npm run test:types && vitest run",
     "test:types": "tsc --noEmit -p tsconfig.type-tests.json",
+    "test:package": "tsc --noEmit --strict --target es2022 --module nodenext tests/package/iap.types.mts && node --test tests/package/iap.test.mjs",
     "test:unit": "vitest run tests/unit",
     "test:e2e": "vitest run tests/e2e",
     "test:watch": "vitest",

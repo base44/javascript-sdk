@@ -155,6 +155,7 @@ export type { SsoModule, SsoAccessTokenResponse } from "./modules/sso.types.js";
 
 export type {
   PaymentsModule,
+  PaymentsWithIap,
   ServiceRolePaymentsModule,
   PaymentsErrorCode,
   PaymentsRecurringFrequency,
@@ -235,3 +236,11 @@ export type {
   RemoveAccessTokenOptions,
   GetLoginUrlOptions,
 } from "./utils/auth-utils.types.js";
+
+// Expose the IAP types to the reference generator. The runtime is server-only.
+export type * from "./modules/payments/iap/types.js";
+export type {
+  withIap, APPLE_PURCHASE_SCHEMAS, appAccountTokenFor,
+  createApplePurchaseVerifier, createAppleSubscriptionService, createAppleProductCatalog,
+  AppleProductCatalog, AppleProductCatalogConfig, AppleSubscriptionPeriod,
+} from "./modules/payments/iap/index.js";
