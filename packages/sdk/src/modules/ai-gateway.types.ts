@@ -69,6 +69,8 @@ export interface AiGatewayModuleConfig {
  * Pass `'automatic'` to let Base44 choose one, or pin a specific model such
  * as `'claude_fable_5_2'`, `'gpt_6_2_sol'`, or `'gemini_3_8_flash'`.
  *
+ * Pass `reasoning_effort` in a chat completion request to set how much a reasoning model thinks before it answers. The values are `none`, `low`, `medium`, `high`, `xhigh` and `max`, and each model accepts only the ones it supports. Some models run `xhigh` and `max` as `high`. A value the model doesn't accept is rejected with an error that lists the values it does accept. Reasoning tokens count toward the request's credit cost, so a higher effort uses more credits.
+ *
  * ## Images
  *
  * The gateway also serves OpenAI's image endpoints, `/images/generations`
