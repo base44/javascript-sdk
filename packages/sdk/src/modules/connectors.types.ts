@@ -179,7 +179,7 @@ export interface ConnectorProxyRawResponse {
  *
  * A few connectors support only some of these:
  *
- * - **Facebook Pages, QuickBooks, and Square:** Shared platform connectors only. Retrieve them with {@linkcode getConnection | getConnection()}. You can't register them in Workspace Settings or use them as app user connectors.
+ * - **QuickBooks and Square:** Shared platform connectors only. Retrieve them with {@linkcode getConnection | getConnection()}. You can't register them in Workspace Settings or use them as app user connectors.
  * - **Databricks and Snowflake:** Only with your own OAuth app, registered in Workspace Settings. Pass the connector ID to {@linkcode getWorkspaceConnection | getWorkspaceConnection()} for a shared token, or to {@linkcode getCurrentAppUserConnection | getCurrentAppUserConnection()} for a per-user token. They aren't platform connectors, so {@linkcode getConnection | getConnection()} doesn't work with them.
  *
  * | Service | Type identifier |
@@ -193,7 +193,7 @@ export interface ConnectorProxyRawResponse {
  * | Databricks | `databricks` |
  * | Discord | `discord` |
  * | Dropbox | `dropbox` |
- * | Facebook Pages | `facebook` |
+ * | Facebook Pages | `facebook_pages` |
  * | GitHub | `github` |
  * | GitLab | `gitlab` |
  * | Gmail | `gmail` |
@@ -231,6 +231,8 @@ export interface ConnectorProxyRawResponse {
  * | Typeform | `typeform` |
  * | Wix | `wix` |
  * | Wrike | `wrike` |
+ *
+ * Facebook Pages connections that were set up under its earlier type identifier, `facebook`, keep using it.
  *
  * See the integration guides for more details:
  *
