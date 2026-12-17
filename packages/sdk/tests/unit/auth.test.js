@@ -812,6 +812,33 @@ describe('Auth Module', () => {
       // Verify all mocks were called
       expect(scope.isDone()).toBe(true);
     });
+
+    test('should stay authenticated with a token on network errors', async () => {
+      base44.auth.setToken('test-token', false);
+      scope.get(`/api/apps/${appId}/entities/User/me`)
+        .replyWithError('Network error');
+
+      expect(await base44.auth.isAuthenticated()).toBe(true);
+      expect(scope.isDone()).toBe(true);
+    });
+
+    test('should stay authenticated with a token on server errors', async () => {
+      base44.auth.setToken('test-token', false);
+      scope.get(`/api/apps/${appId}/entities/User/me`)
+        .reply(503, { detail: 'Service Unavailable' });
+
+      expect(await base44.auth.isAuthenticated()).toBe(true);
+      expect(scope.isDone()).toBe(true);
+    });
+
+    test('should return false with a token the server rejects', async () => {
+      base44.auth.setToken('test-token', false);
+      scope.get(`/api/apps/${appId}/entities/User/me`)
+        .reply(401, { detail: 'Unauthorized' });
+
+      expect(await base44.auth.isAuthenticated()).toBe(false);
+      expect(scope.isDone()).toBe(true);
+    });
   });
 
   describe('loginWithProvider()', () => {
