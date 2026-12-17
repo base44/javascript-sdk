@@ -243,7 +243,9 @@ export interface AuthModule {
   /**
    * Logs out the current user.
    *
-   * Removes the authentication token from local storage and Axios headers, then optionally redirects to a URL or reloads the page. Requires a browser environment and can't be used in the backend.
+   * Removes the authentication token from local storage and Axios headers, then opens Base44's sign-out page in the browser. Base44 ends this sign-in session on the server, so the token stops working, including any copies of it. The user's sign-ins on other devices stay active. Base44 then redirects to `redirectUrl`, or back to the current page if you don't pass one.
+   *
+   * Outside a browser, `logout()` only clears the token in the client. The session stays active on the server until the token expires.
    *
    * @param redirectUrl - Optional URL to redirect to after logout. Reloads the page if not provided.
    *
