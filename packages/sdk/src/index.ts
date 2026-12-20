@@ -199,6 +199,11 @@ export type {
 } from "./modules/browser.types.js";
 
 export type {
+  LiveSessionOptions,
+  LiveSessionsModule,
+} from "./modules/live-sessions.types.js";
+
+export type {
   VoiceModule,
   VoiceSession,
   VoiceSessionMessage,

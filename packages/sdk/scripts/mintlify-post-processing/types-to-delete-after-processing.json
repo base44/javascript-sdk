@@ -19,6 +19,7 @@
   "EntityUpsertOptions",
   "EntityUpsertResult",
   "ImportResult",
+  "LiveSessionOptions",
   "SortField",
   "UpdateManyResult",
   "VoiceSession",
