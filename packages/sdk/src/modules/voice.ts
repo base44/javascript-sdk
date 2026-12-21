@@ -5,6 +5,8 @@ import {
 } from "./live-sessions.js";
 import { VoiceModule } from "./voice.types.js";
 
+export type VoiceModuleConfig = LiveSessionsModuleConfig;
+
 /**
  * Creates the Voice module for the Base44 SDK, the earlier name of the
  * Live sessions module.
@@ -16,7 +18,7 @@ import { VoiceModule } from "./voice.types.js";
  */
 export function createVoiceModule(
   axios: AxiosInstance,
-  config: LiveSessionsModuleConfig = {}
+  config: VoiceModuleConfig = {}
 ): VoiceModule {
   const { create, end } = createLiveSessionsModule(axios, config);
   return { createSession: create, endSession: end };
