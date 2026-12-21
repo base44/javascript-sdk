@@ -101,8 +101,6 @@ export interface IapConfig {
   appAppleId: number;
   /** Product IDs and grants, including products still owned by existing customers. */
   products: Readonly<Record<string, AppleProduct>>;
-  /** Dedicated test and review app user IDs. These accounts use Sandbox exclusively. Defaults to none. */
-  sandboxUserIds?: readonly string[];
   /** App Store Connect In-App Purchase key. Required for auto-renewable products. */
   subscriptionKey?: Pick<AppleSubscriptionConfig, "issuerId" | "keyId" | "signingKey">;
 }
@@ -151,6 +149,7 @@ export interface IapModule {
   getAccountToken(): Promise<string>;
   /**
    * Verifies and records a signed purchase, restore, or renewal for the current user.
+   * The signed transaction determines whether the grant belongs to Sandbox or Production.
    * Repeating delivery returns an acknowledgment for the submitted transaction.
    * Use the entitlement result to decide access, including after a refund.
    * @param input - The signed transaction from the branded iOS bridge.
@@ -165,7 +164,8 @@ export interface IapModule {
   fulfillPurchase(input: { signedTransaction: string }): Promise<ApplePurchaseAcknowledgment>;
   /**
    * Reads purchased credits and unlocks, applies signed refunds, and refreshes subscriptions with Apple.
-   * @returns Promise resolving to the current user's access in their assigned environment.
+   * @param options - Select the environment on the server. Defaults to Production.
+   * @returns Promise resolving to the current user's access in the selected environment.
    * @throws When a read or verification fails. Retry without granting or extending access.
    * @example
    * ```typescript
@@ -174,7 +174,7 @@ export interface IapModule {
    * const pro = access.subscriptions.some(plan => plan.active && plan.productId === "shop.pro");
    * ```
    */
-  getEntitlements(): Promise<AppleEntitlements>;
+  getEntitlements(options?: { environment: AppleAppIdentity["environment"] }): Promise<AppleEntitlements>;
   /**
    * Verifies [App Store Server Notifications V2](https://developer.apple.com/documentation/appstoreservernotifications)
    * and records direct purchase refunds, reversals, and revocations. Other valid events need no write.

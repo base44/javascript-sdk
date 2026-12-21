@@ -1,7 +1,18 @@
 import type { JWSTransactionDecodedPayload, SignedDataVerifier } from "@apple/app-store-server-library";
+import { Buffer } from "node:buffer";
 import { validate as isUuid } from "uuid";
 import { appleTrust } from "./apple-roots.js";
 import type { AppleAppIdentity, AppleProduct, ApplePurchaseInput } from "./types.js";
+
+// The untrusted payload selects a verifier. Apple must sign the same environment before any write.
+/** @internal */
+export function appleEnvironmentHint(payload: string) {
+  if (typeof payload !== "string") throw new TypeError("Supply a signed Apple payload.");
+  const body = JSON.parse(Buffer.from(payload.split(".")[1], "base64url").toString("utf8"));
+  const environment = body?.environment ?? body?.data?.environment ?? body?.summary?.environment ?? body?.appData?.environment;
+  return environment === "Sandbox" || body?.externalPurchaseToken?.externalPurchaseId?.startsWith("SANDBOX")
+    ? "Sandbox" : "Production";
+}
 
 /** @internal */
 export function isRevoked(tx: JWSTransactionDecodedPayload): boolean {

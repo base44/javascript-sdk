@@ -11,6 +11,7 @@ const store = withIap(base44, {
 store.payments.iap.getAccountToken() satisfies Promise<string>;
 store.payments.iap.fulfillPurchase({ signedTransaction: "signed" });
 store.payments.iap.getEntitlements();
+store.payments.iap.getEntitlements({ environment: "Sandbox" });
 store.payments.iap.handleNotification({ signedPayload: "notification" });
 store.payments.listPurchases();
 store.asServiceRole.payments.listPurchases();

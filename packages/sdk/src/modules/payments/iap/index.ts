@@ -2,10 +2,10 @@ import type { Base44Client } from "../../../client.types.js";
 import type { PaymentsWithIap } from "../../payments.types.js";
 import { appAccountTokenFor } from "./apple.js";
 import { purchaseLedger } from "./ledger.js";
-import { notificationEnvironment, verifyNotification } from "./notifications.js";
+import { verifyNotification } from "./notifications.js";
 import { subscriptionStatus } from "./subscriptions.js";
 import type { AppleAppIdentity, IapConfig, IapModule } from "./types.js";
-import { createAppleVerification, verifiedPurchase } from "./verifier.js";
+import { appleEnvironmentHint, createAppleVerification, verifiedPurchase } from "./verifier.js";
 
 export type * from "./types.js";
 export { appAccountTokenFor, createApplePurchaseVerifier, createAppleSubscriptionService } from "./apple.js";
@@ -40,7 +40,7 @@ export const APPLE_PURCHASE_SCHEMAS = [
  * Keep product settings and credentials on the server.
  *
  * @param base44 - The current request's Base44 client with service role access.
- * @param config - App identity, products, Sandbox users, and any subscription key.
+ * @param config - App identity, products, and the In-App Purchase key for subscriptions.
  * @returns A new client with `base44.payments.iap`. The original client is unchanged.
  * @throws {Error} When the client lacks service role access.
  * @throws {TypeError} When the app, products, or subscription credentials are missing or invalid.
@@ -60,9 +60,9 @@ export const APPLE_PURCHASE_SCHEMAS = [
  */
 export function withIap(base44: Base44Client, config: IapConfig): Base44Client & { payments: PaymentsWithIap } {
   const { asServiceRole, ...client } = base44;
-  const { bundleId, appAppleId, subscriptionKey, sandboxUserIds = [] } = config;
+  const { bundleId, appAppleId, subscriptionKey } = config;
   const products = new Map(Object.entries(config.products));
-  if (!products.size || !Array.isArray(sandboxUserIds)) throw new TypeError("Configure products and a sandbox user list.");
+  if (!products.size) throw new TypeError("Configure at least one product.");
   const plans = new Set<string>();
   for (const [id, product] of products) {
     if (!id) throw new TypeError("A product ID is required.");
@@ -90,9 +90,7 @@ export function withIap(base44: Base44Client, config: IapConfig): Base44Client &
 
   async function currentAccount() {
     const { id } = await client.auth.me();
-    const appAccountToken = appAccountTokenFor(id);
-    const store = sandboxUserIds.includes(id) ? stores.Sandbox : stores.Production;
-    return { appUserId: id, appAccountToken, store };
+    return { appUserId: id, appAccountToken: appAccountTokenFor(id) };
   }
 
   const iap: IapModule = {
@@ -101,8 +99,8 @@ export function withIap(base44: Base44Client, config: IapConfig): Base44Client &
     },
 
     async fulfillPurchase({ signedTransaction }) {
-      const { appUserId, appAccountToken, store } = await currentAccount();
-      const { apple, ledger } = store;
+      const { appUserId, appAccountToken } = await currentAccount();
+      const { apple, ledger } = stores[appleEnvironmentHint(signedTransaction)];
       const tx = await apple.accountTransaction({ signedTransaction, appAccountToken });
       const product = products.get(tx.productId ?? "");
       if (!product) throw new Error("Unknown Apple product.");
@@ -113,8 +111,10 @@ export function withIap(base44: Base44Client, config: IapConfig): Base44Client &
       return { fulfilled: true, transactionId: purchase.transactionId, environment: apple.environment };
     },
 
-    async getEntitlements() {
-      const { appUserId, appAccountToken, store } = await currentAccount();
+    async getEntitlements({ environment } = { environment: "Production" }) {
+      if (environment !== "Production" && environment !== "Sandbox") throw new TypeError("Invalid Apple environment.");
+      const { appUserId, appAccountToken } = await currentAccount();
+      const store = stores[environment];
       const { credits, unlocks, subscriptionIds } = await store.ledger.read(appUserId);
       const subscriptions = [];
       // A refund of a previous period must not revoke a later paid renewal.
@@ -122,11 +122,11 @@ export function withIap(base44: Base44Client, config: IapConfig): Base44Client &
         if (!store.getStatus) throw new Error("Configure Apple subscription products and credentials for existing plans.");
         subscriptions.push(await store.getStatus({ originalTransactionId, appAccountToken }));
       }
-      return { environment: store.apple.environment, credits, unlocks, subscriptions };
+      return { environment, credits, unlocks, subscriptions };
     },
 
     async handleNotification({ signedPayload }) {
-      const store = stores[notificationEnvironment(signedPayload)];
+      const store = stores[appleEnvironmentHint(signedPayload)];
       const event = await verifyNotification(store.apple, signedPayload);
       if (event) await store.ledger.record(event);
     },

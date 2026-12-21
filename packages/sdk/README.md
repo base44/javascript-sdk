@@ -48,8 +48,8 @@ Configure direct purchases with Family Sharing off.
 2. Save each definition from `APPLE_PURCHASE_SCHEMAS` as `base44/entities/<name>.jsonc`.
    Deploy both entities with service-only access before accepting payments.
 3. Create a client per request with server-defined products. Keep retired products available
-   for restores. Only listed TestFlight and App Review accounts use Sandbox. For subscriptions,
-   supply a separate In-App Purchase key from backend secrets. Omit `subscriptionKey` otherwise.
+   for restores. Subscriptions require an In-App Purchase key from backend secrets in both
+   Sandbox and Production. Omit `subscriptionKey` for one-time purchases alone.
 
 ```typescript
 import { createClientFromRequest } from "@base44/sdk";
@@ -63,7 +63,6 @@ const base44 = withIap(createClientFromRequest(request), {
     "shop.unlock": { type: "Non-Consumable" },
     "shop.pro.monthly": { type: "Auto-Renewable Subscription" },
   },
-  sandboxUserIds: ["dedicated-test-account"],
   subscriptionKey: { issuerId, keyId, signingKey },
 });
 ```
@@ -76,6 +75,11 @@ const base44 = withIap(createClientFromRequest(request), {
 | Completed, restored, or unfinished purchase | Return `await base44.payments.iap.fulfillPurchase({signedTransaction: jws})`. Call `finishTransaction` on the device only for a matching transaction ID with `fulfilled === true`. Retry unfinished deliveries on sign-in or relaunch. |
 | Before granting access | Call `await base44.payments.iap.getEntitlements()`. Check `unlocks` or match an active subscription's product ID. Apple determines current access, including grace and paid-through cancellation. Retry failed checks without extending access. |
 | Apple webhook | Configure [App Store Server Notifications V2](https://developer.apple.com/documentation/appstoreservernotifications) for both environments. In a dedicated public handler, acknowledge Apple's POST only after `await base44.payments.iap.handleNotification({signedPayload})` verifies and records the event. |
+
+Apple's signed transaction determines the environment for every buyer. The same account can
+hold separate Sandbox and Production purchases. The default entitlement read returns Production.
+Use `await base44.payments.iap.getEntitlements({ environment: "Sandbox" })` for test access.
+Keep that choice on the server and keep test benefits separate from paid access.
 
 The `credits` total counts each purchase once. Subtract server-recorded spending per user and
 environment. Never credit a second balance on acknowledgment. Refunds, including partial refunds,

@@ -3,16 +3,17 @@ import nock from "nock";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createClientFromRequest } from "../../src/client.js";
 import { APPLE_PURCHASE_SCHEMAS, withIap } from "../../src/modules/payments/iap/index.js";
-import { purchase, signedNotification, trustFixtures } from "./fixtures/apple.js";
+import { purchase, signedNotification, signedSample, trustFixtures } from "./fixtures/apple.js";
 import fixture from "./fixtures/apple-notifications.json";
 
+const sandbox = { environment: "Sandbox" } as const;
 const owner = "example-iap-member";
 const server = "https://app.example.test";
 const entities = "/api/apps/brand/entities";
 trustFixtures(fixture.header);
 const signingKey = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ type: "pkcs8", format: "pem" }).toString();
 
-function client(userId = owner, sandboxUserIds = [owner]) {
+function client(userId = owner) {
   const base44 = createClientFromRequest(new Request(server, {
     headers: {
       "Base44-Api-Url": server, "Base44-App-Id": "brand", "Base44-Service-Authorization": "Bearer service",
@@ -20,7 +21,7 @@ function client(userId = owner, sandboxUserIds = [owner]) {
     },
   }));
   return withIap(base44, {
-    bundleId: fixture.app.bundleId, appAppleId: 12345, sandboxUserIds,
+    bundleId: fixture.app.bundleId, appAppleId: 12345,
     products: {
       "store.credits": { type: "Consumable", credits: 10 },
       "store.unlock": { type: "Non-Consumable" },
@@ -87,7 +88,7 @@ describe("base44.payments.iap", () => {
     const delivered = await Promise.all([iap.fulfillPurchase(purchase("paid")), client().fulfillPurchase(purchase("paid"))]);
     const receipt = { fulfilled: true, transactionId: fixture.device.paid.claims.transactionId, environment: "Sandbox" };
     expect(delivered).toEqual([receipt, receipt]);
-    await expect(client().getEntitlements()).resolves.toEqual({
+    await expect(client().getEntitlements(sandbox)).resolves.toEqual({
       environment: "Sandbox", credits: 30, unlocks: [], subscriptions: [],
     });
   });
@@ -96,17 +97,17 @@ describe("base44.payments.iap", () => {
     const iap = store();
     await iap.fulfillPurchase(purchase("paid"));
     await notify("refund");
-    expect((await iap.getEntitlements()).credits).toBe(0);
+    expect((await iap.getEntitlements(sandbox)).credits).toBe(0);
     await notify("consumableReversal");
     await notify("refund");
-    expect((await iap.getEntitlements()).credits).toBe(30);
+    expect((await iap.getEntitlements(sandbox)).credits).toBe(30);
   });
 
   it("keeps a refund that arrives before the original delivery", async () => {
     const iap = store();
     await notify("refund");
     await iap.fulfillPurchase(purchase("paid"));
-    expect((await iap.getEntitlements()).credits).toBe(0);
+    expect((await iap.getEntitlements(sandbox)).credits).toBe(0);
   });
 
   it("honors a later signed reversal when Apple delivers it before the refund", async () => {
@@ -114,7 +115,7 @@ describe("base44.payments.iap", () => {
     await iap.fulfillPurchase(purchase("paid"));
     await notify("consumableReversal");
     await notify("refund");
-    expect((await iap.getEntitlements()).credits).toBe(30);
+    expect((await iap.getEntitlements(sandbox)).credits).toBe(30);
   });
 
   it("acknowledges the restore ID and reconciles one permanent entitlement by original ID", async () => {
@@ -123,29 +124,38 @@ describe("base44.payments.iap", () => {
     await expect(iap.fulfillPurchase(purchase("restore"))).resolves.toMatchObject({
       fulfilled: true, transactionId: fixture.device.restore.claims.transactionId,
     });
-    expect((await iap.getEntitlements()).unlocks).toEqual(["store.unlock"]);
+    expect((await iap.getEntitlements(sandbox)).unlocks).toEqual(["store.unlock"]);
     await notify("revoked");
-    expect((await iap.getEntitlements()).unlocks).toEqual([]);
+    expect((await iap.getEntitlements(sandbox)).unlocks).toEqual([]);
     await notify("reversal");
-    expect((await iap.getEntitlements()).unlocks).toEqual(["store.unlock"]);
+    expect((await iap.getEntitlements(sandbox)).unlocks).toEqual(["store.unlock"]);
   });
 
   it("isolates purchases from other users and from production for the same user", async () => {
-    await store().fulfillPurchase(purchase("paid"));
-    const other = client("other", [owner, "other"]);
-    const production = client(owner, []);
+    const iap = store();
+    await iap.fulfillPurchase(purchase("paid"));
+    const other = client("other");
     await expect(other.fulfillPurchase(purchase("paid"))).rejects.toThrow();
-    await expect(production.fulfillPurchase(purchase("paid"))).rejects.toThrow();
-    await expect(other.getEntitlements()).resolves.toMatchObject({ credits: 0, environment: "Sandbox" });
-    await expect(production.getEntitlements()).resolves.toMatchObject({ credits: 0, environment: "Production" });
+    await expect(other.getEntitlements(sandbox)).resolves.toMatchObject({ credits: 0, environment: "Sandbox" });
+    await expect(iap.getEntitlements(sandbox)).resolves.toMatchObject({ credits: 30, environment: "Sandbox" });
+    await expect(iap.getEntitlements()).resolves.toMatchObject({ credits: 0, environment: "Production" });
+  });
+
+  it("rejects a forged environment before granting a purchase", async () => {
+    const iap = store();
+    const paid = fixture.device.paid;
+    const forged = signedSample(fixture.header, { ...paid, claims: { ...paid.claims, environment: "Production" } });
+    await expect(iap.fulfillPurchase({ signedTransaction: forged })).rejects.toThrow();
+    expect((await iap.getEntitlements()).credits).toBe(0);
+    expect((await iap.getEntitlements(sandbox)).credits).toBe(0);
   });
 
   it("leaves a failed grant unacknowledged and recovers on redelivery", async () => {
     const iap = store("grant");
     await expect(iap.fulfillPurchase(purchase("paid"))).rejects.toThrow("Storage unavailable");
-    expect((await iap.getEntitlements()).credits).toBe(0);
+    expect((await iap.getEntitlements(sandbox)).credits).toBe(0);
     await expect(iap.fulfillPurchase(purchase("paid"))).resolves.toMatchObject({ fulfilled: true });
-    expect((await iap.getEntitlements()).credits).toBe(30);
+    expect((await iap.getEntitlements(sandbox)).credits).toBe(30);
   });
 
   it("does not acknowledge a schema that drops credits, including on a retry", async () => {
@@ -163,7 +173,7 @@ describe("base44.payments.iap", () => {
     api.get(url + "/v2/list").query(true).twice().reply(200, () => ({ items: [saved] }));
     await expect(iap.fulfillPurchase(purchase("paid"))).rejects.toThrow("schemas");
     await expect(iap.fulfillPurchase(purchase("paid"))).rejects.toThrow("schemas");
-    await expect(iap.getEntitlements()).rejects.toThrow("schema");
+    await expect(iap.getEntitlements(sandbox)).rejects.toThrow("schema");
     api.done();
   });
 
@@ -171,15 +181,15 @@ describe("base44.payments.iap", () => {
     const iap = store();
     await iap.fulfillPurchase(purchase("paid"));
     await expect(notify("badSignature")).rejects.toThrow();
-    expect((await iap.getEntitlements()).credits).toBe(30);
+    expect((await iap.getEntitlements(sandbox)).credits).toBe(30);
   });
 
   it("lets Apple retry a refund when its first write fails", async () => {
     await store("event").fulfillPurchase(purchase("paid"));
     await expect(notify("refund")).rejects.toThrow("Storage unavailable");
-    expect((await client().getEntitlements()).credits).toBe(30);
+    expect((await client().getEntitlements(sandbox)).credits).toBe(30);
     await notify("refund");
-    expect((await client().getEntitlements()).credits).toBe(0);
+    expect((await client().getEntitlements(sandbox)).credits).toBe(0);
   });
 
   it("authorizes the signed renewal even after Apple refunded an earlier period", async () => {
@@ -190,7 +200,7 @@ describe("base44.payments.iap", () => {
     const apple = nock("https://api.storekit-sandbox.apple.com")
       .get(`/inApps/v1/subscriptions/${originalTransactionId}`).query({})
       .reply(200, { ...fixture.app, data: [{ subscriptionGroupIdentifier, lastTransactions: [renewal] }] });
-    expect((await client().getEntitlements()).subscriptions).toEqual([
+    expect((await client().getEntitlements(sandbox)).subscriptions).toEqual([
       { active: true, status: "active", productId: "store.monthly", accessUntil: expiresDate },
     ]);
     apple.done();

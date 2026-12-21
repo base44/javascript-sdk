@@ -1,4 +1,3 @@
-import { Buffer } from "node:buffer";
 import { validate as isUuid } from "uuid";
 import { isRevoked, type AppleVerification } from "./verifier.js";
 
@@ -14,16 +13,6 @@ export interface VerifiedAppleEvent {
 
 function isTimestamp(value: number | undefined): value is number {
   return value !== undefined && Number.isSafeInteger(value) && value > 0;
-}
-
-// This hint only selects a verifier. Apple must sign the same environment in both payloads.
-/** @internal */
-export function notificationEnvironment(payload: string) {
-  if (typeof payload !== "string") throw new TypeError("Supply a signed Apple notification.");
-  const body = JSON.parse(Buffer.from(payload.split(".")[1], "base64url").toString("utf8"));
-  const environment = body?.data?.environment ?? body?.summary?.environment ?? body?.appData?.environment;
-  return environment === "Sandbox" || body?.externalPurchaseToken?.externalPurchaseId?.startsWith("SANDBOX")
-    ? "Sandbox" : "Production";
 }
 
 /** @internal */
