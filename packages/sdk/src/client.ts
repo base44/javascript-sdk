@@ -375,7 +375,11 @@ function buildClient(
       serverUrl,
       token: serviceToken,
       appId,
-      headers: aiGatewayHeaders,
+      // Names the signed-in user a service-role call is made for, as on the other service-role modules.
+      headers: {
+        ...aiGatewayHeaders,
+        ...(token ? { "on-behalf-of": `Bearer ${token}` } : {}),
+      },
     }),
     appLogs: createAppLogsModule(serviceRoleAxiosClient, appId),
     payments: createServiceRolePaymentsModule(serviceRoleAxiosClient, appId),

@@ -15,7 +15,9 @@ export interface AiGatewayConnection {
    *
    * On a client from {@linkcode createClientFromRequest | createClientFromRequest()},
    * this carries the signed `Base44-State` the platform attached to the request,
-   * which a workspace IP allowlist requires. Otherwise it's empty.
+   * which a workspace IP allowlist requires. Under `asServiceRole`, when the request
+   * came from a signed-in user, it also carries `on-behalf-of` with that user's
+   * session, so the app's credit usage can be attributed to them. Otherwise it's empty.
    */
   headers: Record<string, string>;
 }
