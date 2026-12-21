@@ -341,9 +341,12 @@ interface ServerEntityFields {
 }
 
 /**
- * Short-lived signed links to the files stored in a record's file fields.
+ * Links to a record's visible file attachments.
  *
- * When the app has file buckets enabled, a file stored in a record's file field is opened through the record. Reading the record with [`get()`](#get), [`list()`](#list), or [`filter()`](#filter) returns links in `_file_links` for the file fields the current user can see. Each link lasts 300 seconds. One response holds at most 100 links. Records past that limit keep their file addresses but have no `_file_links`, so read them again to get their links.
+ * When file buckets are enabled, the current user can open attachments through any file field they can read.
+ * The field keeps its file ID. Use the corresponding link in `_file_links.fields` to open it.
+ * A public file has a public URL. For private files, read the record again before `expires_at` to refresh the link.
+ * Each response resolves up to 100 distinct IDs. Read a smaller page if a link is missing.
  *
  * @alpha Developer preview. Requires file buckets to be enabled for the app.
  *
@@ -364,12 +367,12 @@ interface ServerEntityFields {
  * ```
  */
 export interface EntityFileLinks {
-  /** ISO 8601 timestamp in UTC, ending in `Z`, when the links expire. */
+  /** ISO 8601 UTC timestamp for refreshing private links. Public URLs don't expire on this schedule. */
   expires_at: string;
   /**
-   * Links keyed by the name of each entity field with `"format": "file"`. A single file field gives one link. An array field gives an array in the same order as the stored addresses, with `null` where no link was made.
+   * Links keyed by the name of each entity field with `"format": "file"`. A single file field gives one link. An array field gives an array in the same order as the stored values, with `null` where no link was made.
    */
-  fields: Record<string, string | (string | null)[]>;
+  fields: Record<string, string | (string | null)[] | undefined>;
 }
 
 /**
@@ -379,7 +382,7 @@ export interface EntityFileLinks {
  */
 export interface EntityReadExtraFields {
   /**
-   * Short-lived signed links to the record's files. Only present when the app has file buckets enabled, and only for the file fields the current user can see. Each link lasts 300 seconds. One response holds at most 100 links, so records past that limit keep their file addresses but have no `_file_links`.
+   * Links for readable file fields when file buckets are enabled. If your schema defines `_file_links`, the field keeps its original type and value.
    *
    * @alpha Developer preview. Requires file buckets to be enabled for the app.
    */
@@ -431,7 +434,7 @@ export interface EntityHandler<T = any> {
    *
    * @typeParam K - The fields to include in each record. Defaults to all fields.
    * @param options - Paging options.
-   * @returns Promise resolving to a page of records. With file buckets enabled, each record can also carry `_file_links`, with short-lived signed links to the files in the file fields the current user can see. Each link lasts 300 seconds. One response holds at most 100 links, so records past that limit keep their file addresses but have no `_file_links`.
+   * @returns Promise resolving to a page of records. With file buckets enabled, records can include [`_file_links`](#entityfilelinks) for readable attachments.
    *
    * @example
    * ```typescript
@@ -466,7 +469,7 @@ export interface EntityHandler<T = any> {
    */
   list<K extends keyof T = keyof T>(
     options: EntityListOptions<T, K>,
-  ): Promise<EntityPage<Pick<T, K> & EntityReadExtraFields>>;
+  ): Promise<EntityPage<Pick<T, K> & Omit<EntityReadExtraFields, keyof T>>>;
 
   /**
    * Lists one cursor page of a single field's distinct values, instead of records.
@@ -504,7 +507,7 @@ export interface EntityHandler<T = any> {
    * @param limit - Maximum number of results to return. Defaults to `5000`.
    * @param skip - Number of results to skip for pagination. Defaults to `0`. Prefer a cursor for loops instead.
    * @param fields - Array of field names to include in the response. Defaults to all fields.
-   * @returns Promise resolving to an array of records with selected fields. With file buckets enabled, each record can also carry `_file_links`, with short-lived signed links to the files in the file fields the current user can see. Each link lasts 300 seconds. One response holds at most 100 links, so records past that limit keep their file addresses but have no `_file_links`.
+   * @returns Promise resolving to an array of records with selected fields. With file buckets enabled, records can include [`_file_links`](#entityfilelinks) for readable attachments.
    *
    * @example
    * ```typescript
@@ -536,7 +539,7 @@ export interface EntityHandler<T = any> {
     limit?: number,
     skip?: number,
     fields?: K[],
-  ): Promise<(Pick<T, K> & EntityReadExtraFields)[]>;
+  ): Promise<(Pick<T, K> & Omit<EntityReadExtraFields, keyof T>)[]>;
 
   /**
    * Filters and returns one cursor page of matching records, sorted and
@@ -549,7 +552,7 @@ export interface EntityHandler<T = any> {
    * @param query - Query matching {@linkcode EntityFilterQuery}. Field names are
    * case-sensitive, and records matching every field are returned.
    * @param options - Paging options.
-   * @returns Promise resolving to a page of matching records. With file buckets enabled, each record can also carry `_file_links`, with short-lived signed links to the files in the file fields the current user can see. Each link lasts 300 seconds. One response holds at most 100 links, so records past that limit keep their file addresses but have no `_file_links`.
+   * @returns Promise resolving to a page of matching records. With file buckets enabled, records can include [`_file_links`](#entityfilelinks) for readable attachments.
    *
    * @example
    * ```typescript
@@ -588,7 +591,7 @@ export interface EntityHandler<T = any> {
   filter<K extends keyof T = keyof T>(
     query: EntityFilterQuery<T>,
     options: EntityListOptions<T, K>,
-  ): Promise<EntityPage<Pick<T, K> & EntityReadExtraFields>>;
+  ): Promise<EntityPage<Pick<T, K> & Omit<EntityReadExtraFields, keyof T>>>;
 
   /**
    * Filters and returns one cursor page of a single field's distinct values
@@ -638,7 +641,7 @@ export interface EntityHandler<T = any> {
    * @param limit - Maximum number of results to return. Defaults to `5000`.
    * @param skip - Number of results to skip for pagination. Defaults to `0`. Prefer a cursor for loops instead.
    * @param fields - Array of field names to include in the response. Defaults to all fields.
-   * @returns Promise resolving to an array of filtered records with selected fields. With file buckets enabled, each record can also carry `_file_links`, with short-lived signed links to the files in the file fields the current user can see. Each link lasts 300 seconds. One response holds at most 100 links, so records past that limit keep their file addresses but have no `_file_links`.
+   * @returns Promise resolving to an array of filtered records with selected fields. With file buckets enabled, records can include [`_file_links`](#entityfilelinks) for readable attachments.
    *
    * @example
    * ```typescript
@@ -722,17 +725,17 @@ export interface EntityHandler<T = any> {
     limit?: number,
     skip?: number,
     fields?: K[],
-  ): Promise<(Pick<T, K> & EntityReadExtraFields)[]>;
+  ): Promise<(Pick<T, K> & Omit<EntityReadExtraFields, keyof T>)[]>;
 
   /**
    * Gets a single record by ID.
    *
    * Retrieves a specific record using its unique identifier.
    *
-   * When the app has file buckets enabled, the record can also carry `_file_links`, with short-lived signed links to the files in the file fields the current user can see. File buckets are a developer preview.
+   * With file buckets enabled, the record can include [`_file_links`](#entityfilelinks) for readable attachments. Read it again to refresh private links.
    *
    * @param id - The unique identifier of the record.
-   * @returns Promise resolving to the record, with your entity's fields and the server fields. The properties listed here are the extra ones the server can add.
+   * @returns Promise resolving to the record and any [additional read fields](#entityreadextrafields).
    *
    * @example
    * ```typescript
@@ -743,12 +746,12 @@ export interface EntityHandler<T = any> {
    *
    * @example
    * ```typescript
-   * // Read the signed link for a file field (requires file buckets)
+   * // Read the link for a file field (requires file buckets)
    * const invoice = await base44.entities.Invoice.get('invoice-123');
    * const pdfLink = invoice._file_links?.fields.pdf;
    * ```
    */
-  get(id: string): Promise<T & EntityReadExtraFields>;
+  get(id: string): Promise<T & Omit<EntityReadExtraFields, keyof T>>;
 
   /**
    * Creates a new record.

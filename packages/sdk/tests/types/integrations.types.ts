@@ -32,70 +32,51 @@ base44.integrations.Core.SendEmail({
 
 // File bucket calls (developer preview).
 async function fileBuckets(file: File) {
-  // Without bucket, UploadPrivateFile is unchanged.
-  const plain = await base44.integrations.Core.UploadPrivateFile({ file });
-  const uri: string = plain.file_uri;
+  const core = base44.integrations.Core;
+  const legacyUrl: string = (await core.UploadFile({ file })).file_url;
+  const legacyUri: string = (await core.UploadPrivateFile({ file })).file_uri;
+  const bucket = "Receipts";
+  const data = { category: "travel", nested: { paid: false } };
+  const privateFile = await core.UploadPrivateFile({ file, bucket, data });
+  const publicFile = await core.UploadPublicFile({ file, bucket, data });
+  const alias = await core.UploadFile({ file, bucket, data });
+  const url: string = publicFile.file_url;
+  const uri: string = privateFile.file_uri;
+  const ids: (string | undefined)[] = [privateFile.file_id, publicFile.file_id, alias.file_id];
+  // @ts-expect-error Guest uploads can omit the ID.
+  const requiredId: string = privateFile.file_id;
+  // @ts-expect-error Public uploads return a URL, not a storage URI.
+  void alias.file_uri;
+  // @ts-expect-error The Core upload API has no folder parameter.
+  await core.UploadPrivateFile({ file, bucket, folder: "2026" });
 
-  await base44.integrations.Core.UploadPrivateFile({
-    file,
-    bucket: "invoices",
-    data: { customer_id: "cus_123", nested: { paid: false } },
-  });
-
-  const privateInFolder = await base44.integrations.Core.UploadPrivateFile({
-    file,
-    bucket: "invoices",
-    folder: "2026/march",
-  });
-  const privateFolder: string | null | undefined = privateInFolder.folder;
-
-  // Without bucket or folder, UploadFile is unchanged.
-  const publicPlain = await base44.integrations.Core.UploadFile({ file });
-  const publicUrl0: string = publicPlain.file_url;
-  const publicBucket = await base44.integrations.Core.UploadFile({
-    file,
-    bucket: "product-images",
-    folder: "shoes",
-    data: { sku: "SKU-1" },
-  });
-  const publicUri: string | undefined = publicBucket.file_uri;
-  const publicFolder: string | null | undefined = publicBucket.folder;
-
-  const item = await base44.integrations.Core.UpdateFile({ file_uri: uri, data: { status: "paid" } });
-  await base44.integrations.Core.UpdateFile({
-    file_uri: uri,
-    data: {},
-    bucket: "invoices",
-    folder: "2026/march",
-  });
-  const itemFolder: string | null = item.folder;
-  const itemVisibility: "private" | "public" = item.visibility;
-  const itemBucket: string = item.bucket;
-  // @ts-expect-error UpdateFile requires data
-  await base44.integrations.Core.UpdateFile({ file_uri: uri, folder: "2026/march" });
-  const size: number = item.size;
-  const itemData: Record<string, unknown> = item.data;
-
-  const deleted = await base44.integrations.Core.DeleteFile({ file_uri: uri });
-  const yes: true = deleted.deleted;
-
-  const page = await base44.integrations.Core.ListFiles({
-    bucket: "invoices",
-    limit: 50,
-    cursor: "c1",
-    folder: "2026/march",
-  });
+  const page = await core.ListFiles({ bucket, limit: 50, cursor: "c1" });
   const next: string | null = page.next_cursor;
-  const firstUri: string | undefined = page.files[0]?.file_uri;
-  const visibility: "private" | "public" | undefined = page.files[0]?.visibility;
-  const publicUrl: string | undefined = item.file_url;
+  for (const item of page.files) {
+    const id: string = item.file_id;
+    const creator: string | null = item.created_by_id;
+    const folder: string | null = item.folder;
+    const visibility: "private" | "public" = item.visibility;
+    const publicUrl: string | undefined = item.file_url;
+    const updated = await core.UpdateFile({ file_id: id, data });
+    const updateResult: { file_id: string; updated: true } = updated;
+    // @ts-expect-error Updates return a confirmation, not the file metadata.
+    void updated.data;
+    const deleted = await core.DeleteFile({ file_id: id });
+    const deleteResult: { file_id: string; deleted: true } = deleted;
+    void [creator, folder, visibility, publicUrl, updateResult, deleteResult];
+  }
 
-  // @ts-expect-error bucket is required to list files
-  await base44.integrations.Core.ListFiles({ limit: 10 });
-
-  return [
-    size, itemData, itemBucket, yes, next, firstUri, visibility, publicUrl,
-    privateFolder, publicUrl0, publicUri, publicFolder, itemFolder, itemVisibility,
-  ];
+  // @ts-expect-error A bucket is required.
+  await core.ListFiles({ limit: 10 });
+  // @ts-expect-error Core lists a bucket without a folder filter.
+  await core.ListFiles({ bucket, folder: "2026" });
+  // @ts-expect-error UpdateFile requires data.
+  await core.UpdateFile({ file_id: "abc" });
+  // @ts-expect-error A storage URI cannot identify a file for an update.
+  await core.UpdateFile({ file_uri: uri, data });
+  // @ts-expect-error A storage URI cannot identify a file for deletion.
+  await core.DeleteFile({ file_uri: uri });
+  return [legacyUrl, legacyUri, url, ids, next, requiredId];
 }
 void fileBuckets;

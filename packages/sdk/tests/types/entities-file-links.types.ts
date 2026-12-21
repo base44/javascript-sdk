@@ -88,3 +88,19 @@ async function fileLinksOnLists() {
   ];
 }
 void fileLinksOnLists;
+
+// A custom schema can already own this name, even when file buckets are disabled.
+type Custom = { id: string; _file_links: string };
+declare const custom: EntityHandler<Custom>;
+
+async function customField() {
+  const row = await custom.get("1");
+  const text: string = row._file_links;
+  // @ts-expect-error The app defines this as plain text.
+  void row._file_links.fields;
+  const page = await custom.list({ fields: ["id"] });
+  // @ts-expect-error This custom property was left out of the selection.
+  void page.items[0]._file_links;
+  return text;
+}
+void customField;

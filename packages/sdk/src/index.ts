@@ -93,6 +93,7 @@ export type {
   CreateFileSignedUrlResult,
   FileItem,
   UpdateFileParams,
+  UpdateFileResult,
   DeleteFileParams,
   DeleteFileResult,
   ListFilesParams,

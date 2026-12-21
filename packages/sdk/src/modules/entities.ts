@@ -158,8 +158,8 @@ function createEntityHandler<T = any>(
     },
 
     // Get entity by ID
-    async get(id: string): Promise<T & EntityReadExtraFields> {
-      return axios.get(`${baseURL}/${id}`) as Promise<T & EntityReadExtraFields>;
+    async get(id: string): Promise<T & Omit<EntityReadExtraFields, keyof T>> {
+      return axios.get(`${baseURL}/${id}`) as Promise<T & Omit<EntityReadExtraFields, keyof T>>;
     },
 
     // Create new entity

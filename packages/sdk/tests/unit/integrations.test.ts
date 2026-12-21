@@ -132,56 +132,44 @@ describe('Core Integrations - bucket file calls', () => {
     expect([...form.keys()]).toEqual(['file']);
   });
 
-  test('UploadFile sends bucket, folder, and data as form fields', async () => {
+  test.each(['UploadPublicFile', 'UploadFile'])('%s sends bucket and JSON metadata', async (endpoint) => {
     const file = new File(['png'], 'shoe.png', { type: 'image/png' });
     const data = { sku: 'SKU-1' };
-    const { url, body, config } = await capturePost('UploadFile', {
-      file,
-      bucket: 'product-images',
-      folder: 'shoes/summer',
-      data,
-    });
-    expect(url).toBe(`/apps/${appId}/integration-endpoints/Core/UploadFile`);
+    const { url, body, config } = await capturePost(endpoint, { file, bucket: 'Products', data });
+    expect(url).toBe(`/apps/${appId}/integration-endpoints/Core/${endpoint}`);
     expect(config.headers['Content-Type']).toBe('multipart/form-data');
     const form = body as FormData;
-    expect(form.get('bucket')).toBe('product-images');
-    expect(form.get('folder')).toBe('shoes/summer');
+    expect(form.get('bucket')).toBe('Products');
     expect(JSON.parse(form.get('data') as string)).toEqual(data);
     expect((form.get('file') as File).name).toBe('shoe.png');
   });
 
-  test('UploadFile without bucket or folder sends only the file', async () => {
+  test('UploadFile without a bucket sends only the file', async () => {
     const file = new File(['x'], 'a.txt', { type: 'text/plain' });
     const { body } = await capturePost('UploadFile', { file });
     expect([...(body as FormData).keys()]).toEqual(['file']);
   });
 
-  test('UploadPrivateFile sends folder as text', async () => {
-    const file = new File(['x'], 'a.txt', { type: 'text/plain' });
-    const { body } = await capturePost('UploadPrivateFile', { file, bucket: 'invoices', folder: '2026/march' });
-    expect((body as FormData).get('folder')).toBe('2026/march');
-  });
-
-  test('UpdateFile, DeleteFile, and ListFiles send JSON bodies', async () => {
-    const update = {
-      file_uri: 'private/app/file.pdf',
-      data: { status: 'paid' },
-      bucket: 'invoices',
-      folder: '2026/march',
+  test('file management calls send IDs and pagination as JSON', async () => {
+    const file_id = '6b280d6c454c3030b44780bf';
+    const core = createClient({ serverUrl: 'https://base44.app', appId }).integrations.Core;
+    const path = `/api/apps/${appId}/integration-endpoints/Core`;
+    const list = { bucket: 'Receipts', limit: 50, cursor: 'c1' };
+    const file = {
+      file_id, bucket: list.bucket, file_uri: 'mp/private/app/file.pdf', name: 'file.pdf',
+      size: 42, content_type: 'application/pdf', created_date: '2026-03-01T00:00:00Z',
+      created_by_id: null, data: {}, visibility: 'private', folder: null,
     };
-    const updated = await capturePost('UpdateFile', update);
-    expect(updated.url).toBe(`/apps/${appId}/integration-endpoints/Core/UpdateFile`);
-    expect(updated.body).toEqual(update);
-    expect(updated.config.headers['Content-Type']).toBe('application/json');
-
-    const deleted = await capturePost('DeleteFile', { file_uri: 'private/app/file.pdf' });
-    expect(deleted.url).toBe(`/apps/${appId}/integration-endpoints/Core/DeleteFile`);
-    expect(deleted.body).toEqual({ file_uri: 'private/app/file.pdf' });
-
-    const list = { bucket: 'invoices', limit: 50, cursor: 'c1', folder: '2026/march' };
-    const listed = await capturePost('ListFiles', list);
-    expect(listed.url).toBe(`/apps/${appId}/integration-endpoints/Core/ListFiles`);
-    expect(listed.body).toEqual(list);
-    expect(listed.config.headers['Content-Type']).toBe('application/json');
+    const data = { paid: true };
+    const scope = nock('https://base44.app')
+      .post(`${path}/ListFiles`, list).reply(200, { files: [file], next_cursor: null })
+      .post(`${path}/UpdateFile`, { file_id, data }).reply(200, { file_id, updated: true })
+      .post(`${path}/DeleteFile`, { file_id }).reply(200, { file_id, deleted: true });
+    const page = await core.ListFiles(list);
+    expect(page).toEqual({ files: [file], next_cursor: null });
+    const id = page.files[0].file_id;
+    expect(await core.UpdateFile({ file_id: id, data })).toEqual({ file_id, updated: true });
+    expect(await core.DeleteFile({ file_id: id })).toEqual({ file_id, deleted: true });
+    expect(scope.isDone()).toBe(true);
   });
 });
