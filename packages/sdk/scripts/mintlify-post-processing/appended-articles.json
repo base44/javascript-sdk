@@ -7,6 +7,8 @@
   "type-aliases/EntitiesModule": [
     "interfaces/EntityHandler",
     "type-aliases/EntityRecord",
+    "interfaces/EntityReadExtraFields",
+    "interfaces/EntityFileLinks",
     "interfaces/EntityTypeRegistry",
     "type-aliases/SortField",
     "type-aliases/EntityFilterQuery"
