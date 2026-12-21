@@ -341,7 +341,7 @@ interface ServerEntityFields {
 }
 
 /**
- * Links to a record's visible file attachments.
+ * Links and display metadata for a record's visible file attachments.
  *
  * When file buckets are enabled, the current user can open attachments through any file field they can read.
  * The field keeps its file ID. Use the corresponding link in `_file_links.fields` to open it.
@@ -352,9 +352,11 @@ interface ServerEntityFields {
  *
  * @example
  * ```typescript
- * // Show the link for a record's file field
+ * // Look up the link by field name and the file details by ID
  * const invoice = await base44.entities.Invoice.get('invoice-123');
  * const pdfLink = invoice._file_links?.fields.pdf;
+ * const pdf = invoice.pdf ? invoice._file_links?.metadata?.[invoice.pdf] : undefined;
+ * const label = pdfLink ? pdf?.name ?? 'View attachment' : undefined;
  * ```
  *
  * @example
@@ -373,6 +375,11 @@ export interface EntityFileLinks {
    * Links keyed by the name of each entity field with `"format": "file"`. A single file field gives one link. An array field gives an array in the same order as the stored values, with `null` where no link was made.
    */
   fields: Record<string, string | (string | null)[] | undefined>;
+  /**
+   * File name (`name`) and MIME type (`content_type`) keyed by file ID. Only files linked on this record have entries.
+   * For an array field, look up each ID in the same map. Store only the file ID on the record.
+   */
+  metadata?: Record<string, { name: string; content_type: string } | undefined>;
 }
 
 /**
@@ -382,7 +389,7 @@ export interface EntityFileLinks {
  */
 export interface EntityReadExtraFields {
   /**
-   * Links for readable file fields when file buckets are enabled. If your schema defines `_file_links`, the field keeps its original type and value.
+   * Links and metadata for readable file fields when file buckets are enabled. If your schema defines `_file_links`, the field keeps its original type and value.
    *
    * @alpha Developer preview. Requires file buckets to be enabled for the app.
    */

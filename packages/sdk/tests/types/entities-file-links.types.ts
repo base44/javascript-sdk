@@ -25,6 +25,13 @@ async function fileLinksOnGet() {
   const expires: string | undefined = invoice._file_links?.expires_at;
   const link: string | (string | null)[] | undefined = invoice._file_links?.fields.pdf;
 
+  const metadata = invoice._file_links?.metadata?.[invoice.pdf];
+  const name: string | undefined = metadata?.name;
+  const mime: string | undefined = metadata?.content_type;
+  // @ts-expect-error Uploader information isn't part of record attachment metadata.
+  void metadata?.created_by_id;
+  const legacy: EntityFileLinks = { fields: {}, expires_at: "2026-12-21T10:00:00Z" };
+
   // A user-typed variable still accepts the result.
   const typed: Invoice = await invoices.get("invoice-123");
 
@@ -32,7 +39,7 @@ async function fileLinksOnGet() {
   const anyRecord = await base44.entities.Anything.get("x");
   const anything: number = anyRecord.whatever;
 
-  return [title, links, expires, link, typed, anything];
+  return [title, links, expires, link, name, mime, legacy, typed, anything];
 }
 void fileLinksOnGet;
 
