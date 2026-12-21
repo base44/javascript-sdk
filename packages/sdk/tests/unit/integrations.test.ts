@@ -161,11 +161,13 @@ describe('Core Integrations - bucket file calls', () => {
       created_by_id: null, data: {}, visibility: 'private', folder: null,
     };
     const data = { paid: true };
+    const upload = { file_id, file_uri: file.file_uri };
     const link = { signed_url: 'https://example.com/receipt.pdf' };
     const scope = nock('https://base44.app')
       .post(`${path}/ListFiles`, list).reply(200, { files: [file], next_cursor: null })
       .post(`${path}/CreateFileSignedUrl`, { file_id, expires_in: 600 }).reply(200, link)
       .post(`${path}/CreateFileSignedUrl`, { file_uri: file.file_uri }).reply(200, link)
+      .post(`${path}/CreateFileSignedUrl`, upload).reply(200, link)
       .post(`${path}/UpdateFile`, { file_id, data }).reply(200, { file_id, updated: true })
       .post(`${path}/DeleteFile`, { file_id }).reply(200, { file_id, deleted: true });
     const page = await core.ListFiles(list);
@@ -173,6 +175,7 @@ describe('Core Integrations - bucket file calls', () => {
     const id = page.files[0].file_id;
     expect(await core.CreateFileSignedUrl({ file_id: id, expires_in: 600 })).toEqual(link);
     expect(await core.CreateFileSignedUrl({ file_uri: file.file_uri })).toEqual(link);
+    expect(await core.CreateFileSignedUrl(upload)).toEqual(link);
     expect(await core.UpdateFile({ file_id: id, data })).toEqual({ file_id, updated: true });
     expect(await core.DeleteFile({ file_id: id })).toEqual({ file_id, deleted: true });
     expect(scope.isDone()).toBe(true);

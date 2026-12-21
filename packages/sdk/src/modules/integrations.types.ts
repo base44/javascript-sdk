@@ -296,27 +296,18 @@ export interface ListFilesResult {
   next_cursor: string | null;
 }
 
-/**
- * Parameters for the CreateFileSignedUrl function.
- */
-export type CreateFileSignedUrlParams = {
+/** Parameters for signing a private file. Supply at least one of `file_uri` and `file_id`. */
+export interface CreateFileSignedUrlParams {
+  /** URI of the uploaded private file. */
+  file_uri?: string;
+  /**
+   * Stable ID of the private file. Takes precedence over `file_uri` when file buckets are enabled.
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  file_id?: string;
   /** Link lifetime in seconds. Accepts 60 to 3,600. Defaults to 300. */
   expires_in?: number;
-} & (
-  | {
-      /** URI of the uploaded private file. */
-      file_uri: string;
-      file_id?: never;
-    }
-  | {
-      /**
-       * Stable ID of a private file.
-       * @alpha Developer preview. Requires file buckets to be enabled for the app.
-       */
-      file_id: string;
-      file_uri?: never;
-    }
-);
+}
 
 export interface CreateFileSignedUrlResult {
   /** Temporary signed URL to access the private file. */
@@ -655,21 +646,31 @@ export interface CoreIntegrations {
   /**
    * Creates a temporary access link for a private file.
    *
-   * Pass the `file_uri` from {@linkcode UploadPrivateFile | UploadPrivateFile()} or {@linkcode ListFiles | ListFiles()}.
-   * With file buckets enabled (developer preview), you can pass `file_id` instead.
-   * The server looks up the current private file and checks the bucket's read rule.
+   * Pass the result of {@linkcode UploadPrivateFile | UploadPrivateFile()} directly, or supply a
+   * `file_uri` or `file_id` from {@linkcode ListFiles | ListFiles()}.
+   * With file buckets enabled (developer preview), the server uses `file_id` whenever present
+   * and checks the bucket's read rule. A failed ID lookup or permission check never retries
+   * with the URI. With file buckets disabled, the server uses `file_uri` and ignores the ID.
    * To open a file through a record, use the link in `_file_links.fields` returned by
    * [`get()`](/developers/references/sdk/docs/type-aliases/entities#get).
    *
-   * @param params - Exactly one of `file_uri` or `file_id`, and an optional `expires_in` of 60 to 3,600 seconds. Defaults to 300 seconds.
+   * @param params - A file URI, a file ID, or both. Optionally set `expires_in` to 60 through 3,600 seconds. Defaults to 300 seconds.
    * @returns Promise resolving to the temporary signed URL. The SDK reports errors with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling). See [Throws](#throws-3).
-   * @throws `file_buckets_not_enabled`: The app doesn't support signing by file ID.
+   * @throws `file_buckets_not_enabled`: Only an ID was supplied and the app requires a file URI.
+   * @throws `private_file_check_unavailable`: The server couldn't verify access to the private file.
    * @throws `invalid_inputs`: The file ID is invalid or refers to a public file.
    * @throws `file_not_found`: The file ID doesn't exist in this app or account.
    * @throws `file_bucket_access_denied`: The bucket doesn't allow the current user to read this file.
    * @throws `file_record_unavailable`: The file record couldn't be accessed.
    * @throws `file_bucket_unavailable`: The bucket rules couldn't be loaded.
    * @throws `storage_unavailable`: The file couldn't be signed right now.
+   *
+   * @example
+   * ```typescript
+   * // Sign the result of a private upload
+   * const upload = await base44.integrations.Core.UploadPrivateFile({ file });
+   * const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl(upload);
+   * ```
    *
    * @example
    * ```typescript
