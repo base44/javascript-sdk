@@ -13,6 +13,8 @@
     ],
     [
       "EntityRecord",
+      "EntityReadExtraFields",
+      "EntityFileLinks",
       "EntityTypeRegistry",
       "SortField",
       "EntityFilterQuery"

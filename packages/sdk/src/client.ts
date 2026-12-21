@@ -6,6 +6,7 @@ import { createAuthModule } from "./modules/auth.js";
 import { createSsoModule } from "./modules/sso.js";
 import { createBrowserModule } from "./modules/browser.js";
 import { createVoiceModule } from "./modules/voice.js";
+import { createLiveSessionsModule } from "./modules/live-sessions.js";
 import {
   createConnectorsModule,
   createUserConnectorsModule,
@@ -350,6 +351,9 @@ function buildClient(
     browser: createBrowserModule(serviceRoleAxiosClient),
     voice: createVoiceModule(serviceRoleAxiosClient, { functionsVersion }),
     appConnections: createAppConnectionsModule(serviceRoleAxiosClient, appId),
+    liveSessions: createLiveSessionsModule(serviceRoleAxiosClient, {
+      functionsVersion,
+    }),
     connectors: createConnectorsModule(serviceRoleAxiosClient, appId),
     functions: createFunctionsModule(serviceRoleFunctionsAxiosClient, appId, {
       getAuthHeaders: () => {

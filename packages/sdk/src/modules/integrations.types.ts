@@ -83,17 +83,31 @@ export interface GenerateImageResult {
   url: string;
 }
 
-/**
- * Parameters for the UploadFile function.
- */
+/** Parameters for public file uploads. */
 export interface UploadFileParams {
-  /** The file object to upload. */
+  /** The file to upload. */
   file: File;
+  /**
+   * Bucket name with 1 to 100 letters, digits, or underscores. Omit this field to use the default bucket.
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  bucket?: string;
+  /**
+   * JSON metadata for the file, up to 16,384 bytes and 8 levels deep. Bucket rules can use top-level keys.
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  data?: Record<string, unknown>;
 }
 
+/** Result of a public file upload. */
 export interface UploadFileResult {
-  /** URL of the uploaded file. */
+  /** Public URL. Anyone with this URL can open the file. */
   file_url: string;
+  /**
+   * Stable ID to store in a record's file field. Absent for guest uploads and when file buckets are disabled.
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  file_id?: string;
 }
 
 /**
@@ -148,17 +162,138 @@ export interface ExtractDataFromUploadedFileParams {
 
 export type ExtractDataFromUploadedFileResult = object;
 
-/**
- * Parameters for the UploadPrivateFile function.
- */
+/** Parameters for private file uploads. */
 export interface UploadPrivateFileParams {
-  /** The file object to upload. */
+  /** The file to upload. */
   file: File;
+  /**
+   * Bucket name with 1 to 100 letters, digits, or underscores. Omit this field to use the default bucket.
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  bucket?: string;
+  /**
+   * JSON metadata for the file, up to 16,384 bytes and 8 levels deep. Bucket rules can use top-level keys.
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  data?: Record<string, unknown>;
 }
 
+/** Result of a private file upload. */
 export interface UploadPrivateFileResult {
-  /** URI of the uploaded private file, used to create a signed URL. */
+  /** Storage URI to pass to [`CreateFileSignedUrl()`](#createfilesignedurl). */
   file_uri: string;
+  /**
+   * Stable ID to store in a record's file field. Absent for guest uploads and when file buckets are disabled.
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   */
+  file_id?: string;
+}
+
+/**
+ * A file returned by [`ListFiles()`](#listfiles).
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface FileItem {
+  /** Stable ID for file operations and record attachments. */
+  file_id: string;
+  /** Current storage URI. Changing visibility can change this URI. */
+  file_uri: string;
+  /** Name of the file's bucket. */
+  bucket: string;
+  /** File name. */
+  name: string;
+  /** File size in bytes. */
+  size: number;
+  /** MIME type of the file, such as `"application/pdf"`. */
+  content_type: string;
+  /** ISO 8601 timestamp in UTC when the file was uploaded. */
+  created_date: string;
+  /** App user ID of the uploader, or `null` if the upload has no associated user. */
+  created_by_id: string | null;
+  /** JSON metadata stored with the file. */
+  data: Record<string, unknown>;
+  /** Current visibility of the file. */
+  visibility: "private" | "public";
+  /** Folder label, or `null` if the file has no folder. */
+  folder: string | null;
+  /** Public URL of the file. Only set when `visibility` is `"public"`. */
+  file_url?: string;
+}
+
+/**
+ * Parameters for replacing a file's metadata.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface UpdateFileParams {
+  /** Stable ID returned by an upload or [`ListFiles()`](#listfiles). */
+  file_id: string;
+  /** Replacement metadata, up to 16,384 bytes and 8 levels deep. Pass `{}` to clear it. */
+  data: Record<string, unknown>;
+}
+
+/**
+ * Confirmation of a metadata update.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface UpdateFileResult {
+  /** Stable ID of the updated file. */
+  file_id: string;
+  /** Confirms that the metadata was replaced. */
+  updated: true;
+}
+
+/**
+ * Parameters for deleting a file.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface DeleteFileParams {
+  /** Stable ID returned by an upload or [`ListFiles()`](#listfiles). */
+  file_id: string;
+}
+
+/**
+ * Confirmation of a file deletion.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface DeleteFileResult {
+  /** Stable ID of the deleted file. */
+  file_id: string;
+  /** Confirms that the file was deleted. */
+  deleted: true;
+}
+
+/**
+ * Parameters for listing files in a bucket.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface ListFilesParams {
+  /** Name of the bucket to list. */
+  bucket: string;
+  /**
+   * Maximum number of files to return, between `1` and `200`.
+   * @default 100
+   */
+  limit?: number;
+  /** Cursor for the same bucket, account, and current user, returned as `next_cursor` on the previous page. */
+  cursor?: string;
+}
+
+/**
+ * One page of files in a bucket.
+ *
+ * @alpha Developer preview. Requires file buckets to be enabled for the app.
+ */
+export interface ListFilesResult {
+  /** Files the current user can read, newest first. */
+  files: FileItem[];
+  /** Cursor for the next page, or `null` when there are no more files. */
+  next_cursor: string | null;
 }
 
 /**
@@ -304,10 +439,10 @@ export interface CoreIntegrations {
   GenerateImage(params: GenerateImageParams): Promise<GenerateImageResult>;
 
   /**
-   * Upload files to public storage and get a URL.
+   * Uploads a public file using the same parameters as {@linkcode UploadPublicFile | UploadPublicFile()}.
    *
-   * @param params - Parameters for file upload
-   * @returns Promise resolving to an object containing the uploaded file URL.
+   * @param params - File and optional bucket and metadata.
+   * @returns Promise resolving to the public URL and an optional file ID.
    *
    * @example
    * ```typescript
@@ -322,6 +457,31 @@ export interface CoreIntegrations {
    * ```
    */
   UploadFile(params: UploadFileParams): Promise<UploadFileResult>;
+
+  /**
+   * Uploads a public file and returns its URL.
+   *
+   * Anyone with the URL can open the file, even if the bucket's rules restrict listing.
+   * With file buckets enabled, pass a bucket name and optional metadata to organize uploads.
+   *
+   * @param params - File and optional bucket and metadata.
+   * @returns Promise resolving to the public URL and an optional file ID. The SDK reports errors with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling). See [Throws](#throws).
+   * @throws `invalid_inputs`: The bucket name or metadata is invalid.
+   * @throws `file_bucket_access_denied`: The bucket doesn't allow the upload.
+   * @throws `file_bucket_unavailable`: The bucket rules couldn't be loaded.
+   * @throws `file_record_unavailable`: The file record couldn't be saved.
+   *
+   * @example
+   * ```typescript
+   * // Store a public product photo in a bucket
+   * const photo = await base44.integrations.Core.UploadPublicFile({
+   *   file,
+   *   bucket: "Products",
+   *   data: { sku: "SKU-1" },
+   * });
+   * ```
+   */
+  UploadPublicFile(params: UploadFileParams): Promise<UploadFileResult>;
 
   /**
    * Send an email from your app.
@@ -421,12 +581,22 @@ export interface CoreIntegrations {
   ): Promise<ExtractDataFromUploadedFileResult>;
 
   /**
-   * Upload files to private storage that requires a signed URL to access.
+   * Uploads a file to private storage.
    *
-   * Create a signed URL to access uploaded files using the {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()} function.
+   * With file buckets enabled, pass a bucket name and optional metadata.
+   * The bucket's rules control direct file access and can check metadata such as `data.team`.
+   * Validate user-supplied metadata in the bucket's create and update rules.
    *
-   * @param params - Parameters for private file upload
-   * @returns Promise resolving to an object with a `file_uri` used to create a signed URL to access the uploaded file.
+   * Store the stable `file_id` in a record's file field when available. The ID survives visibility changes.
+   * Readers of that field can open the file through the record's `_file_links`.
+   * For direct access, pass the storage URI to {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()}.
+   *
+   * @param params - File and optional bucket and metadata.
+   * @returns Promise resolving to the private storage URI and an optional file ID. The SDK reports errors with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling). See [Throws](#throws-2).
+   * @throws `invalid_inputs`: The bucket name or metadata is invalid.
+   * @throws `file_bucket_access_denied`: The bucket doesn't allow the upload.
+   * @throws `file_bucket_unavailable`: The bucket rules couldn't be loaded.
+   * @throws `file_record_unavailable`: The file record couldn't be saved.
    *
    * @example
    * ```typescript
@@ -454,15 +624,31 @@ export interface CoreIntegrations {
    *   console.log(signed_url); // Temporary URL to access the private file
    * };
    * ```
+   *
+   * @example
+   * ```typescript
+   * // Attach a receipt to an expense
+   * const upload = await base44.integrations.Core.UploadPrivateFile({
+   *   file,
+   *   bucket: "Receipts",
+   *   data: { category: "travel" },
+   * });
+   * await base44.entities.Expense.update(expenseId, {
+   *   receipt: upload.file_id ?? upload.file_uri,
+   * });
+   * ```
    */
   UploadPrivateFile(
     params: UploadPrivateFileParams,
   ): Promise<UploadPrivateFileResult>;
 
   /**
-   * Generate temporary access links for private files.
+   * Creates a temporary access link for a private file.
    *
-   * Start by uploading the file to private storage using the {@linkcode UploadPrivateFile | UploadPrivateFile()} function. Then, use the `file_uri` parameter to create a signed URL to access the uploaded file.
+   * Pass the `file_uri` from {@linkcode UploadPrivateFile | UploadPrivateFile()} or {@linkcode ListFiles | ListFiles()}.
+   * A file ID cannot be used to sign a link. For a named bucket, the read rule controls direct access.
+   * To open a file through a record, use the link in `_file_links.fields` returned by
+   * [`get()`](/developers/references/sdk/docs/type-aliases/entities#get).
    *
    * @param params - Parameters for creating signed URL
    * @returns Promise resolving to an object with a temporary `signed_url`.
@@ -482,6 +668,99 @@ export interface CoreIntegrations {
   ): Promise<CreateFileSignedUrlResult>;
 
   /**
+   * Replaces a file's metadata. The bucket's update rule must allow both the old and new metadata.
+   *
+   * Pass the entire object to keep existing keys. Pass `{}` to clear all metadata.
+   * The file ID, contents, bucket, and visibility stay the same.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   * @param params - File ID and replacement metadata.
+   * @returns Promise resolving to the file ID and `updated: true`. The SDK reports errors with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling). See [Throws](#throws-3).
+   * @throws `file_buckets_not_enabled`: File buckets are disabled for this app.
+   * @throws `file_bucket_access_denied`: The bucket doesn't allow the operation.
+   * @throws `file_not_found`: The file doesn't exist in this app or account.
+   * @throws `file_bucket_unavailable`: The bucket rules couldn't be loaded.
+   * @throws `file_record_unavailable`: The file record couldn't be accessed.
+   * @throws `invalid_inputs`: The file ID or metadata is invalid.
+   * @throws `file_changed`: The file changed during the update. Refresh it and try again.
+   *
+   * @example
+   * ```typescript
+   * // Keep the current metadata and mark a receipt as paid
+   * const core = base44.integrations.Core;
+   * const { files } = await core.ListFiles({ bucket: "Receipts", limit: 1 });
+   * const receipt = files[0];
+   * if (receipt) {
+   *   await core.UpdateFile({
+   *     file_id: receipt.file_id,
+   *     data: { ...receipt.data, paid: true },
+   *   });
+   * }
+   * ```
+   */
+  UpdateFile(params: UpdateFileParams): Promise<UpdateFileResult>;
+
+  /**
+   * Permanently deletes a file and its stored metadata.
+   *
+   * This call leaves any references in entity records and user profiles untouched.
+   * Remove those references first to avoid broken attachments.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   * @param params - ID of the file to delete.
+   * @returns Promise resolving to the file ID and `deleted: true`. The SDK reports errors with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling). See [Throws](#throws-4).
+   * @throws `file_buckets_not_enabled`: File buckets are disabled for this app.
+   * @throws `file_bucket_access_denied`: The bucket doesn't allow the operation.
+   * @throws `file_not_found`: The file doesn't exist in this app or account.
+   * @throws `file_bucket_unavailable`: The bucket rules couldn't be loaded.
+   * @throws `file_record_unavailable`: The file record couldn't be accessed.
+   * @throws `invalid_inputs`: The file ID is invalid.
+   * @throws `file_switch_in_progress`: The file changed during deletion. Refresh it and try again.
+   * @throws `file_storage_step_failed`: Storage couldn't delete the file.
+   *
+   * @example
+   * ```typescript
+   * // Delete a file by its stable ID
+   * const { deleted } = await base44.integrations.Core.DeleteFile({ file_id: fileId });
+   * ```
+   */
+  DeleteFile(params: DeleteFileParams): Promise<DeleteFileResult>;
+
+  /**
+   * Lists files the current user can read in a named bucket, newest first.
+   *
+   * Use `file_id` for attachments, metadata updates, and deletions. To open a file, use
+   * `file_url` for public files or pass `file_uri` to {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()} for private files.
+   *
+   * @alpha Developer preview. Requires file buckets to be enabled for the app.
+   * @param params - Bucket name and optional pagination settings.
+   * @returns Promise resolving to files and a cursor for the next page. The SDK reports errors with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling). See [Throws](#throws-5).
+   * @throws `file_buckets_not_enabled`: File buckets are disabled for this app.
+   * @throws `invalid_inputs`: The bucket name is invalid.
+   * @throws `invalid_cursor`: The cursor is invalid or belongs to another request.
+   * @throws `file_bucket_unavailable`: The bucket rules couldn't be loaded.
+   * @throws `file_record_unavailable`: The file records couldn't be listed.
+   *
+   * @example
+   * ```typescript
+   * // Read every page of receipts
+   * let cursor: string | undefined;
+   * do {
+   *   const page = await base44.integrations.Core.ListFiles({
+   *     bucket: "Receipts",
+   *     limit: 50,
+   *     cursor,
+   *   });
+   *   for (const file of page.files) {
+   *     console.log(file.file_id, file.name);
+   *   }
+   *   cursor = page.next_cursor ?? undefined;
+   * } while (cursor);
+   * ```
+   */
+  ListFiles(params: ListFilesParams): Promise<ListFilesResult>;
+
+  /**
    * Makes up to 20 of the app's public files private in one call.
    *
    * Use this when your app stored files with {@linkcode UploadFile | UploadFile()} that should not be public, such as documents your app users uploaded. Each file moves to private storage and its public copy is deleted, so its old URL stops working. Use the `file_uri` returned for each file with {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()} to give access to it. Records that still hold the old URL aren't updated, so save the new `file_uri` in their place.
@@ -491,7 +770,7 @@ export interface CoreIntegrations {
    * Requires service role authentication. Call it on `base44.asServiceRole.integrations.Core` from a backend function.
    *
    * @param params - Parameters for changing the files' visibility.
-   * @returns Promise resolving to an object with one result per file, in the order you sent them. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws).
+   * @returns Promise resolving to an object with one result per file, in the order you sent them. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-6).
    * @throws `service_role_required`: The client isn't using service role authentication.
    * @throws `qa_not_checked`: The call came from a Tester QA check, which doesn't make files private.
    *
@@ -534,12 +813,12 @@ export interface CoreIntegrations {
  *   base44.integrations.Core.FunctionName(params)
  *   ```
  *
- * - **Custom workspace integrations** (`custom`): Pre-configured external APIs set up by workspace administrators. Workspace integration calls are proxied through Base44's backend, so credentials are never exposed to the frontend. Access custom workspace integration methods using:
+ * - **Custom integrations** (`custom`): Pre-configured external APIs set up by workspace owners and admins. Custom integration calls are proxied through Base44's backend, so credentials are never exposed to the frontend. Access custom integration methods using:
  *   ```
  *   base44.integrations.custom.call(slug, operationId, params)
  *   ```
  *
- *   <Info>To call a custom workspace integration, it must be pre-configured by a workspace administrator who imports an OpenAPI specification. Learn more about [custom workspace integrations](/documentation/integrations/managing-workspace-integrations).</Info>
+ *   <Info>To call a custom integration, it must be pre-configured by a workspace owner or admin who imports an OpenAPI specification. Learn more about [custom integrations](/documentation/integrations/using-custom-integrations).</Info>
  *
  * ## Authentication Modes
  *
@@ -563,7 +842,7 @@ export type IntegrationsModule = {
   Core: CoreIntegrations;
 
   /**
-   * Workspace integrations module for calling pre-configured external APIs.
+   * Custom integrations module for calling pre-configured external APIs.
    *
    * @example
    * ```typescript

@@ -47,6 +47,8 @@ export type {
   EntityFilterOperators,
   EntityFilterQuery,
   EntityFilterValue,
+  EntityFileLinks,
+  EntityReadExtraFields,
   EntityHandler,
   EntityListOptions,
   EntityPage,
@@ -90,6 +92,13 @@ export type {
   UploadPrivateFileResult,
   CreateFileSignedUrlParams,
   CreateFileSignedUrlResult,
+  FileItem,
+  UpdateFileParams,
+  UpdateFileResult,
+  DeleteFileParams,
+  DeleteFileResult,
+  ListFilesParams,
+  ListFilesResult,
   SetFilesVisibilityParams,
   SetFilesVisibilityFileResult,
   SetFilesVisibilityError,
@@ -198,6 +207,11 @@ export type {
   BrowserSession,
   BrowserSessionOptions,
 } from "./modules/browser.types.js";
+
+export type {
+  LiveSessionOptions,
+  LiveSessionsModule,
+} from "./modules/live-sessions.types.js";
 
 export type {
   VoiceModule,
