@@ -18,14 +18,8 @@
       "types": "./dist/modules/payments/iap/index.d.ts",
       "default": "./dist/modules/payments/iap/index.cjs"
     },
-    "./dist/*.js": "./dist/*.js",
-    "./dist/*.d.ts": "./dist/*.d.ts",
-    "./dist/*": {
-      "types": "./dist/*.d.ts",
-      "default": "./dist/*.js"
-    },
-    "./package.json": "./package.json",
-    "./*": "./*"
+    "./dist/utils/axios-client": "./dist/utils/axios-client.js",
+    "./package.json": "./package.json"
   },
   "imports": {
     "#build-commit-source": {

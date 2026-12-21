@@ -8,6 +8,14 @@ import {
 } from "@base44/sdk/iap";
 import appleFetch from "../../scripts/iap-fetch.mjs";
 
+test("legacy AuthContext loads its HTTP client without exposing the rest of dist", async () => {
+  const { createAxiosClient } = await import("@base44/sdk/dist/utils/axios-client");
+  assert.equal(typeof createAxiosClient, "function");
+  for (const path of ["@base44/sdk/dist/modules/payments", "@base44/sdk/dist/modules/payments/iap/index.js"]) {
+    assert.throws(() => import.meta.resolve(path), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
+  }
+});
+
 test("withIap preserves web checkout and leaves the original client unchanged", () => {
   const requestClient = createClientFromRequest(new Request("https://example.test", { headers: {
     "Base44-App-Id": "example", "Base44-Service-Authorization": "Bearer test",
