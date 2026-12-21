@@ -5,8 +5,8 @@ name: Publish SDK Change to Docs
 # (English and locale mirrors). Runs when a drift PR (bot/drift/*, opened by the
 # base44-github-actions app) merges; can be dispatched for any commit.
 #
-# The docs PR is marked as waiting for the SDK release that contains the commit, so
-# mintlify-docs' release gate holds it until then.
+# The docs PR is marked as waiting for the SDK release that contains the commit and
+# opened as a draft; mintlify-docs' release gate keeps it a draft until then.
 #
 # Triggered by the push to main rather than the PR event so it runs on main and can use
 # the `drift` environment, which holds the docs bot key and only main can use.
@@ -162,20 +162,6 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      # The docs PR waits for the SDK release only if mintlify-docs main requires the
-      # release gate's status. Without that rule, a reviewer could merge it early.
-      - name: Check mintlify-docs holds waiting PRs
-        env:
-          GH_TOKEN: ${{ steps.docs-token.outputs.token }}
-        run: |
-          set -euo pipefail
-          ruleset="$(gh api "repos/${DOCS_REPO}/rules/branches/main" --jq '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] | index("SDK released") != null')"
-          classic="$(gh api "repos/${DOCS_REPO}/branches/main" --jq '((.protection.required_status_checks.contexts // []) | index("SDK released")) != null')"
-          if [ "$ruleset" != true ] && [ "$classic" != true ]; then
-            echo "::error::mintlify-docs main doesn't require the 'SDK released' status, so a docs PR waiting for this release could merge early. Add that required check first."
-            exit 1
-          fi
-
       - name: Checkout mintlify-docs
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -228,7 +214,7 @@ jobs:
             echo
             cat "$RUNNER_TEMP/summary.md"
             echo
-            echo "This PR waits for the SDK release that includes \`${SHORT}\`: the \"SDK released\" check stays pending until then. Approve it and enable auto-merge, and it merges once the release is out."
+            echo "This PR waits for the SDK release that includes \`${SHORT}\`. Until then it stays a draft and the \"SDK released\" check stays pending. Within an hour of the release, mintlify-docs' release gate marks it ready for review, and it can be merged. Don't mark it ready yourself: the gate turns it back into a draft."
             echo
             echo "<!-- waits-for-sdk-commit: ${HEAD} -->"
             echo
@@ -256,6 +242,25 @@ jobs:
             Source: https://github.com/base44/javascript-sdk/commit/${{ steps.range.outputs.head }}
           labels: drift, waits-for:sdk-release
           reviewers: ${{ steps.reviewers.outputs.list }}
+          draft: "true"
+
+      # A draft can't be merged, so the new PR is held from the start; mintlify-docs' release
+      # gate marks it ready once the release is out. An existing PR is the gate's to hold or
+      # release, so a rerun after the release doesn't draft it again.
+      - name: Check the new PR is a draft
+        if: steps.pr.outputs.operation == 'created'
+        env:
+          GH_TOKEN: ${{ steps.docs-token.outputs.token }}
+          URL: ${{ steps.pr.outputs.url }}
+        run: |
+          set -euo pipefail
+          if [ "$(gh pr view "$URL" --json isDraft --jq .isDraft)" != true ]; then
+            gh pr ready "$URL" --undo
+          fi
+          if [ "$(gh pr view "$URL" --json isDraft --jq .isDraft)" != true ]; then
+            echo "::error::Couldn't make $URL a draft, so it could merge before the SDK release. Convert it to a draft by hand."
+            exit 1
+          fi
 
       - name: Report
         env:

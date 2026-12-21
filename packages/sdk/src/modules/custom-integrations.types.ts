@@ -44,13 +44,13 @@ export interface CustomIntegrationCallResponse {
 /**
  * Module for calling custom pre-configured API integrations.
  *
- * Custom integrations allow workspace administrators to connect any external API by importing an OpenAPI specification. Apps in the workspace can then call these integrations using this module.
+ * Custom integrations allow workspace owners and admins to connect any external API by importing an OpenAPI specification. Apps in the workspace can then call these integrations using this module.
  */
 export interface CustomIntegrationsModule {
   /**
    * Call a custom integration endpoint.
    *
-   * @param slug - The integration's unique identifier, as defined by the workspace admin.
+   * @param slug - The integration's unique identifier, as defined by the workspace owner or admin who added it.
    * @param operationId - The endpoint in `method:path` format. For example, `"get:/contacts"`, or `"post:/users/{id}"`. The method is the HTTP verb in lowercase and the path matches the OpenAPI specification.
    * @param params - Optional parameters including payload, pathParams, and queryParams.
    * @returns Promise resolving to the integration call response.

@@ -91,12 +91,103 @@ describe('scoped-docs-patch', () => {
     expect(git(target, 'status', '--porcelain')).toBe('');
   });
 
-  test('refuses when the published page already differs in the same lines', () => {
-    expect(run(['--base', base, '--head', head, '--target', target, '--apply'], dir).status).toBe(0);
+  test('refuses when the published page has other changes in the same lines', () => {
+    const edited = basePage.replace('``"a"``, ``"b"``', '``"a"``, ``"b"``, ``"x"``');
+    for (const rel of allCopies()) write(target, rel, edited);
+    git(target, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qam', 'hand edit');
     const res = run(['--base', base, '--head', head, '--target', target, '--apply'], dir);
     expect(res.status).toBe(1);
     expect(res.stderr).toMatch(/does not apply cleanly/);
     expect(res.stderr).toMatch(/patch does not apply/);
+    expect(git(target, 'status', '--porcelain')).toBe('');
+  });
+
+  test('reports nothing to publish when every copy already has the change', () => {
+    for (const rel of allCopies()) write(target, rel, headPage);
+    git(target, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qam', 'published by hand');
+    const res = run(['--base', base, '--head', head, '--target', target, '--apply'], dir);
+    expect(res.status, res.stderr).toBe(0);
+    expect(res.outputs).toEqual({ changed: 'false', files: '' });
+    expect(res.stdout).toMatch(/already match this change/);
+    expect(git(target, 'status', '--porcelain')).toBe('');
+  });
+
+  describe('on a page that repeats a block', () => {
+    // Two methods with the same Options block; the change touches only m1's.
+    const block = (name: string, options: string) => [`## ${name}`, '', 'Parameters', '', 'model', '', `Options: ${options}`, '', 'Returns'].join('\n');
+    const page = (m1: string, m2: string) => ['# Page', '', block('m1', m1), '', block('m2', m2), '', '## See also', ''].join('\n');
+
+    beforeEach(() => {
+      write(base, PAGE, page('a, b', 'a, b, c'));
+      write(head, PAGE, page('a, b, c', 'a, b, c'));
+    });
+
+    test('a different hand edit still fails, though the new lines appear elsewhere on the page', () => {
+      for (const rel of allCopies()) write(target, rel, page('a, b, x', 'a, b, c'));
+      git(target, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qam', 'hand edit');
+      const res = run(['--base', base, '--head', head, '--target', target, '--apply'], dir);
+      expect(res.status).toBe(1);
+      expect(res.stderr).toMatch(/does not apply cleanly/);
+      expect(git(target, 'status', '--porcelain')).toBe('');
+    });
+
+    test('a copy where only some of the change\'s pages match fails, rather than patching the matching ones again', () => {
+      write(base, PAGE, page('a, b', 'a, b'));
+      write(head, PAGE, page('a, b, c', 'a, b'));
+      const other = 'interfaces/other.mdx';
+      write(base, other, 'old\n');
+      write(head, other, 'new\n');
+      for (const p of ['', ...LOCALES.map((l) => `${l}/`)]) {
+        write(target, `${p}${DOCS_PATH}/${PAGE}`, page('a, b', 'a, b'));
+        write(target, `${p}${DOCS_PATH}/${other}`, 'old\n');
+      }
+      write(target, `${DOCS_PATH}/${PAGE}`, page('a, b, c', 'a, b'));
+      git(target, 'add', '-A');
+      git(target, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'one page published by hand');
+      const res = run(['--base', base, '--head', head, '--target', target, '--apply'], dir);
+      expect(res.status).toBe(1);
+      expect(res.stderr).toMatch(/1 of the 2 pages already match/);
+      expect(git(target, 'status', '--porcelain')).toBe('');
+    });
+
+    test('a copy that already matches is left alone, not patched again elsewhere on the page', () => {
+      write(base, PAGE, page('a, b', 'a, b'));
+      write(head, PAGE, page('a, b, c', 'a, b'));
+      for (const rel of allCopies()) write(target, rel, page('a, b', 'a, b'));
+      write(target, `${DOCS_PATH}/${PAGE}`, page('a, b, c', 'a, b'));
+      git(target, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qam', 'English published by hand');
+      const res = run(['--base', base, '--head', head, '--target', target, '--apply'], dir);
+      expect(res.status, res.stderr).toBe(0);
+      for (const rel of allCopies()) expect(readFileSync(join(target, rel), 'utf8')).toBe(page('a, b, c', 'a, b'));
+    });
+  });
+
+  test('fails when some of the change\'s pages were published by hand and others weren\'t', () => {
+    const other = 'interfaces/other.mdx';
+    write(base, other, 'old\n');
+    write(head, other, 'new\n');
+    for (const p of ['', ...LOCALES.map((l) => `${l}/`)]) write(target, `${p}${DOCS_PATH}/${other}`, 'old\n');
+    write(target, `${DOCS_PATH}/${PAGE}`, headPage);
+    git(target, 'add', '-A');
+    git(target, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'one page published by hand');
+    const res = run(['--base', base, '--head', head, '--target', target, '--apply'], dir);
+    expect(res.status).toBe(1);
+    expect(res.stderr).toMatch(/1 of the 2 pages already match/);
+    expect(git(target, 'status', '--porcelain')).toBe('');
+  });
+
+  test('applies only to the copies that don\'t have the change yet', () => {
+    write(target, `${DOCS_PATH}/${PAGE}`, headPage);
+    git(target, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qam', 'English published by hand');
+    const summary = join(dir, 'summary.md');
+    const res = run(['--base', base, '--head', head, '--target', target, '--apply', '--summary', summary], dir);
+    expect(res.status, res.stderr).toBe(0);
+    expect(res.outputs).toEqual({ changed: 'true', files: PAGE });
+    for (const rel of allCopies()) expect(readFileSync(join(target, rel), 'utf8')).toBe(headPage);
+    expect(git(target, 'status', '--porcelain').trimEnd().split('\n')).toHaveLength(LOCALES.length);
+    const text = readFileSync(summary, 'utf8');
+    expect(text).toContain('Applied to `de`, `fr`');
+    expect(text).toContain('Already on the published pages, so left alone: English');
   });
 
   test('refuses when a locale copy is missing rather than patching the rest', () => {
