@@ -50,6 +50,8 @@
   "FunctionsModule",
   "ImportResult",
   "IntegrationsModule",
+  "LiveSessionOptions",
+  "LiveSessionsModule",
   "PaymentsErrorCode",
   "PaymentsModule",
   "PaymentsRecurringFrequency",

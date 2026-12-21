@@ -99,6 +99,8 @@ export interface VoiceSession {
 /**
  * Voice module for managing live voice sessions.
  *
+ * For new code, use the {@link LiveSessionsModule | live sessions module}. It creates the same sessions, and it can also start a session with video.
+ *
  * A voice session is a live conversation between a user and a voice agent. You can give a voice agent access to your app's tools and data with an [MCP profile](/developers/app-code/overview/project-structure#mcp-config), a named list of the tools the voice agent can use.
  *
  * The voice module provides the following backend functionality:
