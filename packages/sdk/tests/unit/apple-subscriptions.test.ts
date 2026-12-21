@@ -62,10 +62,16 @@ describe("auto-renewable iOS subscriptions", () => {
 
   it("binds a signed device purchase to its user and returns its original transaction ID", async () => {
     const request = { signedTransaction: transaction("original"), appAccountToken };
-    const subscriptions = createAppleSubscriptionService(config);
+    const { environment, bundleId, productIds } = config;
+    const subscriptions = createAppleSubscriptionService({ environment, bundleId, productIds });
     await expect(subscriptions.verifyPurchase(request)).resolves.toEqual({
+      ...transactions.samples.original.claims, revoked: false, isUpgraded: false,
       transactionId: originalTransactionId, originalTransactionId, productId, environment: "Sandbox",
     });
+    await expect(subscriptions.getStatus(account)).rejects.toThrow("In-App Purchase key");
+    await expect(subscriptions.verifyPurchase({ ...request, signedTransaction: transaction("revoked") }))
+      .resolves.toMatchObject({ revoked: true });
+    expect(() => createAppleSubscriptionService({ ...config, signingKey: "" })).toThrow("In-App Purchase key");
     await expect(subscriptions.verifyPurchase({ ...request, signedTransaction: transaction("otherAccount") })).rejects.toThrow();
     await expect(subscriptions.verifyPurchase({ ...request, signedTransaction: transaction("oneTime") })).rejects.toThrow();
   });
@@ -79,6 +85,11 @@ describe("auto-renewable iOS subscriptions", () => {
     const apple = lookup().reply(200, appleResponse(item(1)));
     await expect(createAppleSubscriptionService(config).getStatus(account)).resolves.toMatchObject({ active: true, productId });
     apple.done();
+  });
+
+  it("waits for a future signed period to start even if Apple reports it as active", async () => {
+    vi.setSystemTime(transactions.claims.purchaseDate - 1);
+    await expect(service(item(1)).getStatus(account)).resolves.toMatchObject({ active: false });
   });
 
   it("reports the current product after a plan change", async () => {

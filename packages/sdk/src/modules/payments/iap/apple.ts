@@ -3,7 +3,7 @@ import { subscriptionStatus } from "./subscriptions.js";
 import type {
   ApplePurchaseConfig, ApplePurchaseInput, AppleSubscriptionConfig, AppleSubscriptionService, VerifiedApplePurchase,
 } from "./types.js";
-import { createAppleVerification, verifiedPurchase } from "./verifier.js";
+import { createAppleVerification, verifiedPurchase, verifiedSubscription } from "./verifier.js";
 
 /**
  * Derives a stable StoreKit account token from a Base44 app user ID.
@@ -62,36 +62,36 @@ export function createApplePurchaseVerifier(
 }
 
 /**
- * Creates a server-side service for verifying auto-renewable purchases and checking
- * current access with [Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses).
- * Keep the In-App Purchase signing key in your backend secrets. Use a separate service and store for Sandbox.
+ * Verifies Apple-signed subscription periods without API credentials. To also call
+ * [Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses),
+ * supply the issuer ID, key ID, and In-App Purchase signing key PEM from backend secrets.
  *
- * @param config - Trusted app identity, allowed subscription products, and App Store Server API credentials.
- * @returns A service for verifying enrollment and retrieving current access for a stored subscription.
- * @throws {TypeError} When the identity, product catalog, or App Store credentials are missing.
+ * @param config - Trusted app identity, allowed subscription products, and optional App Store Server API credentials.
+ * @returns A service for verifying signed periods and optionally checking live status.
+ * @throws {TypeError} When the identity or product catalog is invalid or only part of the key is supplied.
  * @example
  * ```typescript
- * // Check a subscription in an authenticated backend function
+ * // Verify a signed period in an authenticated backend function
  * import { appAccountTokenFor, createAppleSubscriptionService } from "@base44/sdk/iap";
  * const subscriptions = createAppleSubscriptionService({
  *   bundleId: "com.example.shop", environment: "Production", appAppleId: 123456789,
- *   productIds: ["shop.pro.monthly"], issuerId, keyId, signingKey,
+ *   productIds: ["shop.pro.monthly"],
  * });
  * const user = await base44.auth.me();
- * const access = await subscriptions.getStatus({ originalTransactionId, appAccountToken: appAccountTokenFor(user.id) });
+ * const period = await subscriptions.verifyPurchase({ signedTransaction, appAccountToken: appAccountTokenFor(user.id) });
  * ```
  */
 export function createAppleSubscriptionService(config: AppleSubscriptionConfig): AppleSubscriptionService {
   const apple = createAppleVerification(config);
   const products = new Set(config.productIds);
   if (!products.size || [...products].some(id => !id)) throw new TypeError("Configure subscription products.");
+  const { issuerId, keyId, signingKey } = config;
+  const key = issuerId === undefined && keyId === undefined && signingKey === undefined ? undefined : config;
   return {
-    getStatus: subscriptionStatus(apple, products, config),
+    getStatus: subscriptionStatus(apple, products, key),
     async verifyPurchase(input) {
       const tx = await apple.accountTransaction(input);
-      const { transactionId, originalTransactionId, productId } = verifiedPurchase(tx, "Auto-Renewable Subscription");
-      if (!products.has(productId)) throw new Error("Unknown subscription product.");
-      return { transactionId, originalTransactionId, productId, environment: apple.environment };
+      return { ...verifiedSubscription(tx, products), environment: apple.environment };
     },
   };
 }

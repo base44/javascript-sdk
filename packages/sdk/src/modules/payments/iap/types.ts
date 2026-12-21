@@ -35,22 +35,24 @@ export interface VerifiedApplePurchase {
   environment: ApplePurchaseConfig["environment"];
 }
 
-/** Server configuration for auto-renewable subscriptions in one branded iOS app. */
+/** Supply `issuerId`, `keyId` and `signingKey` together only for live App Store Server API lookups. */
 export type AppleSubscriptionConfig = AppleAppIdentity & {
   /** Auto-renewable product IDs that grant access to this app's plans. */
   productIds: readonly string[];
-  /** App Store Connect issuer ID, In-App Purchase key ID, and private key PEM. Keep the key server-side. */
-  issuerId: string;
-  keyId: string;
-  signingKey: string;
-};
+} & (NonNullable<IapConfig["subscriptionKey"]> | { issuerId?: never; keyId?: never; signingKey?: never });
 
-/** The verified account's subscription lineage, used for later server-side lookups. */
+/** An Apple-signed subscription period. All dates are in epoch milliseconds. */
 export interface VerifiedAppleSubscription {
   transactionId: string;
   originalTransactionId: string;
   productId: string;
   environment: AppleAppIdentity["environment"];
+  purchaseDate: number;
+  expiresDate: number;
+  signedDate: number;
+  /** A revoked or upgraded period no longer grants access. */
+  revoked: boolean;
+  isUpgraded: boolean;
 }
 
 /** A server-side entitlement decision. Active access ends at an Apple-signed timestamp in epoch milliseconds. */
@@ -63,7 +65,7 @@ export interface AppleSubscriptionService {
   /**
    * Verifies the signed purchase against the current user and product catalog before binding the subscription.
    * @param purchase - StoreKit transaction JWS and the account token derived by the authenticated backend.
-   * @returns The transaction ID and original transaction ID to persist for that user.
+   * @returns The verified period, including its dates and revocation and upgrade flags. Check these before granting access.
    * @throws When Apple verification fails or the signed transaction does not match the user and catalog.
    * @example
    * ```typescript
@@ -76,7 +78,7 @@ export interface AppleSubscriptionService {
    * Gets the latest status for the stored original transaction and verifies the signed evidence from Apple.
    * @param subscription - Server-stored original transaction ID and the current user's expected account token.
    * @returns Current product, access status, and the signed access deadline when active.
-   * @throws When Apple cannot be reached or the evidence cannot be verified. Retry before granting or extending access.
+   * @throws When the In-App Purchase key is missing, Apple is unavailable, or verification fails.
    * @example
    * ```typescript
    * // Check access to a protected feature
@@ -101,8 +103,8 @@ export interface IapConfig {
   appAppleId: number;
   /** Product IDs and grants, including products still owned by existing customers. */
   products: Readonly<Record<string, AppleProduct>>;
-  /** App Store Connect In-App Purchase key. Required for auto-renewable products. */
-  subscriptionKey?: Pick<AppleSubscriptionConfig, "issuerId" | "keyId" | "signingKey">;
+  /** Optional In-App Purchase key for live status and billing grace. Keep the signing key PEM on the server. */
+  subscriptionKey?: { issuerId: string; keyId: string; signingKey: string };
 }
 
 /** An acknowledgment that the server recorded a purchase or a subscription enrollment. */
@@ -120,7 +122,7 @@ export interface AppleEntitlements {
   credits: number;
   /** Product IDs of permanent unlocks the current user owns. */
   unlocks: string[];
-  /** Live Apple decisions for enrolled subscriptions. Check both active and productId. */
+  /** Access from signed periods or configured live lookups. Check both active and productId. */
   subscriptions: AppleSubscriptionAccess[];
 }
 
@@ -128,7 +130,7 @@ export interface AppleEntitlements {
  * Verifies [StoreKit purchases](https://developer.apple.com/documentation/storekit/in-app-purchase) and records delivery.
  *
  * - Recover unfinished purchases without granting the same purchase twice.
- * - Apply refund notifications and check subscription access with Apple.
+ * - Apply signed renewals and refunds. Optionally refresh subscription status with Apple.
  *
  * ## Authentication modes
  *
@@ -163,7 +165,8 @@ export interface IapModule {
    */
   fulfillPurchase(input: { signedTransaction: string }): Promise<ApplePurchaseAcknowledgment>;
   /**
-   * Reads purchased credits and unlocks, applies signed refunds, and refreshes subscriptions with Apple.
+   * Reads credits, unlocks, and subscription access after signed refunds. By default, access ends
+   * at the latest verified period's expiry. A configured subscription key enables live status checks.
    * @param options - Select the environment on the server. Defaults to Production.
    * @returns Promise resolving to the current user's access in the selected environment.
    * @throws When a read or verification fails. Retry without granting or extending access.
@@ -177,7 +180,7 @@ export interface IapModule {
   getEntitlements(options?: { environment: AppleAppIdentity["environment"] }): Promise<AppleEntitlements>;
   /**
    * Verifies [App Store Server Notifications V2](https://developer.apple.com/documentation/appstoreservernotifications)
-   * and records direct purchase refunds, reversals, and revocations. Other valid events need no write.
+   * and records renewals for enrolled buyers, refunds, reversals, and revocations.
    * @param input - The signed payload from Apple's webhook request body.
    * @returns Promise resolving when the server can acknowledge the notification.
    * @throws When signature verification or storage fails. Return a failure to Apple.

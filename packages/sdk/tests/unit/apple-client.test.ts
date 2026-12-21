@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import nock from "nock";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClientFromRequest } from "../../src/client.js";
 import { APPLE_PURCHASE_SCHEMAS, withIap } from "../../src/modules/payments/iap/index.js";
 import { purchase, signedNotification, signedSample, trustFixtures } from "./fixtures/apple.js";
@@ -10,10 +10,10 @@ const sandbox = { environment: "Sandbox" } as const;
 const owner = "example-iap-member";
 const server = "https://app.example.test";
 const entities = "/api/apps/brand/entities";
-trustFixtures(fixture.header);
+trustFixtures(fixture.header, fixture.periods.header);
 const signingKey = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ type: "pkcs8", format: "pem" }).toString();
 
-function client(userId = owner) {
+function client(userId = owner, live = false) {
   const base44 = createClientFromRequest(new Request(server, {
     headers: {
       "Base44-Api-Url": server, "Base44-App-Id": "brand", "Base44-Service-Authorization": "Bearer service",
@@ -27,12 +27,20 @@ function client(userId = owner) {
       "store.unlock": { type: "Non-Consumable" },
       "store.monthly": { type: "Auto-Renewable Subscription" },
     },
-    subscriptionKey: { issuerId: "test-issuer", keyId: "TEST", signingKey },
+    subscriptionKey: live ? { issuerId: "test-issuer", keyId: "TEST", signingKey } : undefined,
   }).payments.iap;
 }
 
 function notify(key: keyof typeof fixture.samples) {
   return client("").handleNotification({ signedPayload: signedNotification(key) });
+}
+
+function notifyPeriod(key: keyof typeof fixture.periods.samples) {
+  const { header, samples } = fixture.periods;
+  const { transaction, transactionSignature, notification, signature } = samples[key];
+  const signedTransactionInfo = signedSample(header, { claims: transaction, signature: transactionSignature }, fixture.device.renewal.claims);
+  const claims = { ...notification, version: "2.0", data: { ...fixture.app, signedTransactionInfo } };
+  return client("").handleNotification({ signedPayload: signedSample(header, { claims, signature }) });
 }
 
 function mockEntity(name: string, failNextWrite = false) {
@@ -62,6 +70,7 @@ function mockEntity(name: string, failNextWrite = false) {
     const more = start + 1 < found.length;
     return { items: found.slice(start, start + 1), has_more: more, next_cursor: more ? String(start + 1) : null };
   });
+  return rows;
 }
 
 function store(failFirstWrite?: "grant" | "event") {
@@ -78,6 +87,7 @@ describe("base44.payments.iap", () => {
     }
   });
   afterEach(() => {
+    vi.useRealTimers();
     nock.cleanAll();
     nock.enableNetConnect();
   });
@@ -91,6 +101,17 @@ describe("base44.payments.iap", () => {
     await expect(client().getEntitlements(sandbox)).resolves.toEqual({
       environment: "Sandbox", credits: 30, unlocks: [], subscriptions: [],
     });
+  });
+
+  it("acknowledges a credit pack saved before subscription periods were added without crediting it twice", async () => {
+    const grants = mockEntity("ApplePurchaseGrant");
+    mockEntity("ApplePurchaseEvent");
+    const iap = client();
+    await iap.fulfillPurchase(purchase("paid"));
+    for (const field of ["purchaseDate", "expiresDate", "signedDate", "status"]) delete grants[0][field];
+    await expect(iap.fulfillPurchase(purchase("paid"))).resolves.toMatchObject({ fulfilled: true });
+    expect((await iap.getEntitlements(sandbox)).credits).toBe(30);
+    expect(grants).toHaveLength(1);
   });
 
   it("removes credits on a refund and ignores a late duplicate after a reversal", async () => {
@@ -192,7 +213,63 @@ describe("base44.payments.iap", () => {
     expect((await client().getEntitlements(sandbox)).credits).toBe(0);
   });
 
+  it("uses the newest verified period without a key and stops access at its signed expiry", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { purchaseDate, expiresDate } = fixture.device.renewal.claims;
+    vi.setSystemTime(fixture.device.monthly.claims.purchaseDate + 1000);
+    const iap = store();
+    await iap.fulfillPurchase(purchase("monthly"));
+    await iap.fulfillPurchase(purchase("renewal"));
+    expect((await iap.getEntitlements(sandbox)).subscriptions[0]).toMatchObject({
+      active: true, accessUntil: fixture.device.monthly.claims.expiresDate,
+    });
+    vi.setSystemTime(purchaseDate);
+    await iap.fulfillPurchase(purchase("monthly"));
+    await notify("subscription");
+    expect((await iap.getEntitlements(sandbox)).subscriptions).toEqual([
+      { active: true, status: "active", productId: "store.monthly", accessUntil: expiresDate },
+    ]);
+    expect((await iap.getEntitlements()).subscriptions).toEqual([]);
+    expect((await client("other").getEntitlements(sandbox)).subscriptions).toEqual([]);
+    vi.setSystemTime(expiresDate);
+    expect((await iap.getEntitlements(sandbox)).subscriptions).toEqual([
+      { active: false, status: "expired", productId: "store.monthly", accessUntil: null },
+    ]);
+  });
+
+  it("renews the enrolled buyer from a signed notification and applies refunds only to that period", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { signedDate, expiresDate } = fixture.device.renewal.claims;
+    vi.setSystemTime(signedDate + 10);
+    const iap = store();
+    await iap.fulfillPurchase(purchase("monthly"));
+    const access = async () => (await iap.getEntitlements(sandbox)).subscriptions[0];
+    await expect(notifyPeriod("unrelated")).rejects.toThrow("owner");
+    expect((await access()).active).toBe(false);
+    await notifyPeriod("renew");
+    await notifyPeriod("renew");
+    expect(await access()).toMatchObject({ active: true, accessUntil: expiresDate });
+    await notifyPeriod("refundPeriod");
+    await iap.fulfillPurchase(purchase("renewal"));
+    expect((await access()).status).toBe("revoked");
+    await notifyPeriod("reversePeriod");
+    await notifyPeriod("refundPeriod");
+    expect(await access()).toMatchObject({ active: true, accessUntil: expiresDate });
+  });
+
+  it("does not fall back to a signed period if a configured status lookup fails", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(fixture.device.renewal.claims.signedDate);
+    await store().fulfillPurchase(purchase("renewal"));
+    const { originalTransactionId } = fixture.device.renewal.claims;
+    nock("https://api.storekit-sandbox.apple.com")
+      .get(`/inApps/v1/subscriptions/${originalTransactionId}`).query({}).replyWithError("Apple unavailable");
+    await expect(client(owner, true).getEntitlements(sandbox)).rejects.toThrow("Apple unavailable");
+  });
+
   it("authorizes the signed renewal even after Apple refunded an earlier period", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(fixture.device.renewal.claims.signedDate);
     await store().fulfillPurchase(purchase("monthly"));
     await notify("subscription");
     const { originalTransactionId, subscriptionGroupIdentifier, expiresDate } = fixture.device.renewal.claims;
@@ -200,7 +277,7 @@ describe("base44.payments.iap", () => {
     const apple = nock("https://api.storekit-sandbox.apple.com")
       .get(`/inApps/v1/subscriptions/${originalTransactionId}`).query({})
       .reply(200, { ...fixture.app, data: [{ subscriptionGroupIdentifier, lastTransactions: [renewal] }] });
-    expect((await client().getEntitlements(sandbox)).subscriptions).toEqual([
+    expect((await client(owner, true).getEntitlements(sandbox)).subscriptions).toEqual([
       { active: true, status: "active", productId: "store.monthly", accessUntil: expiresDate },
     ]);
     apple.done();

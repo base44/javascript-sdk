@@ -192,5 +192,61 @@
       },
       "signature": "9Shoea3uSqdHWA-Sn5Bfe7SepceKs_kBdA1sbYcokMW4huVKFHNj4niOyFUEbly2GsTe-e3NrJ_Kn5hXycEnmg"
     }
+  },
+  "periods": {
+    "header": {
+      "alg": "ES256",
+      "x5c": [
+        "MIIBUzCB+aADAgECAgEDMAoGCCqGSM49BAMCMBoxGDAWBgNVBAMMD1NESyB0ZXN0IGlzc3VlcjAeFw0yNDAxMDEwMDAwMDBaFw00MDAxMDEwMDAwMDBaMBgxFjAUBgNVBAMMDVNESyB0ZXN0IGxlYWYwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARTebiykOsI6I+hIobybJww9naxtqSed9AgrIeCtcH/11m5Igd9a33AkfzagLsQ8kdIxglitNnSBFrGrqnZh9RjozIwMDAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB/wQEAwIHgDAQBgoqhkiG92NkBgsBBAIFADAKBggqhkjOPQQDAgNJADBGAiEAwazSTuRIVDHdxXJb0RkTj4MjGmso93NX+VYqyQ1PTR4CIQDEsFgPv/da2MDv9VEnomeru1YeCFe0hPPp1oAOKCSrGQ==",
+        "MIIBVTCB/KADAgECAgECMAoGCCqGSM49BAMCMBgxFjAUBgNVBAMMDVNESyB0ZXN0IHJvb3QwHhcNMjQwMTAxMDAwMDAwWhcNNDAwMTAxMDAwMDAwWjAaMRgwFgYDVQQDDA9TREsgdGVzdCBpc3N1ZXIwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQ8J2gmbQ1K7Jm3N5k5Y7H3rDYU+DhpEnu0E4AflxPnAdrrVrJfDL0SPoQr3TGGTxBQxV1/fO+pPZ1Em2+3xzZyozUwMzAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwICBDAQBgoqhkiG92NkBgIBBAIFADAKBggqhkjOPQQDAgNIADBFAiAj2U4VSByj3/aJ+WGwzOBkeW5lrFBg/X2aS5Ru3HXvQgIhAIkWwradowZSb8unEePCd6Tjrk1xkhi930QqsYoDqISC",
+        "MIIBQjCB6KADAgECAgEBMAoGCCqGSM49BAMCMBgxFjAUBgNVBAMMDVNESyB0ZXN0IHJvb3QwHhcNMjQwMTAxMDAwMDAwWhcNNDAwMTAxMDAwMDAwWjAYMRYwFAYDVQQDDA1TREsgdGVzdCByb290MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEsBHH/r2NllzisXCwCfRQ6mkS1VtDS49BqRrmJAOdrh9QGwSF2RVqHF+b/nX+EPzIouv6h/U2X4nQd6ch1HlKNaMjMCEwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAgQwCgYIKoZIzj0EAwIDSQAwRgIhAIn4qkmNfgUZjMiIh6YKnVFDp0be1hxhPXbgIGoOQcbHAiEAzluIzxTztCOEkoziSPhGSjBzt8nj3p1TuwCIbJRcab4="
+      ]
+    },
+    "samples": {
+      "renew": {
+        "notification": {
+          "notificationType": "DID_RENEW",
+          "notificationUUID": "1c927af6-54ca-4be9-b1f7-5d207bc594d7",
+          "signedDate": 2174774401001
+        },
+        "transaction": {},
+        "transactionSignature": "heTCKDEsjXFRclJ6bsOq3kWiST74qbUeB2gF9sDYdfpTivGY3hPg5VDl6GQXPOIM12WgPJBqXn_voTfWwZY7PA",
+        "signature": "hSKBrqembp4TvnZODXzVmJdebg4b0G9uZNzJ6f9Uj6rbPcOWaykWvlrIIwgI5Nt9m6qDLx2QmDOAtfCGjjCp1g"
+      },
+      "unrelated": {
+        "notification": {
+          "notificationType": "DID_RENEW",
+          "notificationUUID": "04a06039-5158-4829-a9b1-f09749723329",
+          "signedDate": 2174774401002
+        },
+        "transaction": {
+          "appAccountToken": "5909e19e-cdc6-4cfb-a09a-168b0c06ec71"
+        },
+        "transactionSignature": "E541Y8kcWXiYESn8B6Vmsup0ml0I-Xkz7PDaWrMymNOh997q5fRdDSbtAZbstFvBuV906qOjQLmrDt2Gt8tOEw",
+        "signature": "pWqZdEvRAq1el4KvoAPqTgIxkhUkEKW2qPLUkRKns8xUPpOHO-9HK0jxvp18spbuIyLZlbs0cZlpeV4leYHM0Q"
+      },
+      "refundPeriod": {
+        "notification": {
+          "notificationType": "REFUND",
+          "notificationUUID": "3ebda4c7-0adc-4fd5-a821-53b4dc1cfd5f",
+          "signedDate": 2174774401003
+        },
+        "transaction": {
+          "revocationDate": 2174774401002
+        },
+        "transactionSignature": "KW9KinigP_TcDB68o3QNn4he3fBwUfng9IAdDlNv4LiR9HOxnW4NliQ7SUkFD3erOnCRjOKv68u3QFoIkVs9tw",
+        "signature": "bXXs101AW6xC5KtEO-4wZ3vjQiBlsYTI6YZGOGWNjHvW-iYAsiSj9Gq5TLMgCBPLOIH1IxWd2CdBh7FJ1Gcolg"
+      },
+      "reversePeriod": {
+        "notification": {
+          "notificationType": "REFUND_REVERSED",
+          "notificationUUID": "2cb1b586-1753-4a8b-bfb3-ab826cc366a1",
+          "signedDate": 2174774401004
+        },
+        "transaction": {},
+        "transactionSignature": "_icT6VFLl8dJCE9ni6Hwxbs1UJfiATCco2cp5Yf6iDNunwLwBbK5cHecwC33Gfchc5JTfcsffvczL5jjbY8dkw",
+        "signature": "AdW3sDjD2zMWTE2Qx72ND-Na2oTwYIBbEGTjx9A9pRSQdSMc7WyH2GtHg8tGYgbbqIiW6kpnmqqSIeizps9ZPw"
+      }
+    }
   }
 }

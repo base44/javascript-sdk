@@ -3,9 +3,9 @@ import type { PaymentsWithIap } from "../../payments.types.js";
 import { appAccountTokenFor } from "./apple.js";
 import { purchaseLedger } from "./ledger.js";
 import { verifyNotification } from "./notifications.js";
-import { subscriptionStatus } from "./subscriptions.js";
+import { signedAccess, subscriptionStatus } from "./subscriptions.js";
 import type { AppleAppIdentity, IapConfig, IapModule } from "./types.js";
-import { appleEnvironmentHint, createAppleVerification, verifiedPurchase } from "./verifier.js";
+import { appleEnvironmentHint, createAppleVerification, verifiedPurchase, verifiedSubscription } from "./verifier.js";
 
 export type * from "./types.js";
 export { appAccountTokenFor, createApplePurchaseVerifier, createAppleSubscriptionService } from "./apple.js";
@@ -30,7 +30,8 @@ const purchaseFields = ["bundleId", "environment", "transactionId", "originalTra
  * Only the service role can read or write these records.
  */
 export const APPLE_PURCHASE_SCHEMAS = [
-  schema("ApplePurchaseGrant", [...purchaseFields, "appUserId", "type"], ["quantity", "credits"]),
+  schema("ApplePurchaseGrant", [...purchaseFields, "appUserId", "type", "status"],
+    ["quantity", "credits", "purchaseDate", "expiresDate", "signedDate"]),
   schema("ApplePurchaseEvent", [...purchaseFields, "notificationUUID", "notificationType"], ["signedDate"]),
 ];
 
@@ -40,10 +41,10 @@ export const APPLE_PURCHASE_SCHEMAS = [
  * Keep product settings and credentials on the server.
  *
  * @param base44 - The current request's Base44 client with service role access.
- * @param config - App identity, products, and the In-App Purchase key for subscriptions.
+ * @param config - App identity, products, and an optional In-App Purchase key for live status.
  * @returns A new client with `base44.payments.iap`. The original client is unchanged.
  * @throws {Error} When the client lacks service role access.
- * @throws {TypeError} When the app, products, or subscription credentials are missing or invalid.
+ * @throws {TypeError} When the app or products are invalid or supplied credentials are incomplete.
  *
  * @example
  * ```typescript
@@ -78,7 +79,7 @@ export function withIap(base44: Base44Client, config: IapConfig): Base44Client &
 
   function services(identity: AppleAppIdentity) {
     const apple = createAppleVerification(identity);
-    const getStatus = plans.size ? subscriptionStatus(apple, plans, subscriptionKey) : undefined;
+    const getStatus = subscriptionKey === undefined ? undefined : subscriptionStatus(apple, plans, subscriptionKey);
     const ledger = purchaseLedger(asServiceRole.entities, identity);
     return { apple, getStatus, ledger };
   }
@@ -104,31 +105,39 @@ export function withIap(base44: Base44Client, config: IapConfig): Base44Client &
       const tx = await apple.accountTransaction({ signedTransaction, appAccountToken });
       const product = products.get(tx.productId ?? "");
       if (!product) throw new Error("Unknown Apple product.");
-      const purchase = verifiedPurchase(tx, product.type);
-      const credits = product.type === "Consumable" ? product.credits * purchase.quantity : 0;
-      if (!Number.isSafeInteger(credits)) throw new Error("Invalid Apple credit grant.");
-      await ledger.grant({ appUserId, ...purchase, credits });
-      return { fulfilled: true, transactionId: purchase.transactionId, environment: apple.environment };
+      if (product.type === "Auto-Renewable Subscription") {
+        await ledger.enroll(appUserId, verifiedSubscription(tx, plans));
+      } else {
+        const purchase = verifiedPurchase(tx, product.type);
+        const credits = product.type === "Consumable" ? product.credits * purchase.quantity : 0;
+        if (!Number.isSafeInteger(credits)) throw new Error("Invalid Apple credit grant.");
+        await ledger.grant({
+          appUserId, ...purchase, credits, purchaseDate: tx.purchaseDate ?? 0, signedDate: tx.signedDate ?? 0,
+        });
+      }
+      return { fulfilled: true, transactionId: tx.transactionId!, environment: apple.environment };
     },
 
     async getEntitlements({ environment } = { environment: "Production" }) {
       if (environment !== "Production" && environment !== "Sandbox") throw new TypeError("Invalid Apple environment.");
       const { appUserId, appAccountToken } = await currentAccount();
       const store = stores[environment];
-      const { credits, unlocks, subscriptionIds } = await store.ledger.read(appUserId);
+      const { credits, unlocks, periods } = await store.ledger.read(appUserId);
       const subscriptions = [];
-      // A refund of a previous period must not revoke a later paid renewal.
-      for (const originalTransactionId of subscriptionIds) {
-        if (!store.getStatus) throw new Error("Configure Apple subscription products and credentials for existing plans.");
-        subscriptions.push(await store.getStatus({ originalTransactionId, appAccountToken }));
+      for (const [originalTransactionId, period] of periods) {
+        subscriptions.push(store.getStatus
+          ? await store.getStatus({ originalTransactionId, appAccountToken })
+          : signedAccess(period, plans));
       }
       return { environment, credits, unlocks, subscriptions };
     },
 
     async handleNotification({ signedPayload }) {
       const store = stores[appleEnvironmentHint(signedPayload)];
-      const event = await verifyNotification(store.apple, signedPayload);
-      if (event) await store.ledger.record(event);
+      const event = await verifyNotification(store.apple, signedPayload, plans);
+      if (!event) return;
+      if (event.period) await store.ledger.renew(event.period, event.appAccountToken);
+      else await store.ledger.record(event);
     },
   };
 

@@ -1,6 +1,7 @@
 import type { AppStoreServerAPIClient } from "@apple/app-store-server-library";
 import { validate as isUuid } from "uuid";
-import { isRevoked, type AppleVerification } from "./verifier.js";
+import type { Grant } from "./ledger.js";
+import { isRevoked, isTimestamp, type AppleVerification } from "./verifier.js";
 import type { AppleSubscriptionAccess, AppleSubscriptionService, IapConfig } from "./types.js";
 
 function denied(status: "billingRetry" | "expired" | "revoked" | "inactive", productId: string | null): AppleSubscriptionAccess {
@@ -13,9 +14,21 @@ function through(status: "active" | "gracePeriod", productId: string, deadline: 
 }
 
 /** @internal */
+export function signedAccess(period: Grant, products: ReadonlySet<string>): AppleSubscriptionAccess {
+  const { status, productId, purchaseDate, expiresDate, signedDate } = period;
+  if (status === "revoked") return denied("revoked", productId);
+  if (status !== "purchased" || !products.has(productId) || !isTimestamp(purchaseDate) || !isTimestamp(signedDate) ||
+      !isTimestamp(expiresDate) || purchaseDate > Date.now()) return denied("inactive", productId);
+  return through("active", productId, expiresDate);
+}
+
+/** @internal */
 export function subscriptionStatus(
-  apple: AppleVerification, products: ReadonlySet<string>, key: IapConfig["subscriptionKey"],
+  apple: AppleVerification, products: ReadonlySet<string>, key: Partial<IapConfig["subscriptionKey"]>,
 ): AppleSubscriptionService["getStatus"] {
+  if (key === undefined) {
+    return async () => { throw new TypeError("Live status requires an In-App Purchase key."); };
+  }
   if (!key?.signingKey || !key.issuerId || !key.keyId) {
     throw new TypeError("Configure the App Store In-App Purchase key, issuer, and key ID.");
   }
@@ -46,7 +59,7 @@ export function subscriptionStatus(
     if (!products.has(product)) return denied("inactive", null);
     const { Status } = api;
     if (isRevoked(tx) || item.status === Status.REVOKED) return denied("revoked", product);
-    if (tx.isUpgraded) return denied("inactive", product);
+    if (tx.isUpgraded || !isTimestamp(tx.purchaseDate) || tx.purchaseDate > Date.now()) return denied("inactive", product);
     switch (item.status) {
       case Status.ACTIVE: return through("active", product, tx.expiresDate);
       case Status.EXPIRED: return denied("expired", product);
