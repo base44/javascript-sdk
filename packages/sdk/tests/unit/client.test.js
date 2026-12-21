@@ -423,6 +423,37 @@ describe('Service Role Authorization Headers', () => {
     expect(scope.isDone()).toBe(true);
   });
 
+  test('a service-role function call names the user the platform forwarded, else the caller', async () => {
+    const hop = createClientFromRequest(new Request('https://fn.example', { headers: {
+      'Base44-App-Id': appId,
+      'Base44-Api-Url': serverUrl,
+      'Authorization': 'Bearer callers-service-token',
+      'Base44-Service-Authorization': 'Bearer own-service-token',
+      'Base44-On-Behalf-Of': 'Bearer user-session',
+    } }));
+    scope.post(`/api/apps/${appId}/functions/next`)
+      .matchHeader('Authorization', 'Bearer own-service-token')
+      .matchHeader('on-behalf-of', 'Bearer user-session')
+      .reply(200, {});
+    scope.post(`/api/apps/${appId}/integration-endpoints/Core/InvokeLLM`)
+      .matchHeader('on-behalf-of', 'Bearer user-session')
+      .reply(200, {});
+    scope.get(`/api/apps/${appId}/entities/User/me`)
+      .matchHeader('Authorization', 'Bearer callers-service-token')
+      .reply(200, {});
+    await hop.asServiceRole.functions.invoke('next', {});
+    await hop.asServiceRole.integrations.Core.InvokeLLM({ prompt: 'x' });
+    await hop.auth.me();
+
+    const first = createClient({ serverUrl, appId, token: 'user-session', serviceToken: 'svc' });
+    scope.post(`/api/apps/${appId}/functions/next`)
+      .matchHeader('on-behalf-of', 'Bearer user-session')
+      .reply(200, {});
+    await first.asServiceRole.functions.invoke('next', {});
+
+    expect(scope.isDone()).toBe(true);
+  });
+
   test('should use service token for service role functions operations', async () => {
     const serviceToken = 'service-token-functions-789';
     
