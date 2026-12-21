@@ -299,14 +299,24 @@ export interface ListFilesResult {
 /**
  * Parameters for the CreateFileSignedUrl function.
  */
-export interface CreateFileSignedUrlParams {
-  /** URI of the uploaded private file. */
-  file_uri: string;
-  /** How long the signed URL should be valid for, in seconds. Must be between `60` (1 minute) and `3600` (1 hour).
-   * @default 300 (5 minutes)
-   */
+export type CreateFileSignedUrlParams = {
+  /** Link lifetime in seconds. Accepts 60 to 3,600. Defaults to 300. */
   expires_in?: number;
-}
+} & (
+  | {
+      /** URI of the uploaded private file. */
+      file_uri: string;
+      file_id?: never;
+    }
+  | {
+      /**
+       * Stable ID of a private file.
+       * @alpha Developer preview. Requires file buckets to be enabled for the app.
+       */
+      file_id: string;
+      file_uri?: never;
+    }
+);
 
 export interface CreateFileSignedUrlResult {
   /** Temporary signed URL to access the private file. */
@@ -589,7 +599,7 @@ export interface CoreIntegrations {
    *
    * Store the stable `file_id` in a record's file field when available. The ID survives visibility changes.
    * Readers of that field can open the file through the record's `_file_links`.
-   * For direct access, pass the storage URI to {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()}.
+   * For direct access, pass the file ID or storage URI to {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()}.
    *
    * @param params - File and optional bucket and metadata.
    * @returns Promise resolving to the private storage URI and an optional file ID. The SDK reports errors with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling). See [Throws](#throws-2).
@@ -646,12 +656,28 @@ export interface CoreIntegrations {
    * Creates a temporary access link for a private file.
    *
    * Pass the `file_uri` from {@linkcode UploadPrivateFile | UploadPrivateFile()} or {@linkcode ListFiles | ListFiles()}.
-   * A file ID cannot be used to sign a link. For a named bucket, the read rule controls direct access.
+   * With file buckets enabled (developer preview), you can pass `file_id` instead.
+   * The server looks up the current private file and checks the bucket's read rule.
    * To open a file through a record, use the link in `_file_links.fields` returned by
    * [`get()`](/developers/references/sdk/docs/type-aliases/entities#get).
    *
-   * @param params - Parameters for creating signed URL
-   * @returns Promise resolving to an object with a temporary `signed_url`.
+   * @param params - Exactly one of `file_uri` or `file_id`, and an optional `expires_in` of 60 to 3,600 seconds. Defaults to 300 seconds.
+   * @returns Promise resolving to the temporary signed URL. The SDK reports errors with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling). See [Throws](#throws-3).
+   * @throws `file_buckets_not_enabled`: The app doesn't support signing by file ID.
+   * @throws `invalid_inputs`: The file ID is invalid or refers to a public file.
+   * @throws `file_not_found`: The file ID doesn't exist in this app or account.
+   * @throws `file_bucket_access_denied`: The bucket doesn't allow the current user to read this file.
+   * @throws `file_record_unavailable`: The file record couldn't be accessed.
+   * @throws `file_bucket_unavailable`: The bucket rules couldn't be loaded.
+   * @throws `storage_unavailable`: The file couldn't be signed right now.
+   *
+   * @example
+   * ```typescript
+   * // Sign a private file by ID with file buckets enabled
+   * const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({
+   *   file_id: "6b280d6c454c3030b44780bf",
+   * });
+   * ```
    *
    * @example
    * ```typescript
@@ -675,7 +701,7 @@ export interface CoreIntegrations {
    *
    * @alpha Developer preview. Requires file buckets to be enabled for the app.
    * @param params - File ID and replacement metadata.
-   * @returns Promise resolving to the file ID and `updated: true`. The SDK reports errors with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling). See [Throws](#throws-3).
+   * @returns Promise resolving to the file ID and `updated: true`. The SDK reports errors with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling). See [Throws](#throws-4).
    * @throws `file_buckets_not_enabled`: File buckets are disabled for this app.
    * @throws `file_bucket_access_denied`: The bucket doesn't allow the operation.
    * @throws `file_not_found`: The file doesn't exist in this app or account.
@@ -708,7 +734,7 @@ export interface CoreIntegrations {
    *
    * @alpha Developer preview. Requires file buckets to be enabled for the app.
    * @param params - ID of the file to delete.
-   * @returns Promise resolving to the file ID and `deleted: true`. The SDK reports errors with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling). See [Throws](#throws-4).
+   * @returns Promise resolving to the file ID and `deleted: true`. The SDK reports errors with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling). See [Throws](#throws-5).
    * @throws `file_buckets_not_enabled`: File buckets are disabled for this app.
    * @throws `file_bucket_access_denied`: The bucket doesn't allow the operation.
    * @throws `file_not_found`: The file doesn't exist in this app or account.
@@ -730,11 +756,11 @@ export interface CoreIntegrations {
    * Lists files the current user can read in a named bucket, newest first.
    *
    * Use `file_id` for attachments, metadata updates, and deletions. To open a file, use
-   * `file_url` for public files or pass `file_uri` to {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()} for private files.
+   * `file_url` for public files or pass `file_id` to {@linkcode CreateFileSignedUrl | CreateFileSignedUrl()} for private files.
    *
    * @alpha Developer preview. Requires file buckets to be enabled for the app.
    * @param params - Bucket name and optional pagination settings.
-   * @returns Promise resolving to files and a cursor for the next page. The SDK reports errors with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling). See [Throws](#throws-5).
+   * @returns Promise resolving to files and a cursor for the next page. The SDK reports errors with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling). See [Throws](#throws-6).
    * @throws `file_buckets_not_enabled`: File buckets are disabled for this app.
    * @throws `invalid_inputs`: The bucket name is invalid.
    * @throws `invalid_cursor`: The cursor is invalid or belongs to another request.
@@ -770,7 +796,7 @@ export interface CoreIntegrations {
    * Requires service role authentication. Call it on `base44.asServiceRole.integrations.Core` from a backend function.
    *
    * @param params - Parameters for changing the files' visibility.
-   * @returns Promise resolving to an object with one result per file, in the order you sent them. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-6).
+   * @returns Promise resolving to an object with one result per file, in the order you sent them. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-7).
    * @throws `service_role_required`: The client isn't using service role authentication.
    * @throws `qa_not_checked`: The call came from a Tester QA check, which doesn't make files private.
    *
