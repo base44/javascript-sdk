@@ -25,8 +25,6 @@ export function createAppConnectionsModule(
         delete: (resource, recordId) =>
           call({ action: "delete", resource, record_id: recordId }),
         invoke: (resource, data) => call({ action: "invoke", resource, data }),
-        sendMessage: (resource, message) =>
-          call({ action: "interact", resource, message }),
       };
     },
   };

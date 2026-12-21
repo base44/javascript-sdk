@@ -2,7 +2,7 @@
  * Uses resources that another app in the same workspace has shared with this app.
  *
  * - Read, create, update, and delete records with independent permissions.
- * - Call a shared function or send a message to a shared agent.
+ * - Call a shared function.
  *
  * The connection acts as your app. Check the current user's permissions in your
  * backend function before making a call or returning data. The provider's record
@@ -108,18 +108,4 @@ export interface AppConnection {
    * ```
    */
   invoke(name: string, data: Record<string, unknown>): Promise<unknown>;
-
-  /**
-   * Starts a new conversation with a shared agent.
-   * @param name - Shared agent name.
-   * @param message - Message text.
-   * @returns The agent's reply.
-   * @throws {Base44Error} If the app lacks access to this agent.
-   * @example
-   * ```ts
-   * const crm = base44.asServiceRole.appConnections.forApp("6820f3a4e7b91d003c45a1f9");
-   * const reply = await crm.sendMessage("salesAssistant", "Help prepare a quote");
-   * ```
-   */
-  sendMessage(name: string, message: string): Promise<{ message: string }>;
 }
