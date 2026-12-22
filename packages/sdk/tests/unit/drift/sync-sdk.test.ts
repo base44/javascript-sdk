@@ -1,10 +1,10 @@
 import { describe, test, expect } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { syncModels, syncToolStatus, syncConnectors, previewNote, SyncError } from "../../../scripts/drift/sync-sdk.mjs";
+import { syncModels, syncToolStatus, syncConnectors, previewNote, staleNote, CONNECTOR_ROW_RE, SyncError } from "../../../scripts/drift/sync-sdk.mjs";
 
 const EXTRACT = fileURLToPath(new URL("../../../scripts/drift/extract_apper.py", import.meta.url));
 
@@ -90,6 +90,52 @@ describe("syncConnectors", () => {
 
   test("refuses a catalog that suddenly lists far fewer connectors", () => {
     expect(() => syncConnectors(CONNECTORS, [{ type: "airtable", name: "Airtable" }])).toThrow(SyncError);
+  });
+
+  const ALIASED = CONNECTORS.replace(" * | Slack |", " * | Facebook Pages | `facebook_pages` |\n * | Slack |");
+  const SEED = [
+    { type: "airtable", name: "Airtable" },
+    { type: "facebook", name: "Facebook" },
+    { type: "slack", name: "Slack" },
+    { type: "zoom", name: "Zoom" },
+  ];
+  const withFacebook = (...types: string[]) => [
+    ...SEED.filter((c) => c.type !== "facebook"),
+    ...types.map((type) => ({ type, name: "Facebook" })),
+  ];
+
+  test("keeps a row listed under its alias while the seed lists either type, and adds neither", () => {
+    for (const seed of [SEED, withFacebook("facebook", "facebook_pages")]) {
+      expect(syncConnectors(ALIASED, seed)).toMatchObject({ text: ALIASED, added: [], removed: [], stale: [] });
+    }
+  });
+
+  test("removes an aliased row when the seed lists neither type", () => {
+    expect(syncConnectors(ALIASED, withFacebook())).toMatchObject({ text: CONNECTORS, removed: ["facebook_pages"], stale: [] });
+  });
+
+  test("adds a connector back once, under the table's type, not the seed's", () => {
+    for (const seed of [SEED, withFacebook("facebook", "facebook_pages"), withFacebook("facebook_pages", "facebook")]) {
+      const { text, added } = syncConnectors(CONNECTORS, seed);
+      expect(text).toBe(ALIASED);
+      expect(added).toEqual([{ name: "Facebook Pages", type: "facebook_pages" }]);
+    }
+  });
+
+  test("reports an alias once the seed lists the table's type instead of its own", () => {
+    const { text, stale } = syncConnectors(ALIASED, withFacebook("facebook_pages"));
+    expect(text).toBe(ALIASED);
+    expect(stale).toEqual(["facebook_pages"]);
+    expect(staleNote(stale)).toContain("now uses the table's type identifier for `facebook_pages`. Remove it from");
+    expect(staleNote([])).toBeNull();
+  });
+
+  test("the SDK's own table needs no change against a seed that names Facebook Pages `facebook`", () => {
+    const ts = readFileSync(fileURLToPath(new URL("../../../src/modules/connectors.types.ts", import.meta.url)), "utf8");
+    const types = ts.split("\n").flatMap((l) => CONNECTOR_ROW_RE.exec(l)?.[2] ?? []);
+    expect(types).toContain("facebook_pages");
+    const seed = types.map((t) => ({ type: t === "facebook_pages" ? "facebook" : t, name: t }));
+    expect(syncConnectors(ts, seed)).toMatchObject({ text: ts, added: [], removed: [], stale: [] });
   });
 });
 
