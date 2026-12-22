@@ -96,6 +96,8 @@ export interface UsageModule {
    * @throws `invalid_limit`: The `limit` is out of range.
    * @throws `invalid_cursor`: The cursor is invalid, expired, or from another query.
    * @throws `server_credentials_required`: The client isn't in service role authentication mode.
+   * @throws `account_usage_unavailable`: The app has accounts, and usage can't be split by account yet.
+   * @throws `billing_unit_unavailable`: The workspace's billing unit couldn't be read. Try again.
    * @throws `rate_limited`: You made more than 60 queries in the last minute.
    *
    * @example

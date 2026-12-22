@@ -6,12 +6,11 @@ const toIso = (at: Date | string) => (at instanceof Date ? at.toISOString() : at
 /**
  * Creates the Usage module for the Base44 SDK.
  *
- * @param axios - Axios instance (should be service role client)
- * @param appId - Application ID
+ * @param axios - Axios instance (should be service role client); its X-App-Id header names the app
  * @returns Usage module with a method to read the app's credit usage
  * @internal
  */
-export function createUsageModule(axios: AxiosInstance, appId: string): UsageModule {
+export function createUsageModule(axios: AxiosInstance): UsageModule {
   return {
     async query(params: UsageQueryParams): Promise<UsageResult> {
       // Repeated keys (group_by=user&group_by=day), which axios would send as group_by[].
@@ -22,7 +21,7 @@ export function createUsageModule(axios: AxiosInstance, appId: string): UsageMod
       for (const group of params.group_by ?? []) query.append("group_by", group);
       if (params.limit !== undefined) query.set("limit", String(params.limit));
       if (params.cursor !== undefined) query.set("cursor", params.cursor);
-      return axios.get(`/apps/${appId}/runtime/usage?${query}`) as Promise<UsageResult>;
+      return axios.get(`/app-usage?${query}`) as Promise<UsageResult>;
     },
   };
 }

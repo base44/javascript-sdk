@@ -26,13 +26,14 @@ describe("Usage module", () => {
       next_cursor: null,
     };
     const scope = nock(serverUrl)
-      .get(`/api/apps/${appId}/runtime/usage`)
+      .get("/api/app-usage")
       .query((q) =>
         q.since === "2026-12-01T00:00:00.000Z" &&
         JSON.stringify(q.group_by) === JSON.stringify(["user", "day"]) &&
         q.limit === "10"
       )
       .matchHeader("Authorization", `Bearer ${serviceToken}`)
+      .matchHeader("X-App-Id", appId)
       .reply(200, result);
 
     const usage = await base44.asServiceRole.usage.query({

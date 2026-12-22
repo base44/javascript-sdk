@@ -380,7 +380,7 @@ function buildClient(
     }),
     appLogs: createAppLogsModule(serviceRoleAxiosClient, appId),
     payments: createServiceRolePaymentsModule(serviceRoleAxiosClient, appId),
-    usage: createUsageModule(serviceRoleAxiosClient, appId),
+    usage: createUsageModule(serviceRoleAxiosClient),
     actors: createServiceRoleActorsModule(actorMethodCaller(serviceRoleAxiosClient)),
     cleanup: () => {
       if (socket) {
