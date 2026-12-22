@@ -66,6 +66,11 @@ export interface UsageResult {
   until: string;
   /** The unit of every `credits` value, which is the unit the app's workspace is billed in. */
   unit: "integration_credits" | "unified_credits";
+  /**
+   * The first UTC day (`YYYY-MM-DD`) whose figures are complete, when the range starts earlier. Days before it are
+   * missing some per-user spend and read low. `null` when the whole range is complete.
+   */
+  complete_since: string | null;
   /** Everything the app used in the range, with the filters applied. */
   total: UsageAmount;
   /** One page of groups, largest first. Grouped by `'day'` alone, oldest day first. `null` without `group_by`. */

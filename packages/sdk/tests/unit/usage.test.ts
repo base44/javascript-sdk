@@ -21,6 +21,7 @@ describe("Usage module", () => {
       since: "2026-12-01T00:00:00Z",
       until: "2026-12-21T00:00:00Z",
       unit: "integration_credits",
+      complete_since: null,
       total: { credits: 3, calls: 2 },
       items: [{ user_id: null, reason: "visitor", date: "2026-12-02", credits: 3, calls: 2 }],
       next_cursor: null,
