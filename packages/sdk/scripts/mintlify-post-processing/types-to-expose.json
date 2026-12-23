@@ -42,6 +42,8 @@
   "AppPublicSettings",
   "AppPublicSettingsResponse",
   "AuthModule",
+  "AppConnectionsModule",
+  "AppConnection",
   "BrowserModule",
   "BrowserSession",
   "BrowserSessionOptions",
