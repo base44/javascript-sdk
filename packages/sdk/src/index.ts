@@ -209,6 +209,15 @@ export type {
 } from "./modules/browser.types.js";
 
 export type {
+  UsageAmount,
+  UsageGroupBy,
+  UsageItem,
+  UsageModule,
+  UsageQueryParams,
+  UsageResult,
+} from "./modules/usage.types.js";
+
+export type {
   LiveSessionOptions,
   LiveSessionsModule,
 } from "./modules/live-sessions.types.js";

@@ -20,6 +20,7 @@ import { createFunctionsModule } from "./modules/functions.js";
 import { createAgentsModule } from "./modules/agents.js";
 import { createAiGatewayModule } from "./modules/ai-gateway.js";
 import { createAppLogsModule } from "./modules/app-logs.js";
+import { createUsageModule } from "./modules/usage.js";
 import { createAppModule } from "./modules/app.js";
 import { createMcpModule } from "./modules/mcp.js";
 import { createUsersModule } from "./modules/users.js";
@@ -379,6 +380,7 @@ function buildClient(
     }),
     appLogs: createAppLogsModule(serviceRoleAxiosClient, appId),
     payments: createServiceRolePaymentsModule(serviceRoleAxiosClient, appId),
+    usage: createUsageModule(serviceRoleAxiosClient),
     actors: createServiceRoleActorsModule(actorMethodCaller(serviceRoleAxiosClient)),
     cleanup: () => {
       if (socket) {
