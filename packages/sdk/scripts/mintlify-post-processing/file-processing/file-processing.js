@@ -2263,6 +2263,15 @@ function cleanupTruncatedParamTypes(dir) {
         modified = true;
       }
 
+      // TypeDoc collapses ConnectorApiRequest.query's value union to "... | ... | ...".
+      if (content.includes('<ParamField body="query" type="Record<string, ... | ... | ... | ... | ...>"')) {
+        content = content.replace(
+          /(<ParamField body="query" type=)"Record<string, \.\.\. \| \.\.\. \| \.\.\. \| \.\.\. \| \.\.\.>"/g,
+          '$1"Record<string, string | number | boolean | (string | number)[]>"'
+        );
+        modified = true;
+      }
+
       // AppPublicSettings ends in `| string`, so TypeScript reduces it to plain
       // `string` and TypeDoc renders the public_settings field as "string".
       if (content.includes('<ResponseField name="public_settings" type="string"')) {
