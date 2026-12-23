@@ -21,8 +21,11 @@ npm install @base44/sdk
 
 The SDK provides access to Base44's functionality through the following modules:
 
+- **[`actors`](https://docs.base44.com/developers/references/sdk/docs/type-aliases/actors)**: Connect to actor sessions, exchange messages, and call an actor's methods.
 - **[`agents`](https://docs.base44.com/developers/references/sdk/docs/interfaces/agents)**: Interact with AI agents and manage conversations.
+- **[`ai-gateway`](https://docs.base44.com/developers/references/sdk/docs/interfaces/ai-gateway)**: Call Base44's managed AI models from your own code with any OpenAI-compatible client.
 - **[`analytics`](https://docs.base44.com/developers/references/sdk/docs/interfaces/analytics)**: Track custom events in your app.
+- **[`app`](https://docs.base44.com/developers/references/sdk/docs/interfaces/app)**: Read the app's own public settings.
 - **[`app-logs`](https://docs.base44.com/developers/references/sdk/docs/interfaces/app-logs)**: Access and query app logs.
 - **[`auth`](https://docs.base44.com/developers/references/sdk/docs/interfaces/auth)**: Manage user authentication, registration, and session handling.
 - **[`connectors`](https://docs.base44.com/developers/references/sdk/docs/interfaces/connectors)**: Manage OAuth connections and access tokens for third-party services.
