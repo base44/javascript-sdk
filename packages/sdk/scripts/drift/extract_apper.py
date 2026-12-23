@@ -7,7 +7,8 @@ never imported or run), and print them as JSON for sync-sdk.mjs.
                (_LAUNCH_PREVIEW_RUNTIME_MODELS) count as offered: the docs list them.
                They're also listed under "preview", because each one is open per app
                owner under a launch flag this check can't read, so a person confirms
-               the flag is released to everyone before the PR merges.
+               the flag is released to everyone before the PR merges. Staff-only
+               models (STAFF_RUNTIME_MODELS) are left out: customer apps can't use them.
   tool-status  values of the status Literal on apper's ToolCall model
   connectors   connectors in the seed catalog that aren't behind a feature flag or in beta
 
@@ -33,6 +34,11 @@ MESSAGE_FILE = "backend/app/ai/models/message.py"
 SEED_FILE = "backend/app/external_auth/integrations/config/connectors.json"
 CONSTANTS_FILE = "backend/app/external_auth/models/constants.py"
 FLAG_CHECK = re.compile(r"flag|require_feature", re.IGNORECASE)
+# Names in the models file that mean a gate. Each known one is handled below; a new one
+# (another gated set, a staff check) stops the run until this script handles it too.
+GATE_NAME = re.compile(r"staff|gated", re.IGNORECASE)
+KNOWN_GATE_NAMES = {"STAFF_RUNTIME_MODELS", "_GATED_RUNTIME_MODELS"}
+KNOWN_GATED_SETS = {"_LAUNCH_PREVIEW_RUNTIME_MODELS", "STAFF_RUNTIME_MODELS"}
 
 
 def module(apper: pathlib.Path, rel: str) -> tuple[str, ast.Module]:
@@ -54,14 +60,30 @@ def assigned(tree: ast.Module, name: str, required: bool = True) -> ast.expr | N
     raise SystemExit(f"No module-level {name}")
 
 
+def member_set(tree: ast.Module, name: str, members: dict[str, str]) -> set[str]:
+    """Members named in an optional module-level frozenset({RuntimeModel.X, ...})."""
+    node = assigned(tree, name, required=False)
+    names = {e.attr for e in node.args[0].elts} if node is not None else set()
+    if names - members.keys():
+        raise SystemExit(f"{name} names members RuntimeModel doesn't have: {sorted(names - members.keys())}")
+    return names
+
+
 def models(apper: pathlib.Path) -> dict:
     text, tree = module(apper, MODELS_FILE)
     # A flag in this file's code means a gate the check can't read, so it stops rather than
     # publish a gated model in the public SDK. Comments don't count: the one on the launch
     # previews names their launch flag, and those are documented.
-    code = "".join(t.string for t in tokenize.generate_tokens(io.StringIO(text).readline) if t.type != tokenize.COMMENT)
-    if FLAG_CHECK.search(code):
+    tokens = [t for t in tokenize.generate_tokens(io.StringIO(text).readline) if t.type != tokenize.COMMENT]
+    if FLAG_CHECK.search("".join(t.string for t in tokens)):
         raise SystemExit(f"{MODELS_FILE} now mentions feature flags; update extract_apper.py to leave gated models out")
+    unknown_gates = {t.string for t in tokens if t.type == tokenize.NAME and GATE_NAME.search(t.string)} - KNOWN_GATE_NAMES
+    if unknown_gates:
+        raise SystemExit(f"{MODELS_FILE} has gate names this check doesn't handle: {sorted(unknown_gates)}")
+    gated_node = assigned(tree, "_GATED_RUNTIME_MODELS", required=False)
+    gated_sets = {n.id for n in ast.walk(gated_node) if isinstance(n, ast.Name)} if gated_node is not None else set()
+    if gated_sets - KNOWN_GATED_SETS:
+        raise SystemExit(f"_GATED_RUNTIME_MODELS includes sets this check doesn't handle: {sorted(gated_sets - KNOWN_GATED_SETS)}")
     enum = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "RuntimeModel")
     members = {s.targets[0].id: s.value.value for s in enum.body if isinstance(s, ast.Assign) and isinstance(s.value, ast.Constant)}
     legacy_node = assigned(tree, "_LEGACY_RUNTIME_MODELS")
@@ -69,12 +91,10 @@ def models(apper: pathlib.Path) -> dict:
     unknown = legacy - members.keys()
     if unknown:
         raise SystemExit(f"_LEGACY_RUNTIME_MODELS names members RuntimeModel doesn't have: {sorted(unknown)}")
-    offered = [v for k, v in members.items() if k not in legacy and v != "automatic"]
-    # Optional: with no launch previews, apper may drop the set.
-    preview_node = assigned(tree, "_LAUNCH_PREVIEW_RUNTIME_MODELS", required=False)
-    preview = {e.attr for e in preview_node.args[0].elts} if preview_node is not None else set()
-    if preview - members.keys():
-        raise SystemExit(f"_LAUNCH_PREVIEW_RUNTIME_MODELS names members RuntimeModel doesn't have: {sorted(preview - members.keys())}")
+    # Both optional: apper may drop a set when it's empty.
+    preview = member_set(tree, "_LAUNCH_PREVIEW_RUNTIME_MODELS", members)
+    staff = member_set(tree, "STAFF_RUNTIME_MODELS", members)
+    offered = [v for k, v in members.items() if k not in legacy and k not in staff and v != "automatic"]
     return {"offered": offered, "preview": [members[k] for k in members if k in preview and members[k] in offered]}
 
 

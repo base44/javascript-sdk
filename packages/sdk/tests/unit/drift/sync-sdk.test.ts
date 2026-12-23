@@ -179,6 +179,67 @@ describe("extract_apper.py", () => {
     expect(extract(root, "models")).toEqual({ offered: ["new_model", "preview_model"], preview: ["preview_model"] });
   });
 
+  const MODELS_FILE = "backend/app/integrations/core/runtime_model_config.py";
+  const GATED = "_GATED_RUNTIME_MODELS = _LAUNCH_PREVIEW_RUNTIME_MODELS | STAFF_RUNTIME_MODELS";
+  const gatedModels = ({ gated = GATED, extra = [] as string[] } = {}) =>
+    apper({
+      [MODELS_FILE]: [
+        "class RuntimeModel(str, Enum):",
+        '    AUTOMATIC = "automatic"',
+        '    NEW = "new_model"',
+        '    PREVIEW = "preview_model"',
+        "    # Open only to apps whose owner is staff.",
+        '    HAIKU = "staff_model"',
+        '    OLD = "old_model"',
+        "_LEGACY_RUNTIME_MODELS: frozenset[RuntimeModel] = frozenset({RuntimeModel.OLD})",
+        "_LAUNCH_PREVIEW_RUNTIME_MODELS: frozenset[RuntimeModel] = frozenset({RuntimeModel.PREVIEW})",
+        "STAFF_RUNTIME_MODELS: frozenset[RuntimeModel] = frozenset({RuntimeModel.HAIKU})",
+        gated,
+        "def _is_unlisted(model):",
+        '    """Hide legacy and gated models."""',
+        "    return model in _LEGACY_RUNTIME_MODELS or model in _GATED_RUNTIME_MODELS",
+        ...extra,
+      ].join("\n"),
+    });
+  const extractError = (root: string) => {
+    try {
+      execFileSync("python3", [EXTRACT, "--apper", root, "models"], { encoding: "utf8", stdio: "pipe", env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
+    } catch (e) {
+      return String((e as { stderr: string }).stderr);
+    }
+    throw new Error("extract_apper.py didn't fail");
+  };
+
+  test("staff-only models are not offered", () => {
+    expect(extract(gatedModels(), "models")).toEqual({ offered: ["new_model", "preview_model"], preview: ["preview_model"] });
+  });
+
+  test("a staff set naming a member RuntimeModel doesn't have stops the run", () => {
+    const root = apper({
+      [MODELS_FILE]: [
+        "class RuntimeModel(str, Enum):",
+        '    NEW = "new_model"',
+        "_LEGACY_RUNTIME_MODELS: frozenset[RuntimeModel] = frozenset({RuntimeModel.NEW})",
+        "STAFF_RUNTIME_MODELS: frozenset[RuntimeModel] = frozenset({RuntimeModel.GONE})",
+      ].join("\n"),
+    });
+    expect(extractError(root)).toContain("STAFF_RUNTIME_MODELS names members RuntimeModel doesn't have: ['GONE']");
+  });
+
+  test("a gate name the check doesn't handle stops the run", () => {
+    expect(extractError(gatedModels({ extra: ["def is_staff_owner(app):", "    return app.owner.is_staff"] }))).toContain(
+      "gate names this check doesn't handle: ['is_staff', 'is_staff_owner']",
+    );
+  });
+
+  test("a gated set the check doesn't handle stops the run", () => {
+    const root = gatedModels({
+      gated: `${GATED} | _BETA_RUNTIME_MODELS`,
+      extra: ["_BETA_RUNTIME_MODELS: frozenset[RuntimeModel] = frozenset()"],
+    });
+    expect(extractError(root)).toContain("_GATED_RUNTIME_MODELS includes sets this check doesn't handle: ['_BETA_RUNTIME_MODELS']");
+  });
+
   test("tool statuses come from the Literal inside Annotated", () => {
     const root = apper({
       "backend/app/ai/models/message.py": [
