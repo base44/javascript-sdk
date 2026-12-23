@@ -554,7 +554,7 @@ export function createClientFromRequest(request: Request): Base44Client {
 
   if (!appId) {
     throw new Error(
-      "Base44-App-Id header is required, but is was not found on the request"
+      "Base44-App-Id header is required, but it was not found on the request"
     );
   }
 
