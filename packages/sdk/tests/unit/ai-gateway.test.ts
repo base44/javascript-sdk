@@ -66,7 +66,7 @@ describe("AI Gateway Module", () => {
       ).toEqual({
         baseURL: backendTypesafeBaseURL,
         token: "service-token",
-        headers: {},
+        headers: { "on-behalf-of": "Bearer user-token" },
       });
     });
 
@@ -82,7 +82,7 @@ describe("AI Gateway Module", () => {
       ).toEqual({
         baseURL: typesafeBaseURL,
         token: "service-token",
-        headers: {},
+        headers: { "on-behalf-of": "Bearer user-token" },
       });
     });
 
@@ -103,7 +103,20 @@ describe("AI Gateway Module", () => {
       });
       expect(base44.asServiceRole.aiGateway.connection().headers).toEqual({
         "Base44-State": "signed-state",
+        "on-behalf-of": "Bearer user-token",
       });
+    });
+
+    test("should send no on-behalf-of when no user signed in", () => {
+      const request = new Request("https://functions.internal/run", {
+        headers: {
+          "Base44-App-Id": appId,
+          "Base44-Service-Authorization": "Bearer service-token",
+        },
+      });
+      expect(
+        createClientFromRequest(request).asServiceRole.aiGateway.connection().headers
+      ).toEqual({});
     });
 
     test("should return a fresh headers object on every call", () => {

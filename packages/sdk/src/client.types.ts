@@ -107,6 +107,11 @@ export interface CreateClientConfig {
    */
   serviceToken?: string;
   /**
+   * Session of the user a service-role call is made for, when it differs from `token`: the platform forwards it to a function called by another function's service role. Automatically added by {@linkcode createClientFromRequest | createClientFromRequest()}.
+   * @internal
+   */
+  onBehalfOfToken?: string;
+  /**
    * Whether authentication is required. If true, redirects to login if not authenticated.
    * @internal
    */

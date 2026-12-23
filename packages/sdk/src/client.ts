@@ -102,6 +102,7 @@ function buildClient(
     analytics,
     token,
     serviceToken,
+    onBehalfOfToken,
     requiresAuth = false,
     appBaseUrl,
     options,
@@ -179,9 +180,15 @@ function buildClient(
     onError: options?.onError,
   });
 
+  // Names the signed-in user a service-role call is made for; on a function-to-function hop the platform forwards it.
+  const onBehalfOf = onBehalfOfToken ?? token;
+  const onBehalfOfHeaders: Record<string, string> = onBehalfOf
+    ? { "on-behalf-of": `Bearer ${onBehalfOf}` }
+    : {};
+
   const serviceRoleHeaders = {
     ...headers,
-    ...(token ? { "on-behalf-of": `Bearer ${token}` } : {}),
+    ...onBehalfOfHeaders,
   };
 
   const serviceRoleAxiosClient = createAxiosClient({
@@ -193,7 +200,7 @@ function buildClient(
 
   const serviceRoleFunctionsAxiosClient = createAxiosClient({
     baseURL: `${serverUrl}/api`,
-    headers: functionHeaders,
+    headers: { ...functionHeaders, ...onBehalfOfHeaders },
     token: serviceToken,
     interceptResponses: false,
   });
@@ -355,7 +362,7 @@ function buildClient(
     connectors: createConnectorsModule(serviceRoleAxiosClient, appId),
     functions: createFunctionsModule(serviceRoleFunctionsAxiosClient, appId, {
       getAuthHeaders: () => {
-        const headers: Record<string, string> = {};
+        const headers: Record<string, string> = { ...onBehalfOfHeaders };
         // Use service token for authorization
         if (serviceToken) {
           headers["Authorization"] = `Bearer ${serviceToken}`;
@@ -375,7 +382,7 @@ function buildClient(
       serverUrl,
       token: serviceToken,
       appId,
-      headers: aiGatewayHeaders,
+      headers: { ...aiGatewayHeaders, ...onBehalfOfHeaders },
     }),
     appLogs: createAppLogsModule(serviceRoleAxiosClient, appId),
     payments: createServiceRolePaymentsModule(serviceRoleAxiosClient, appId),
@@ -551,6 +558,10 @@ export function createClientFromRequest(request: Request): Base44Client {
   const functionsVersion = request.headers.get("Base44-Functions-Version");
   const stateHeader = request.headers.get("Base44-State");
   const dataEnvHeader = request.headers.get("X-Data-Env");
+  // Set by the platform only, on a call from another function's service role that carried the run's user.
+  const onBehalfOfMatch = /^Bearer (\S+)$/.exec(
+    request.headers.get("Base44-On-Behalf-Of") ?? ""
+  );
 
   if (!appId) {
     throw new Error(
@@ -611,6 +622,7 @@ export function createClientFromRequest(request: Request): Base44Client {
     appId,
     token: userToken,
     serviceToken: serviceRoleToken,
+    onBehalfOfToken: onBehalfOfMatch?.[1],
     functionsVersion: functionsVersion ?? undefined,
     headers: additionalHeaders,
   }, { sendBuildCommit: false });
