@@ -93,7 +93,7 @@ export interface VoiceSession {
    * - `'draft'`: The current draft of the MCP profile. Base44 uses this value when the app's owner or an editor starts the session from the app editor preview, so voice works before the app is published.
    * - `'deployed'`: The MCP profile of a non-production environment. Base44 uses this value when the backend function that starts the session runs in that environment.
    */
-  environment: "live" | "draft";
+  environment: "live" | "draft" | "deployed";
 }
 
 /**
