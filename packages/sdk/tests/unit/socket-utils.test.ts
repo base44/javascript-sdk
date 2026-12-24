@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { io } from "socket.io-client";
+import { inspect } from "node:util";
 import { RoomsSocket } from "../../src/utils/socket-utils.ts";
 
 const socketMock = vi.hoisted(() => ({
@@ -84,6 +85,33 @@ describe("RoomsSocket", () => {
       },
     });
   }
+
+  test("keeps the token out of a logged connection error", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    createRoomsSocket();
+    const url = "wss://api.base44.test/socket.io/?app_id=test-app-id&token=test-token";
+    const error = Object.assign(new Error(`websocket error: ${url}`), {
+      context: { target: { _url: url } },
+    });
+
+    await socketMock.listeners.connect_error(error);
+
+    const logged = inspect(consoleError.mock.calls, { depth: 10 });
+    consoleError.mockRestore();
+    expect(logged).toContain("token=[REDACTED]");
+    expect(logged).not.toContain("test-token");
+  });
+
+  test("logs the message of an error the server sends as an object", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    createRoomsSocket();
+
+    await socketMock.listeners.error({ message: "Access denied to this room" });
+
+    const logged = inspect(consoleError.mock.calls, { depth: 10 });
+    consoleError.mockRestore();
+    expect(logged).toContain("Access denied to this room");
+  });
 
   test("shares one room join across multiple listeners until the last unsubscribe", () => {
     vi.useFakeTimers();
