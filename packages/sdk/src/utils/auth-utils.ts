@@ -80,17 +80,14 @@ export function getAccessToken(options: GetAccessTokenOptions = {}) {
     }
   }
 
-  // If no token in URL, try local storage
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      token = window.localStorage.getItem(storageKey);
-      return token;
-    } catch (e) {
-      console.error("Error retrieving token from local storage:", e);
-    }
+  try {
+    return typeof window === "undefined"
+      ? null
+      : window.localStorage?.getItem(storageKey) ?? null;
+  } catch {
+    // Even the localStorage getter can throw in a storage-restricted browser.
+    return null;
   }
-
-  return null;
 }
 
 /**
@@ -129,14 +126,16 @@ export function saveAccessToken(
 ) {
   const { storageKey = "base44_access_token" } = options;
 
-  if (typeof window === "undefined" || !window.localStorage || !token) {
+  if (typeof window === "undefined" || !token) {
     return false;
   }
 
   try {
-    window.localStorage.setItem(storageKey, token);
+    const storage = window.localStorage;
+    if (!storage) return false;
+    storage.setItem(storageKey, token);
     // Set "token" that is set by the built-in SDK of platform version 2
-    window.localStorage.setItem("token", token);
+    storage.setItem("token", token);
     return true;
   } catch (e) {
     console.error("Error saving token to local storage:", e);
@@ -171,12 +170,14 @@ export function saveAccessToken(
 export function removeAccessToken(options: RemoveAccessTokenOptions) {
   const { storageKey = "base44_access_token" } = options;
 
-  if (typeof window === "undefined" || !window.localStorage) {
+  if (typeof window === "undefined") {
     return false;
   }
 
   try {
-    window.localStorage.removeItem(storageKey);
+    const storage = window.localStorage;
+    if (!storage) return false;
+    storage.removeItem(storageKey);
     return true;
   } catch (e) {
     console.error("Error removing token from local storage:", e);
