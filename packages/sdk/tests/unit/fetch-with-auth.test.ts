@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { createClient, createClientFromRequest } from "../../src/index.ts";
+import {
+  createClient,
+  createClientFromRequest,
+  getAccessToken,
+  removeAccessToken,
+  saveAccessToken,
+} from "../../src/index.ts";
 
 const appId = "test-app-id";
 const origin = "https://my-app.base44.app";
@@ -61,6 +67,55 @@ const lastCall = () => {
 };
 
 describe("fetchWithAuth", () => {
+  test.each(["localStorage", "sessionStorage", "both"])(
+    "starts and sends guest requests with %s denied without replacing storage",
+    async (blocked) => {
+      const storage = makeLocalStorage();
+      const write = vi.spyOn(storage, "setItem");
+      stubBrowser(storage);
+      const deny = () => {
+        throw new DOMException("Storage denied", "SecurityError");
+      };
+      for (const key of ["localStorage", "sessionStorage"]) {
+        if (blocked === key || blocked === "both") {
+          Object.defineProperty(window, key, { configurable: true, get: deny });
+        }
+      }
+      expect(getAccessToken()).toBeNull();
+      const client = createTestClient();
+      await client.fetchWithAuth("/api/orders");
+      expect(lastCall().headers.has("Authorization")).toBe(false);
+      expect(write).not.toHaveBeenCalled();
+      const key = blocked === "both" ? "localStorage" : blocked;
+      expect(Object.getOwnPropertyDescriptor(window, key)?.get).toBe(deny);
+    }
+  );
+
+  test("keeps a URL token usable and scrubs the URL when storage throws", () => {
+    stubBrowser();
+    window.location.search = "?access_token=once&keep=1";
+    window.location.hash = "";
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Storage denied", "SecurityError");
+      },
+    });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(getAccessToken()).toBe("once");
+      expect(window.history.replaceState).toHaveBeenCalledWith({}, document.title, "/dashboard?keep=1");
+      expect(saveAccessToken("once", {})).toBe(false);
+      expect(removeAccessToken({})).toBe(false);
+      window.location.search = "";
+      const client = createTestClient("once");
+      expect(client.auth.hasToken()).toBe(true);
+      client.setToken("next");
+      expect(client.auth.hasToken()).toBe(true);
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   test("attaches the user's token to a same-origin path", async () => {
     stubBrowser();
     const base44 = createTestClient("user-token");
