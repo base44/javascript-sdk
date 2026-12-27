@@ -27,7 +27,7 @@ describe("Usage module", () => {
       next_cursor: null,
     };
     const scope = nock(serverUrl)
-      .get("/api/app-usage")
+      .get("/api/v1/app-usage")
       .query((q) =>
         q.since === "2026-12-01T00:00:00.000Z" &&
         JSON.stringify(q.group_by) === JSON.stringify(["user", "day"]) &&

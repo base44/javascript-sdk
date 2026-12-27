@@ -21,7 +21,7 @@ export function createUsageModule(axios: AxiosInstance): UsageModule {
       for (const group of params.group_by ?? []) query.append("group_by", group);
       if (params.limit !== undefined) query.set("limit", String(params.limit));
       if (params.cursor !== undefined) query.set("cursor", params.cursor);
-      return axios.get(`/app-usage?${query}`) as Promise<UsageResult>;
+      return axios.get(`/v1/app-usage?${query}`) as Promise<UsageResult>;
     },
   };
 }
