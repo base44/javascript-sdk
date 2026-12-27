@@ -5,6 +5,17 @@ import {
   GetLoginUrlOptions,
 } from "./auth-utils.types.js";
 
+function getLocalStorage() {
+  if (typeof window === "undefined") return null;
+
+  try {
+    return window.localStorage ?? null;
+  } catch {
+    // Storage-restricted browsers can throw just reading the property.
+    return null;
+  }
+}
+
 /**
  * Retrieves an access token from URL parameters or local storage.
  *
@@ -80,12 +91,12 @@ export function getAccessToken(options: GetAccessTokenOptions = {}) {
     }
   }
 
+  const storage = getLocalStorage();
+  if (!storage) return null;
+
   try {
-    return typeof window === "undefined"
-      ? null
-      : window.localStorage?.getItem(storageKey) ?? null;
+    return storage.getItem(storageKey) ?? null;
   } catch {
-    // Even the localStorage getter can throw in a storage-restricted browser.
     return null;
   }
 }
@@ -126,13 +137,11 @@ export function saveAccessToken(
 ) {
   const { storageKey = "base44_access_token" } = options;
 
-  if (typeof window === "undefined" || !token) {
-    return false;
-  }
+  if (!token) return false;
+  const storage = getLocalStorage();
+  if (!storage) return false;
 
   try {
-    const storage = window.localStorage;
-    if (!storage) return false;
     storage.setItem(storageKey, token);
     // Set "token" that is set by the built-in SDK of platform version 2
     storage.setItem("token", token);
@@ -170,13 +179,10 @@ export function saveAccessToken(
 export function removeAccessToken(options: RemoveAccessTokenOptions) {
   const { storageKey = "base44_access_token" } = options;
 
-  if (typeof window === "undefined") {
-    return false;
-  }
+  const storage = getLocalStorage();
+  if (!storage) return false;
 
   try {
-    const storage = window.localStorage;
-    if (!storage) return false;
     storage.removeItem(storageKey);
     return true;
   } catch (e) {

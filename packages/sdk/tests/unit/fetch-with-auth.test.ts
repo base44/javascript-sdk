@@ -91,6 +91,30 @@ describe("fetchWithAuth", () => {
     }
   );
 
+  test.each(["missing", "blocked"])(
+    "handles %s localStorage silently, reading it once per operation",
+    (availability) => {
+      stubBrowser();
+      const getStorage = vi.fn(() => {
+        if (availability === "blocked") {
+          throw new DOMException("Storage denied", "SecurityError");
+        }
+        return undefined;
+      });
+      Object.defineProperty(window, "localStorage", { get: getStorage });
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        expect(getAccessToken()).toBeNull();
+        expect(saveAccessToken("once", {})).toBe(false);
+        expect(removeAccessToken({})).toBe(false);
+        expect(getStorage).toHaveBeenCalledTimes(3);
+        expect(error).not.toHaveBeenCalled();
+      } finally {
+        error.mockRestore();
+      }
+    }
+  );
+
   test("keeps a URL token usable and scrubs the URL when storage throws", () => {
     stubBrowser();
     window.location.search = "?access_token=once&keep=1";
