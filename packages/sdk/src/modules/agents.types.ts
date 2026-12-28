@@ -165,7 +165,7 @@ export interface CreateConversationParams {
 export interface AgentAppMessageParams {
   /** The text, up to 4,000 characters. With `sendAgentMessage()` it's the message the user sees. With `sendSystemMessage()` it's the instruction for the agent, which the user never sees. */
   content: string;
-  /** A key for retrying `sendAgentMessage()` safely, 1 to 128 characters. For 24 hours, a repeat with the same key and content returns the first result without sending again. Ignored by `sendSystemMessage()`. */
+  /** A key for retrying the call safely, 1 to 128 characters. For 24 hours, a repeat with the same key and content returns the first result without sending again or running the agent again. */
   idempotencyKey?: string;
 }
 
@@ -510,14 +510,14 @@ export interface AgentsModule {
    *
    * Runs one turn of the agent in the user's conversation, with your instruction as its input. The agent's reply becomes the next message in the conversation. The user never sees the instruction. Use it when the message should be personal, because the agent can read the conversation and the app's data that the user is allowed to see.
    *
-   * The turn spends the workspace's credits like any turn of the agent. Because the user isn't in the chat, the agent only reads during this turn. It doesn't change data or run the app's backend functions. Calling the method again runs a new turn.
+   * The turn spends the workspace's credits like any turn of the agent. Because the user isn't in the chat, the agent only reads during this turn. It doesn't change data or run the app's backend functions. Calling the method again runs a new turn, unless you pass the same `idempotencyKey`.
    *
    * Requires service role authentication, so call it from a backend function.
    *
    * @alpha Developer preview. Works only for agents that accept messages from the app.
    *
    * @param conversationId - ID of the user's conversation to write in.
-   * @param params - The instruction for the agent.
+   * @param params - The instruction for the agent and an optional key for safe retries.
    * @returns Promise resolving to the agent's reply and where it was delivered. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-2).
    * @throws `service_role_required`: The client isn't using service role authentication.
    * @throws `conversation_not_found`: The conversation isn't a user's own conversation with one of the app's agents.
@@ -533,7 +533,8 @@ export interface AgentsModule {
    * ```typescript
    * // Have the agent tell a user about a sale in its own words
    * const { message } = await base44.asServiceRole.agents.sendSystemMessage(conversationId, {
-   *   content: 'Our winter sale starts today with 20% off boots. Tell the user, and mention anything from their past orders that is on sale.'
+   *   content: 'Our winter sale starts today with 20% off boots. Tell the user, and mention anything from their past orders that is on sale.',
+   *   idempotencyKey: `winter-sale-${user.id}`
    * });
    * console.log(message.content);
    * ```

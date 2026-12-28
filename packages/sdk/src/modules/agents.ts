@@ -131,12 +131,12 @@ export function createAgentsModule({
   const appMessagesURL = (conversationId: string, kind: string) =>
     `${baseURL}/conversations/${encodeURIComponent(conversationId)}/${kind}`;
 
-  const sendAgentMessage = (
+  const sendAppMessage = (kind: string) => (
     conversationId: string,
     { content, idempotencyKey }: AgentAppMessageParams
   ) => {
     return axios.post<any, AgentAppMessageResult>(
-      appMessagesURL(conversationId, "agent-messages"),
+      appMessagesURL(conversationId, kind),
       { content },
       idempotencyKey
         ? { headers: { "Idempotency-Key": idempotencyKey } }
@@ -144,15 +144,8 @@ export function createAgentsModule({
     );
   };
 
-  const sendSystemMessage = (
-    conversationId: string,
-    { content }: AgentAppMessageParams
-  ) => {
-    return axios.post<any, AgentAppMessageResult>(
-      appMessagesURL(conversationId, "system-messages"),
-      { content }
-    );
-  };
+  const sendAgentMessage = sendAppMessage("agent-messages");
+  const sendSystemMessage = sendAppMessage("system-messages");
 
   return {
     getConversations,

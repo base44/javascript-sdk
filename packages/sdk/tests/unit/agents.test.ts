@@ -80,16 +80,28 @@ describe("Agents Module", () => {
       ).toEqual(result);
     });
 
-    test("sendSystemMessage posts the instruction and sends no idempotency key", async () => {
+    test("sendSystemMessage posts only the instruction, with the idempotency key as a header", async () => {
+      scope
+        .post(`/api/apps/${appId}/agents/conversations/conv-1/system-messages`, { content: "Tell them." })
+        .matchHeader("Idempotency-Key", "sale-1")
+        .reply(200, result);
+
+      expect(
+        await base44.agents.sendSystemMessage("conv-1", { content: "Tell them.", idempotencyKey: "sale-1" })
+      ).toEqual(result);
+    });
+
+    test("without a key no idempotency header is sent", async () => {
       scope
         .post(`/api/apps/${appId}/agents/conversations/conv-1/system-messages`, { content: "Tell them." })
         .reply(function () {
           return [200, { ...result, idempotent: this.req.headers["idempotency-key"] ?? null }];
         });
 
-      expect(
-        await base44.agents.sendSystemMessage("conv-1", { content: "Tell them.", idempotencyKey: "ignored" })
-      ).toEqual({ ...result, idempotent: null });
+      expect(await base44.agents.sendSystemMessage("conv-1", { content: "Tell them." })).toEqual({
+        ...result,
+        idempotent: null,
+      });
     });
   });
 
