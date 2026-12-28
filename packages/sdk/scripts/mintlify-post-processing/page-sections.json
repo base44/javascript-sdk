@@ -41,5 +41,11 @@
         "PaymentsErrorCode"
       ]
     }
-  ]
+  ],
+  "typesExpandedOnlyOn": {
+    "Base44Client": [
+      "functions/createClient",
+      "functions/createClientFromRequest"
+    ]
+  }
 }

@@ -22,6 +22,28 @@ try {
   exposedTypeNames = null;
 }
 
+// Types listed under `typesExpandedOnlyOn` in page-sections.json show their properties only on
+// the listed pages. Elsewhere they stay one field with a link, so a function that takes the
+// client doesn't repeat every module of it.
+const PAGE_SECTIONS_PATH = path.resolve(
+  process.cwd(),
+  "scripts/mintlify-post-processing/page-sections.json"
+);
+let typesExpandedOnlyOn = {};
+try {
+  const parsed = JSON.parse(fs.readFileSync(PAGE_SECTIONS_PATH, "utf-8"));
+  typesExpandedOnlyOn = parsed.typesExpandedOnlyOn || {};
+} catch (err) {
+  typesExpandedOnlyOn = {};
+}
+
+function isExpansionSuppressed(typeName, currentPagePath) {
+  const pages = typesExpandedOnlyOn[typeName];
+  if (!pages) return false;
+  const page = (currentPagePath || "").replace(/\\/g, "/").replace(/\.mdx?$/, "");
+  return !pages.some((allowed) => page === allowed || page.endsWith(`/${allowed}`));
+}
+
 const PROPERTY_KINDS = new Set([
   ReflectionKind.Property,
   ReflectionKind.PropertySignature,
@@ -98,6 +120,10 @@ export function extractPropertiesFromLinkedType(
   const visitKey = typeName;
 
   if (!typeName || visited.has(visitKey)) {
+    return emptyResult;
+  }
+
+  if (isExpansionSuppressed(typeName, context.currentPagePath)) {
     return emptyResult;
   }
 

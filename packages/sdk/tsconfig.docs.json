@@ -1,0 +1,6 @@
+// For the reference generator only (typedoc.json). The build's tsconfig.json leaves out
+// src/docs-entry.ts, so it never reaches dist.
+{
+  "extends": "./tsconfig.json",
+  "exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.test.js"]
+}

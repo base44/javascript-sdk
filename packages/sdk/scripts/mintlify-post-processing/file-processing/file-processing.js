@@ -312,9 +312,10 @@ function scanDocsContent() {
     interfaces: [],
     classes: [],
     typeAliases: [],
+    variables: [],
   };
 
-  const sections = ["functions", "interfaces", "classes", "type-aliases"];
+  const sections = ["functions", "interfaces", "classes", "type-aliases", "variables"];
 
   for (const section of sections) {
     const sectionDir = path.join(CONTENT_DIR, section);
@@ -405,6 +406,20 @@ function generateDocsJson(docsContent) {
         expanded: true,
         pages: docsContent.typeAliases,
       });
+    }
+  }
+
+  // Constants, such as APPLE_PURCHASE_SCHEMAS, join their category map group like type aliases.
+  if (docsContent.variables.length > 0 && categoryMap.variables) {
+    const groupName = getGroupName("variables", categoryMap);
+    const existingGroup = groups.find((g) => g.group === groupName);
+    if (existingGroup) {
+      existingGroup.pages.push(...docsContent.variables);
+      existingGroup.pages.sort((a, b) =>
+        a.split("/").pop().localeCompare(b.split("/").pop())
+      );
+    } else {
+      groups.push({ group: groupName, expanded: true, pages: docsContent.variables });
     }
   }
 
@@ -818,7 +833,7 @@ function linkMergedTypesInPage(content, typeNames) {
     // A renamed module's links already use its slug, such as `service-role-payments`.
     const rename = getModuleRename(typeName);
     const linkRegex = new RegExp(
-      `\\]\\((?:\\.\\./(?:interfaces|type-aliases|classes|functions)/)?(?:${typeName}${rename ? `|${rename}` : ""})(?:\\.mdx|\\.md)?(#[\\w-]*)?\\)`,
+      `\\]\\((?:\\.\\./(?:interfaces|type-aliases|classes|functions|variables)/)?(?:${typeName}${rename ? `|${rename}` : ""})(?:\\.mdx|\\.md)?(#[\\w-]*)?\\)`,
       "g"
     );
     content = content.replace(
@@ -2422,7 +2437,7 @@ function deleteTypesAfterProcessing(docsDir) {
   }
 
   const contentDir = path.join(docsDir, "content");
-  const sections = ["functions", "interfaces", "classes", "type-aliases"];
+  const sections = ["functions", "interfaces", "classes", "type-aliases", "variables"];
 
   for (const section of sections) {
     const sectionDir = path.join(contentDir, section);

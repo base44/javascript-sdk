@@ -16,6 +16,7 @@
     "node_modules",
     "dist",
     "**/*.test.ts",
-    "**/*.test.js"
+    "**/*.test.js",
+    "src/docs-entry.ts"
   ]
 }
