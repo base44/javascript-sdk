@@ -51,6 +51,40 @@ describe("stable handles", () => {
   });
 });
 
+describe("entity handles in a page", () => {
+  beforeEach(() => vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {} }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  test("change after a write or a function call, never after a read", async () => {
+    nock(SERVER).persist().get(/.*/).reply(200, []).post(/.*/).reply(200, {});
+    const { entities, functions, integrations } = newClient();
+    let handle = entities.Task;
+    const changed = () => {
+      const before = handle;
+      handle = entities.Task;
+      return handle !== before;
+    };
+
+    await entities.Task.list();
+    await entities.Task.aggregate({ groupBy: "status" } as any);
+    await integrations.Core.InvokeLLM({ prompt: "hi" });
+    expect(changed()).toBe(false);
+
+    await entities.Task.create({});
+    expect(changed()).toBe(true);
+    expect(changed()).toBe(false);
+    await functions.invoke("sync", {});
+    expect(changed()).toBe(true);
+  });
+});
+
+test("handles for names that keep changing don't pile up", () => {
+  const { entities } = newClient();
+  const first = entities.First;
+  for (let i = 0; i < 1_000; i++) void entities[`Name${i}`];
+  expect(entities.First).not.toBe(first);
+});
+
 describe("pausing after a rate-limit refusal", () => {
   test("sends nothing more to that route and gives the caller the server's own error", async () => {
     const seen = serve(() => [429, REFUSAL, LIMITED]);
@@ -65,6 +99,28 @@ describe("pausing after a rate-limit refusal", () => {
       expect(error.toJSON()).toEqual(first.toJSON());
       expect(error.originalError.response.headers["retry-after"]).toBe("30");
     }
+  });
+
+  test("takes as long to refuse as the server did, so a loop doesn't rush through its items", async () => {
+    nock(SERVER).get(/.*/).delay(200).reply(429, REFUSAL, LIMITED);
+    const { entities } = newClient();
+    await entities.Task.list().catch(() => {});
+
+    const start = Date.now();
+    await entities.Task.list().catch(() => {});
+
+    expect(Date.now() - start).toBeGreaterThanOrEqual(190);
+  });
+
+  test("forgets a refusal, and the token it belongs to, as soon as the pause ends", async () => {
+    serve(() => [429, REFUSAL, { ...LIMITED, "Retry-After": "1.1" }]);
+    const forgotten = vi.spyOn(Map.prototype, "delete");
+    const { entities } = newClient("alice");
+    await entities.Task.list().catch(() => {});
+    forgotten.mockClear();
+    await new Promise((resolve) => setTimeout(resolve, 130));
+
+    expect(forgotten).toHaveBeenCalledWith(expect.stringContaining("Bearer alice"));
   });
 
   test("asks the server again within seconds, whatever Retry-After says", async () => {

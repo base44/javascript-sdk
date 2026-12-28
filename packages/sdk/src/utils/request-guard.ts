@@ -10,8 +10,8 @@ import type {
  * a slot frees up: one probe every few seconds costs little and loses no accepted requests.
  */
 const MAX_PAUSE_MS = 5_000;
-/** A local refusal takes about as long as the server's, so code that retries on failure can't spin. */
-const LOCAL_REFUSAL_DELAY_MS = 50;
+/** Shortest local refusal, so code that retries on failure can't spin. */
+const MIN_REFUSAL_MS = 50;
 /**
  * How long an identical read can join one already sent. Shorter than a network trip, and a change
  * ends it at once, so a read made after one never returns data from before.
@@ -22,10 +22,15 @@ const SHARE_READS_MS = 10;
 const GUARDED_ROUTE = /^\/?apps\/[^/]+\/(entities|functions|integration-endpoints)\//;
 const ENTITY_ROUTE = /^\/?apps\/[^/]+\/entities\//;
 const FUNCTION_ROUTE = /^\/?apps\/[^/]+\/functions\//;
+/** Requests that use a write method but leave the app's records as they are. */
+const READ_ONLY_ROUTE =
+  /^\/?(app-logs|apps\/[^/]+\/(analytics|integration-endpoints|entities\/[^/]+\/aggregate$))/;
 const RECORD_ID = /^[0-9a-f]{24}$/i;
 
 interface Pause {
   until: number;
+  /** How long the server took to refuse. */
+  tookMs: number;
   refusal: AxiosResponse;
 }
 
@@ -35,7 +40,10 @@ interface SharedRead {
   response: Promise<AxiosResponse>;
 }
 
-/** Writes and realtime events seen so far, by every client: one client's write changes what another reads. */
+/**
+ * How many times data may have changed so far, seen from every client: one client's write changes
+ * what another reads.
+ */
 let changes = 0;
 
 type SendRequest = (config: InternalAxiosRequestConfig) => Promise<AxiosResponse>;
@@ -98,14 +106,14 @@ function pauseWhenRefused(send: SendRequest): SendRequest {
     const caller = `${config.headers.get("Authorization")}|${config.headers.get("on-behalf-of")}`;
     const key = `${caller}|${routeOf(config)}`;
     const pause = pauses.get(key);
-    if (pause) {
-      if (Date.now() < pause.until) {
-        await new Promise((resolve) => setTimeout(resolve, LOCAL_REFUSAL_DELAY_MS));
-        throw refusedLocally(config, pause);
-      }
-      pauses.delete(key);
+    if (pause && Date.now() < pause.until) {
+      // As slow as the server's own refusal: a loop that skips failures would otherwise run through
+      // its items before the limit frees up, and save fewer of them.
+      await new Promise((resolve) => setTimeout(resolve, pause.tookMs));
+      throw refusedLocally(config, pause);
     }
 
+    const sentAt = Date.now();
     try {
       return await send(config);
     } catch (error) {
@@ -114,12 +122,19 @@ function pauseWhenRefused(send: SendRequest): SendRequest {
         // Retry-After is rounded up, so wait a second less than it says.
         const waitMs = (Number(response.headers["retry-after"]) - 1) * 1000;
         if (waitMs > 0) {
-          for (const [other, { until }] of pauses) if (until <= Date.now()) pauses.delete(other);
-          pauses.set(key, {
-            until: Date.now() + Math.min(waitMs, MAX_PAUSE_MS),
+          const pauseMs = Math.min(waitMs, MAX_PAUSE_MS);
+          const next: Pause = {
+            until: Date.now() + pauseMs,
+            tookMs: Math.min(Math.max(Date.now() - sentAt, MIN_REFUSAL_MS), MAX_PAUSE_MS),
             // Not the refused request itself: its body could be a whole file.
             refusal: { ...response, config: { headers: config.headers }, request: undefined },
-          });
+          };
+          pauses.set(key, next);
+          const timer: any = setTimeout(() => {
+            if (pauses.get(key) === next) pauses.delete(key);
+          }, pauseMs);
+          // Never keeps a Node process running.
+          timer?.unref?.();
         }
       }
       throw error;
@@ -140,7 +155,7 @@ function shareSimultaneousReads(send: SendRequest): SendRequest {
   return async (config) => {
     if (typeof window === "undefined") return send(config);
 
-    if (config.method !== "get") {
+    if (config.method !== "get" && !READ_ONLY_ROUTE.test(pathOf(config))) {
       // Both ends count: a read sent while the write was running may hold the data from before it.
       changes++;
       try {
@@ -151,6 +166,7 @@ function shareSimultaneousReads(send: SendRequest): SendRequest {
     }
 
     const shareable =
+      config.method === "get" &&
       ENTITY_ROUTE.test(pathOf(config)) &&
       !config.signal &&
       !config.cancelToken &&
@@ -196,10 +212,14 @@ export function installRequestGuard(client: AxiosInstance) {
 }
 
 /**
- * Makes the next read go to the server even if an identical one was just sent.
+ * Records that data may have changed, so the next read goes to the server even if an identical one
+ * was just sent.
  *
  * @internal
  */
-export function stopSharingReads() {
+export function noteDataChange() {
   changes++;
 }
+
+/** Differs from its earlier value once data may have changed. @internal */
+export const dataVersion = () => changes;

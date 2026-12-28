@@ -1,6 +1,7 @@
 import { AxiosInstance } from "axios";
 import { IntegrationsModule } from "./integrations.types.js";
 import { createCustomIntegrationsModule } from "./custom-integrations.js";
+import { stableHandle } from "../utils/stable-handle.js";
 
 /**
  * Creates the integrations module for the Base44 SDK.
@@ -38,13 +39,10 @@ export function createIntegrationsModule(
           return customModule;
         }
 
-        const existing = packages.get(packageName);
-        if (existing) return existing;
-
         const endpoints = new Map<string, (data: Record<string, any>) => Promise<any>>();
 
         // Create a proxy for integration endpoints
-        const packageProxy = new Proxy(
+        return stableHandle(packages, packageName, () => new Proxy(
           {},
           {
             get(target, endpointName) {
@@ -57,12 +55,9 @@ export function createIntegrationsModule(
                 return undefined;
               }
 
-              const existingEndpoint = endpoints.get(endpointName);
-              if (existingEndpoint) return existingEndpoint;
-
               // Return a function that calls the integration endpoint
               // This allows: client.integrations.PackageName.EndpointName(data)
-              const callEndpoint = async (data: Record<string, any>) => {
+              return stableHandle(endpoints, endpointName, () => async (data: Record<string, any>) => {
                 // Validate input
                 if (typeof data === "string") {
                   throw new Error(
@@ -113,14 +108,10 @@ export function createIntegrationsModule(
                   formData || data,
                   { headers: { "Content-Type": contentType } }
                 );
-              };
-              endpoints.set(endpointName, callEndpoint);
-              return callEndpoint;
+              });
             },
           }
-        );
-        packages.set(packageName, packageProxy);
-        return packageProxy;
+        ));
       },
     }
   ) as IntegrationsModule;

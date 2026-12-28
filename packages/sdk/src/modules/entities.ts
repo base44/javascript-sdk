@@ -20,8 +20,9 @@ import {
   SortField,
   UpdateManyResult,
 } from "./entities.types";
-import { stopSharingReads } from "../utils/request-guard.js";
+import { dataVersion, noteDataChange } from "../utils/request-guard.js";
 import { RoomsSocket } from "../utils/socket-utils.js";
+import { stableHandle } from "../utils/stable-handle.js";
 
 /**
  * Configuration for the entities module.
@@ -45,8 +46,10 @@ export function createEntitiesModule(
 ): EntitiesModule {
   const { axios, appId, getSocket } = config;
   // One handler per entity: a React effect that depends on `base44.entities.Task` must see the
-  // same value on every render, or it runs, and requests, forever.
+  // same value on every render, or it runs, and requests, forever. The value changes only once data
+  // may have, because pages with such an effect count on it to load the list again after a save.
   const handlers = new Map<string, EntityHandler<any>>();
+  let version = dataVersion();
   // Using Proxy to dynamically handle entity names
   return new Proxy(
     {},
@@ -61,12 +64,13 @@ export function createEntitiesModule(
           return undefined;
         }
 
-        let handler = handlers.get(entityName);
-        if (!handler) {
-          handler = createEntityHandler(axios, appId, entityName, getSocket);
-          handlers.set(entityName, handler);
+        if (version !== dataVersion()) {
+          handlers.clear();
+          version = dataVersion();
         }
-        return handler;
+        return stableHandle(handlers, entityName, () =>
+          createEntityHandler(axios, appId, entityName, getSocket)
+        );
       },
     }
   ) as EntitiesModule;
@@ -267,7 +271,7 @@ function createEntityHandler<T = any>(
             );
           }
 
-          stopSharingReads();
+          noteDataChange();
           try {
             callback(event);
           } catch (error) {
