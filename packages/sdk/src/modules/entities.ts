@@ -43,6 +43,9 @@ export function createEntitiesModule(
   config: EntitiesModuleConfig
 ): EntitiesModule {
   const { axios, appId, getSocket } = config;
+  // One handler per entity: a React effect that depends on `base44.entities.Task` must see the
+  // same value on every render, or it runs, and requests, forever.
+  const handlers = new Map<string, EntityHandler<any>>();
   // Using Proxy to dynamically handle entity names
   return new Proxy(
     {},
@@ -57,8 +60,12 @@ export function createEntitiesModule(
           return undefined;
         }
 
-        // Create entity handler
-        return createEntityHandler(axios, appId, entityName, getSocket);
+        let handler = handlers.get(entityName);
+        if (!handler) {
+          handler = createEntityHandler(axios, appId, entityName, getSocket);
+          handlers.set(entityName, handler);
+        }
+        return handler;
       },
     }
   ) as EntitiesModule;

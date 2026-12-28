@@ -17,6 +17,9 @@ export function createIntegrationsModule(
   // Create the custom integrations module once
   const customModule = createCustomIntegrationsModule(axios, appId);
 
+  // Same package and endpoint, same value: they end up in React dependency arrays.
+  const packages = new Map<string, object>();
+
   return new Proxy(
     {},
     {
@@ -35,8 +38,13 @@ export function createIntegrationsModule(
           return customModule;
         }
 
+        const existing = packages.get(packageName);
+        if (existing) return existing;
+
+        const endpoints = new Map<string, (data: Record<string, any>) => Promise<any>>();
+
         // Create a proxy for integration endpoints
-        return new Proxy(
+        const packageProxy = new Proxy(
           {},
           {
             get(target, endpointName) {
@@ -49,9 +57,12 @@ export function createIntegrationsModule(
                 return undefined;
               }
 
+              const existingEndpoint = endpoints.get(endpointName);
+              if (existingEndpoint) return existingEndpoint;
+
               // Return a function that calls the integration endpoint
               // This allows: client.integrations.PackageName.EndpointName(data)
-              return async (data: Record<string, any>) => {
+              const callEndpoint = async (data: Record<string, any>) => {
                 // Validate input
                 if (typeof data === "string") {
                   throw new Error(
@@ -103,9 +114,13 @@ export function createIntegrationsModule(
                   { headers: { "Content-Type": contentType } }
                 );
               };
+              endpoints.set(endpointName, callEndpoint);
+              return callEndpoint;
             },
           }
         );
+        packages.set(packageName, packageProxy);
+        return packageProxy;
       },
     }
   ) as IntegrationsModule;
