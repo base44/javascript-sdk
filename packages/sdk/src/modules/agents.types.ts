@@ -161,6 +161,9 @@ export interface CreateConversationParams {
 
 /**
  * Parameters for {@linkcode AgentsModule.sendAgentMessage | sendAgentMessage()} and {@linkcode AgentsModule.sendSystemMessage | sendSystemMessage()}.
+ *
+ * @internal
+ * @alpha Developer preview.
  */
 export interface AgentAppMessageParams {
   /** The text, up to 4,000 characters. With `sendAgentMessage()` it's the message the user sees. With `sendSystemMessage()` it's the instruction for the agent, which the user never sees. */
@@ -171,6 +174,9 @@ export interface AgentAppMessageParams {
 
 /**
  * Where a message that the app sent as the agent was delivered.
+ *
+ * @internal
+ * @alpha Developer preview.
  */
 export interface AgentAppMessageDelivery {
   /** Where the message went. The value is `'app_chat'`, the conversation in the app. */
@@ -181,6 +187,9 @@ export interface AgentAppMessageDelivery {
 
 /**
  * Result of {@linkcode AgentsModule.sendAgentMessage | sendAgentMessage()} and {@linkcode AgentsModule.sendSystemMessage | sendSystemMessage()}.
+ *
+ * @internal
+ * @alpha Developer preview.
  */
 export interface AgentAppMessageResult {
   /** The agent's new message in the conversation. */
@@ -232,7 +241,6 @@ export interface AgentsModuleConfig {
  * - **Subscribe to realtime updates** using WebSocket connections to receive instant notifications when new messages arrive.
  * - **Attach metadata** to conversations for tracking context, categories, priorities, or linking to external systems.
  * - **Generate WhatsApp connection URLs** for users to interact with agents through WhatsApp.
- * - **Message a user first** from backend code, as the agent or with an instruction for the agent.
  *
  * ## Conversation Structure
  *
@@ -247,7 +255,7 @@ export interface AgentsModuleConfig {
  * This module is available to use with a client in all authentication modes:
  *
  * - **Anonymous or User authentication** (`base44.agents`): Access is scoped to the current user's permissions. Users must be authenticated to create and access conversations. Each user can read and add messages only to conversations they created, even if the user is an admin.
- * - **Service role authentication** (`base44.asServiceRole.agents`): Operations are invoked with the service role for backend code that needs elevated permissions. Only the service role can call {@linkcode sendAgentMessage | sendAgentMessage()} and {@linkcode sendSystemMessage | sendSystemMessage()}, which write in a user's conversation.
+ * - **Service role authentication** (`base44.asServiceRole.agents`): Operations are invoked with the service role for backend code that needs elevated permissions.
  *
  * ## Generated Types
  *
@@ -478,6 +486,7 @@ export interface AgentsModule {
    *
    * Requires service role authentication, so call it from a backend function.
    *
+   * @internal
    * @alpha Developer preview. Works only for agents that accept messages from the app.
    *
    * @param conversationId - ID of the user's conversation to write in.
@@ -514,6 +523,7 @@ export interface AgentsModule {
    *
    * Requires service role authentication, so call it from a backend function.
    *
+   * @internal
    * @alpha Developer preview. Works only for agents that accept messages from the app.
    *
    * @param conversationId - ID of the user's conversation to write in.
