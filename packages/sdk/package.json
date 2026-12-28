@@ -34,10 +34,10 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc && node scripts/build-iap.mjs",
+    "build": "tsc && node scripts/stamp-version.mjs && node scripts/build-iap.mjs",
     "test": "npm run test:types && vitest run",
     "test:types": "tsc --noEmit -p tsconfig.type-tests.json",
-    "test:package": "tsc --noEmit --strict --target es2022 --module nodenext tests/package/iap.types.mts && node --test tests/package/iap.test.mjs",
+    "test:package": "tsc --noEmit --strict --target es2022 --module nodenext tests/package/iap.types.mts && node --test tests/package/iap.test.mjs tests/package/client-header.test.mjs",
     "test:unit": "vitest run tests/unit",
     "test:e2e": "vitest run tests/e2e",
     "test:watch": "vitest",

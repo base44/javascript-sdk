@@ -1,0 +1,124 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import nock from "nock";
+
+const serverUrl = "https://api.base44.com";
+const appId = "test-app-id";
+const IDENTITY = /^javascript-sdk\/\d+\.\d+\.\d+[\w.-]*$/;
+
+const runtimes: Record<string, () => void> = {
+  server: () => {},
+  browser: () => {
+    const localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+    vi.stubGlobal("window", {
+      location: { href: "https://my-app.example/", origin: "https://my-app.example" },
+      localStorage,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    vi.stubGlobal("document", {});
+    vi.stubGlobal("localStorage", localStorage);
+  },
+  "React Native": () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("document", undefined);
+    vi.stubGlobal("localStorage", undefined);
+  },
+};
+
+async function loadSdk() {
+  vi.resetModules();
+  return await import("../../src/index.ts");
+}
+
+function captureApiCalls(seen: unknown[]) {
+  nock(serverUrl)
+    .persist()
+    .intercept(/.*/, "GET")
+    .reply(function () {
+      seen.push(this.req.headers["x-base44-client"]);
+      return [200, []];
+    })
+    .intercept(/.*/, "POST")
+    .reply(function () {
+      seen.push(this.req.headers["x-base44-client"]);
+      return [200, {}];
+    });
+}
+
+async function callEveryTransport(client: any, seen: unknown[]) {
+  await client.entities.Todo.list();
+  await client.functions.invoke("hello", {});
+  await client.actors.Room("lobby").ping();
+  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response("ok"));
+  vi.stubGlobal("fetch", fetchMock);
+  await client.functions.fetch("/hello");
+  seen.push(new Headers(fetchMock.mock.calls[0][1].headers).get("X-Base44-Client"));
+}
+
+beforeEach(() => nock.disableNetConnect());
+
+afterEach(() => {
+  nock.cleanAll();
+  nock.enableNetConnect();
+  vi.unstubAllGlobals();
+  vi.resetModules();
+});
+
+describe("X-Base44-Client header", () => {
+  test.each(Object.keys(runtimes))("%s: createClient sends it on every transport", async (runtime) => {
+    runtimes[runtime]();
+    const seen: unknown[] = [];
+    captureApiCalls(seen);
+    const { createClient } = await loadSdk();
+    const client = createClient({ serverUrl, appId, analytics: { enabled: false } });
+
+    await callEveryTransport(client, seen);
+
+    expect(seen).toHaveLength(4);
+    for (const value of seen) expect(value).toMatch(IDENTITY);
+  });
+
+  test("a backend function sends its own on user and service role calls, not the caller's", async () => {
+    const seen: unknown[] = [];
+    captureApiCalls(seen);
+    const { createClientFromRequest } = await loadSdk();
+    const client = createClientFromRequest(
+      new Request("https://fn.example/", {
+        headers: {
+          "Base44-App-Id": appId,
+          "Base44-Api-Url": serverUrl,
+          "Base44-Service-Authorization": "Bearer service-token",
+          "X-Base44-Client": "forged/1.0.0",
+        },
+      })
+    );
+
+    await callEveryTransport(client, seen);
+    vi.unstubAllGlobals();
+    await callEveryTransport(client.asServiceRole, seen);
+
+    expect(seen).toHaveLength(8);
+    for (const value of seen) expect(value).toMatch(IDENTITY);
+  });
+
+  test.each(["X-Base44-Client", "x-base44-client"])("headers passed as %s can't replace it", async (name) => {
+    const seen: unknown[] = [];
+    captureApiCalls(seen);
+    const { createClient } = await loadSdk();
+    const client = createClient({ serverUrl, appId, headers: { [name]: "other/1.0.0" } });
+
+    await callEveryTransport(client, seen);
+
+    for (const value of seen) expect(value).toMatch(IDENTITY);
+  });
+
+  test("fetchWithAuth leaves it off requests to the app's own routes", async () => {
+    const { createClient } = await loadSdk();
+    const client = createClient({ serverUrl, appId });
+    const transport = vi.fn(async (_url: string, _init?: RequestInit) => new Response("ok"));
+
+    await client.fetchWithAuth("/api/orders", { fetch: transport });
+
+    expect(new Headers(transport.mock.calls[0][1]?.headers).has("X-Base44-Client")).toBe(false);
+  });
+});

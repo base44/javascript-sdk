@@ -555,6 +555,7 @@ describe("Actors Module — client wiring", () => {
     const scope = nock(serverUrl, {
       reqheaders: {
         "x-app-id": appId,
+        "x-base44-client": /^javascript-sdk\/\d/,
         authorization: "Bearer tok",
         "base44-functions-version": "draft",
       },
