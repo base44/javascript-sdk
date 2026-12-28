@@ -101,7 +101,6 @@ export function createFunctionsModule(
         requestInit
       );
 
-      // The function may have written records.
       noteDataChange();
       return response;
     },

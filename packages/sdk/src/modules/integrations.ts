@@ -18,7 +18,6 @@ export function createIntegrationsModule(
   // Create the custom integrations module once
   const customModule = createCustomIntegrationsModule(axios, appId);
 
-  // Same package and endpoint, same value: they end up in React dependency arrays.
   const packages = new Map<string, object>();
 
   return new Proxy(

@@ -45,9 +45,6 @@ export function createEntitiesModule(
   config: EntitiesModuleConfig
 ): EntitiesModule {
   const { axios, appId, getSocket } = config;
-  // One handler per entity: a React effect that depends on `base44.entities.Task` must see the
-  // same value on every render, or it runs, and requests, forever. The value changes only once data
-  // may have, because pages with such an effect count on it to load the list again after a save.
   const handlers = new Map<string, EntityHandler<any>>();
   let version = dataVersion();
   // Using Proxy to dynamically handle entity names

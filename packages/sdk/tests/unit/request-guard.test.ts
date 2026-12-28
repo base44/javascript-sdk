@@ -18,7 +18,6 @@ const REFUSAL = { message: "Rate limit exceeded", detail: { limit: 70 } };
 const newClient = (token = "t") =>
   createClient({ serverUrl: SERVER, appId: APP, token, analytics: { enabled: false } });
 
-/** Answers every GET with `reply` and counts what really reached the server. */
 function serve(reply: (path: string) => [number, unknown, Record<string, string>?]) {
   const seen: string[] = [];
   nock(SERVER)
@@ -204,7 +203,6 @@ describe("pausing after a rate-limit refusal", () => {
 });
 
 describe("identical reads made at the same moment", () => {
-  // Like React Native: a window without a location.
   beforeEach(() => vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {} }));
   afterEach(() => vi.unstubAllGlobals());
 
