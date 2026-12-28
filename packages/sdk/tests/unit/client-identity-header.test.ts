@@ -45,14 +45,10 @@ function captureApiCalls(seen: unknown[]) {
     });
 }
 
-async function callEveryTransport(client: any, seen: unknown[]) {
+async function callApi(client: any, seen: unknown[]) {
   await client.entities.Todo.list();
   await client.functions.invoke("hello", {});
   await client.actors.Room("lobby").ping();
-  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response("ok"));
-  vi.stubGlobal("fetch", fetchMock);
-  await client.functions.fetch("/hello");
-  seen.push(new Headers(fetchMock.mock.calls[0][1].headers).get("X-Base44-Client"));
 }
 
 beforeEach(() => nock.disableNetConnect());
@@ -65,16 +61,16 @@ afterEach(() => {
 });
 
 describe("X-Base44-Client header", () => {
-  test.each(Object.keys(runtimes))("%s: createClient sends it on every transport", async (runtime) => {
+  test.each(Object.keys(runtimes))("%s: createClient sends it on API calls", async (runtime) => {
     runtimes[runtime]();
     const seen: unknown[] = [];
     captureApiCalls(seen);
     const { createClient } = await loadSdk();
     const client = createClient({ serverUrl, appId, analytics: { enabled: false } });
 
-    await callEveryTransport(client, seen);
+    await callApi(client, seen);
 
-    expect(seen).toHaveLength(4);
+    expect(seen).toHaveLength(3);
     for (const value of seen) expect(value).toMatch(IDENTITY);
   });
 
@@ -93,11 +89,10 @@ describe("X-Base44-Client header", () => {
       })
     );
 
-    await callEveryTransport(client, seen);
-    vi.unstubAllGlobals();
-    await callEveryTransport(client.asServiceRole, seen);
+    await callApi(client, seen);
+    await callApi(client.asServiceRole, seen);
 
-    expect(seen).toHaveLength(8);
+    expect(seen).toHaveLength(6);
     for (const value of seen) expect(value).toMatch(IDENTITY);
   });
 
@@ -107,9 +102,30 @@ describe("X-Base44-Client header", () => {
     const { createClient } = await loadSdk();
     const client = createClient({ serverUrl, appId, headers: { [name]: "other/1.0.0" } });
 
-    await callEveryTransport(client, seen);
+    await callApi(client, seen);
 
     for (const value of seen) expect(value).toMatch(IDENTITY);
+  });
+
+  test("functions.fetch leaves it off, so a function's redirect to another origin needs no preflight", async () => {
+    runtimes.browser();
+    const { createClient } = await loadSdk();
+    const client = createClient({
+      serverUrl,
+      appId,
+      serviceToken: "service-token",
+      analytics: { enabled: false },
+    });
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response("ok"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await client.functions.fetch("/export/report");
+    await client.asServiceRole.functions.fetch("/export/report");
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(new Headers(init.headers).has("X-Base44-Client")).toBe(false);
+    }
   });
 
   test("fetchWithAuth leaves it off requests to the app's own routes", async () => {

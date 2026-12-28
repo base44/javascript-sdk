@@ -296,10 +296,7 @@ function buildClient(
     auth: userAuthModule,
     functions: createFunctionsModule(functionsAxiosClient, appId, {
       getAuthHeaders: () => {
-        const headers: Record<string, string> = {
-          ...buildCommitHeaders,
-          ...clientIdentityHeaders,
-        };
+        const headers: Record<string, string> = { ...buildCommitHeaders };
         // Get current token from storage or initial config
         const currentToken = token || getAccessToken();
         if (currentToken) {
@@ -360,7 +357,7 @@ function buildClient(
     connectors: createConnectorsModule(serviceRoleAxiosClient, appId),
     functions: createFunctionsModule(serviceRoleFunctionsAxiosClient, appId, {
       getAuthHeaders: () => {
-        const headers: Record<string, string> = { ...clientIdentityHeaders };
+        const headers: Record<string, string> = {};
         // Use service token for authorization
         if (serviceToken) {
           headers["Authorization"] = `Bearer ${serviceToken}`;

@@ -24,7 +24,6 @@ test("the built package reports its published version", async (t) => {
     analytics: { enabled: false },
   });
   await client.entities.Todo.list();
-  await client.functions.fetch("/hello");
 
-  assert.deepEqual(seen, [`javascript-sdk/${version}`, `javascript-sdk/${version}`]);
+  assert.deepEqual(seen, [`javascript-sdk/${version}`]);
 });
