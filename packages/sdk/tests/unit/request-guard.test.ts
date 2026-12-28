@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import nock from "nock";
 import { createClient } from "../../src/index.ts";
+import { createEntitiesModule } from "../../src/modules/entities.ts";
+import { createAxiosClient } from "../../src/utils/axios-client.ts";
 
 const SERVER = "https://api.example.com";
 const APP = "app1";
@@ -163,6 +165,33 @@ describe("identical reads made at the same moment", () => {
     const before = entities.Task.list();
     await entities.Task.create({});
     await Promise.all([before, entities.Task.list()]);
+
+    expect(calls).toBe(2);
+  });
+
+  test("a read made from a realtime event is sent, however soon after another", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let calls = 0;
+    nock(SERVER).persist().get(`${ENTITIES}/Task/${ID}`).delay(80).reply(200, () => ({ call: ++calls }));
+    let deliver = (_message: { data: string }) => {};
+    const socket = {
+      subscribeToRoom: (_room: string, handlers: any) => {
+        deliver = handlers.update_model;
+        return () => {};
+      },
+    };
+    const entities = createEntitiesModule({
+      axios: createAxiosClient({ baseURL: `${SERVER}/api` }),
+      appId: APP,
+      getSocket: () => socket as any,
+    });
+    let refetch: Promise<unknown> | undefined;
+    entities.Task.subscribe(() => (refetch = entities.Task.get(ID)));
+
+    const before = entities.Task.get(ID);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    deliver({ data: JSON.stringify({ type: "update", id: ID, data: { id: ID } }) });
+    await Promise.all([before, refetch]);
 
     expect(calls).toBe(2);
   });

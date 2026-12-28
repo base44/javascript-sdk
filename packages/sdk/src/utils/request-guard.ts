@@ -13,8 +13,8 @@ const MAX_PAUSE_MS = 5_000;
 /** A local refusal takes about as long as the server's, so code that retries on failure can't spin. */
 const LOCAL_REFUSAL_DELAY_MS = 50;
 /**
- * How long an identical read can join one already sent. Shorter than a network trip, so a read
- * made after a realtime event is always sent and never returns data from before it.
+ * How long an identical read can join one already sent. Shorter than a network trip, and a write
+ * or a realtime event ends it at once, so a read made after either never returns data from before.
  */
 const SHARE_READS_MS = 10;
 
@@ -27,6 +27,10 @@ interface Pause {
   until: number;
   refusal: AxiosResponse;
 }
+
+type SharedReads = Map<string, { sentAt: number; response: Promise<AxiosResponse> }>;
+
+const sharedReads = new WeakMap<AxiosInstance, SharedReads>();
 
 type SendRequest = (config: InternalAxiosRequestConfig) => Promise<AxiosResponse>;
 
@@ -108,9 +112,7 @@ function pauseWhenRefused(send: SendRequest): SendRequest {
  * Sends identical entity reads made at the same moment once, such as several components loading
  * the same list as a page mounts.
  */
-function shareSimultaneousReads(send: SendRequest): SendRequest {
-  const reads = new Map<string, { sentAt: number; response: Promise<AxiosResponse> }>();
-
+function shareSimultaneousReads(send: SendRequest, reads: SharedReads): SendRequest {
   return async (config) => {
     // A read made after a write must not join one sent before it, however fast the write was.
     if (config.method !== "get") reads.clear();
@@ -158,5 +160,16 @@ function shareSimultaneousReads(send: SendRequest): SendRequest {
  */
 export function installRequestGuard(client: AxiosInstance) {
   const send = axios.getAdapter(client.defaults.adapter);
-  client.defaults.adapter = shareSimultaneousReads(pauseWhenRefused(send));
+  const reads: SharedReads = new Map();
+  sharedReads.set(client, reads);
+  client.defaults.adapter = shareSimultaneousReads(pauseWhenRefused(send), reads);
+}
+
+/**
+ * Makes the next read go to the server even if an identical one was just sent.
+ *
+ * @internal
+ */
+export function stopSharingReads(client: AxiosInstance) {
+  sharedReads.get(client)?.clear();
 }

@@ -20,6 +20,7 @@ import {
   SortField,
   UpdateManyResult,
 } from "./entities.types";
+import { stopSharingReads } from "../utils/request-guard.js";
 import { RoomsSocket } from "../utils/socket-utils.js";
 
 /**
@@ -266,6 +267,7 @@ function createEntityHandler<T = any>(
             );
           }
 
+          stopSharingReads(axios);
           try {
             callback(event);
           } catch (error) {
