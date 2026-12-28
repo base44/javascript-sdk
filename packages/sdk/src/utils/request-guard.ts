@@ -14,7 +14,7 @@ const MAX_PAUSE_MS = 5_000;
 const LOCAL_REFUSAL_DELAY_MS = 50;
 /**
  * How long an identical read can join one already sent. Shorter than a network trip, so a read
- * made after a write or a realtime event is always sent and never returns data from before it.
+ * made after a realtime event is always sent and never returns data from before it.
  */
 const SHARE_READS_MS = 10;
 
@@ -112,6 +112,9 @@ function shareSimultaneousReads(send: SendRequest): SendRequest {
   const reads = new Map<string, { sentAt: number; response: Promise<AxiosResponse> }>();
 
   return async (config) => {
+    // A read made after a write must not join one sent before it, however fast the write was.
+    if (config.method !== "get") reads.clear();
+
     const shareable =
       config.method === "get" &&
       ENTITY_ROUTE.test(pathOf(config)) &&

@@ -153,6 +153,20 @@ describe("identical reads made at the same moment", () => {
     expect(seen).toHaveLength(2);
   });
 
+  test("a read made after a write is sent, however fast the write was", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let calls = 0;
+    nock(SERVER).persist().get(`${ENTITIES}/Task`).delay(80).reply(200, () => [{ call: ++calls }]);
+    nock(SERVER).post(`${ENTITIES}/Task`).reply(200, {});
+    const { entities } = newClient();
+
+    const before = entities.Task.list();
+    await entities.Task.create({});
+    await Promise.all([before, entities.Task.list()]);
+
+    expect(calls).toBe(2);
+  });
+
   test("a read made later is sent even while the first is still on its way", async () => {
     let calls = 0;
     nock(SERVER).persist().get(`${ENTITIES}/Task`).delay(80).reply(200, () => [{ call: ++calls }]);
