@@ -478,7 +478,7 @@ export interface AgentsModule {
    *
    * Requires service role authentication, so call it from a backend function.
    *
-   * @alpha Developer preview. Requires the feature to be enabled for the app.
+   * @alpha Developer preview. Works only for agents that accept messages from the app.
    *
    * @param conversationId - ID of the user's conversation to write in.
    * @param params - The message text and an optional key for safe retries.
@@ -514,7 +514,7 @@ export interface AgentsModule {
    *
    * Requires service role authentication, so call it from a backend function.
    *
-   * @alpha Developer preview. Requires the feature to be enabled for the app.
+   * @alpha Developer preview. Works only for agents that accept messages from the app.
    *
    * @param conversationId - ID of the user's conversation to write in.
    * @param params - The instruction for the agent.
