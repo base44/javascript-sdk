@@ -16,7 +16,7 @@ const LIMITED = {
 const REFUSAL = { message: "Rate limit exceeded", detail: { limit: 70 } };
 
 const newClient = (token = "t") =>
-  createClient({ serverUrl: SERVER, appId: APP, token });
+  createClient({ serverUrl: SERVER, appId: APP, token, analytics: { enabled: false } });
 
 /** Answers every GET with `reply` and counts what really reached the server. */
 function serve(reply: (path: string) => [number, unknown, Record<string, string>?]) {
@@ -107,6 +107,36 @@ describe("pausing after a rate-limit refusal", () => {
     expect(seen).toHaveLength(3);
   });
 
+  test("keeps paging through records when only distinct reads are refused", async () => {
+    const seen = serve((path) =>
+      path.includes("cursor=") ? [429, REFUSAL, LIMITED] : [200, []]
+    );
+    const { entities } = newClient();
+    await entities.Task.list({ cursor: "distinct-page-2" }).catch(() => {});
+
+    await entities.Task.list({ limit: 5 } as any);
+
+    expect(seen).toHaveLength(2);
+  });
+
+  test("keeps calling a function that passes on a refusal it got itself", async () => {
+    let calls = 0;
+    let limit = "entity_list";
+    nock(SERVER)
+      .persist()
+      .post(`/api/apps/${APP}/functions/report`)
+      .reply(() => (calls++, [429, REFUSAL, { ...LIMITED, "X-RateLimit-Name": limit }]));
+    const { functions } = newClient();
+    await functions.invoke("report", { month: 1 }).catch(() => {});
+    await functions.invoke("report", { month: 2 }).catch(() => {});
+    expect(calls).toBe(2);
+
+    limit = "backend_function_trigger";
+    await functions.invoke("report", { month: 3 }).catch(() => {});
+    await functions.invoke("report", { month: 4 }).catch(() => {});
+    expect(calls).toBe(3);
+  });
+
   test("ignores a 429 that doesn't come from the platform's limiter", async () => {
     const seen = serve(() => [429, REFUSAL, { "Retry-After": "30" }]);
     const { entities } = newClient();
@@ -118,6 +148,19 @@ describe("pausing after a rate-limit refusal", () => {
 });
 
 describe("identical reads made at the same moment", () => {
+  // Like React Native: a window without a location.
+  beforeEach(() => vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {} }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  test("are each sent on a server, where one client can serve many visitors", async () => {
+    vi.unstubAllGlobals();
+    const seen = serve(() => [200, []]);
+    const { entities } = newClient();
+    await Promise.all([entities.Task.list(), entities.Task.list()]);
+
+    expect(seen).toHaveLength(2);
+  });
+
   test("are sent once and give each caller its own copy", async () => {
     const seen = serve(() => [200, [{ id: ID, title: "a" }]]);
     const { entities } = newClient();
@@ -165,6 +208,21 @@ describe("identical reads made at the same moment", () => {
     const before = entities.Task.list();
     await entities.Task.create({});
     await Promise.all([before, entities.Task.list()]);
+
+    expect(calls).toBe(2);
+  });
+
+  test("a read made after a write is sent, even if one was sent while the write ran", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let calls = 0;
+    nock(SERVER).persist().get(`${ENTITIES}/Task`).delay(80).reply(200, () => [{ call: ++calls }]);
+    nock(SERVER).post(`${ENTITIES}/Task`).delay(10).reply(200, {});
+    const { entities } = newClient();
+
+    const write = entities.Task.create({});
+    const during = entities.Task.list();
+    await write;
+    await Promise.all([during, entities.Task.list()]);
 
     expect(calls).toBe(2);
   });

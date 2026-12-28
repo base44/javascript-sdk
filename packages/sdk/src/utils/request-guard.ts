@@ -13,14 +13,15 @@ const MAX_PAUSE_MS = 5_000;
 /** A local refusal takes about as long as the server's, so code that retries on failure can't spin. */
 const LOCAL_REFUSAL_DELAY_MS = 50;
 /**
- * How long an identical read can join one already sent. Shorter than a network trip, and a write
- * or a realtime event ends it at once, so a read made after either never returns data from before.
+ * How long an identical read can join one already sent. Shorter than a network trip, and a change
+ * ends it at once, so a read made after one never returns data from before.
  */
 const SHARE_READS_MS = 10;
 
 /** Routes whose limit depends only on the caller and the route, never on the request body. */
 const GUARDED_ROUTE = /^\/?apps\/[^/]+\/(entities|functions|integration-endpoints)\//;
 const ENTITY_ROUTE = /^\/?apps\/[^/]+\/entities\//;
+const FUNCTION_ROUTE = /^\/?apps\/[^/]+\/functions\//;
 const RECORD_ID = /^[0-9a-f]{24}$/i;
 
 interface Pause {
@@ -28,9 +29,14 @@ interface Pause {
   refusal: AxiosResponse;
 }
 
-type SharedReads = Map<string, { sentAt: number; response: Promise<AxiosResponse> }>;
+interface SharedRead {
+  sentAt: number;
+  changes: number;
+  response: Promise<AxiosResponse>;
+}
 
-const sharedReads = new WeakMap<AxiosInstance, SharedReads>();
+/** Writes and realtime events seen so far, by every client: one client's write changes what another reads. */
+let changes = 0;
 
 type SendRequest = (config: InternalAxiosRequestConfig) => Promise<AxiosResponse>;
 
@@ -47,8 +53,20 @@ function routeOf(config: InternalAxiosRequestConfig): string {
   const isEntity = area === "entities" && name !== "User";
   const segments = [app, area, isEntity ? ":entity" : name];
   for (const segment of rest) segments.push(RECORD_ID.test(segment) ? ":id" : segment);
-  const distinct = config.params?.distinct ? "?distinct" : "";
-  return `${config.method} ${segments.join("/")}${distinct}`;
+  const { distinct, cursor } = config.params ?? {};
+  // A cursor can continue a distinct read without saying so.
+  const kind = distinct ? "?distinct" : cursor ? "?cursor" : "";
+  return `${config.method} ${segments.join("/")}${kind}`;
+}
+
+/**
+ * Whether the platform's own limiter refused this route. An app's function can answer 429 too, or
+ * pass on a refusal it got itself, which says nothing about the next call to that function.
+ */
+function isPlatformRefusal(config: InternalAxiosRequestConfig, response?: AxiosResponse) {
+  const limit = response?.headers["x-ratelimit-name"];
+  if (response?.status !== 429 || !limit) return false;
+  return !FUNCTION_ROUTE.test(pathOf(config)) || limit === "backend_function_trigger";
 }
 
 /** Copies a response so that axios parses the body separately for each caller. */
@@ -92,14 +110,15 @@ function pauseWhenRefused(send: SendRequest): SendRequest {
       return await send(config);
     } catch (error) {
       const response = (error as AxiosError).response;
-      // Only the platform's own limiter names the limit; an app's function can answer 429 too.
-      if (response?.status === 429 && response.headers["x-ratelimit-name"]) {
+      if (response && isPlatformRefusal(config, response)) {
         // Retry-After is rounded up, so wait a second less than it says.
         const waitMs = (Number(response.headers["retry-after"]) - 1) * 1000;
         if (waitMs > 0) {
+          for (const [other, { until }] of pauses) if (until <= Date.now()) pauses.delete(other);
           pauses.set(key, {
             until: Date.now() + Math.min(waitMs, MAX_PAUSE_MS),
-            refusal: { ...response },
+            // Not the refused request itself: its body could be a whole file.
+            refusal: { ...response, config: { headers: config.headers }, request: undefined },
           });
         }
       }
@@ -111,14 +130,27 @@ function pauseWhenRefused(send: SendRequest): SendRequest {
 /**
  * Sends identical entity reads made at the same moment once, such as several components loading
  * the same list as a page mounts.
+ *
+ * Only in a browser or an app: a server can hold one client for many visitors, and a runtime such as
+ * Workers drops a visitor's requests when that visitor leaves, along with everyone who joined them.
  */
-function shareSimultaneousReads(send: SendRequest, reads: SharedReads): SendRequest {
+function shareSimultaneousReads(send: SendRequest): SendRequest {
+  const reads = new Map<string, SharedRead>();
+
   return async (config) => {
-    // A read made after a write must not join one sent before it, however fast the write was.
-    if (config.method !== "get") reads.clear();
+    if (typeof window === "undefined") return send(config);
+
+    if (config.method !== "get") {
+      // Both ends count: a read sent while the write was running may hold the data from before it.
+      changes++;
+      try {
+        return await send(config);
+      } finally {
+        changes++;
+      }
+    }
 
     const shareable =
-      config.method === "get" &&
       ENTITY_ROUTE.test(pathOf(config)) &&
       !config.signal &&
       !config.cancelToken &&
@@ -127,8 +159,8 @@ function shareSimultaneousReads(send: SendRequest, reads: SharedReads): SendRequ
 
     const key = `${axios.getUri(config)}|${JSON.stringify(config.headers)}`;
     let read = reads.get(key);
-    if (!read || Date.now() - read.sentAt > SHARE_READS_MS) {
-      const sent = { sentAt: Date.now(), response: send(config) };
+    if (!read || read.changes !== changes || Date.now() - read.sentAt > SHARE_READS_MS) {
+      const sent = { sentAt: Date.now(), changes, response: send(config) };
       const forget = () => {
         if (reads.get(key) === sent) reads.delete(key);
       };
@@ -154,15 +186,13 @@ function shareSimultaneousReads(send: SendRequest, reads: SharedReads): SendRequ
 /**
  * Keeps a client from sending requests that can't succeed or that repeat one another.
  *
- * State belongs to the client, never to the module: a server runtime handles many visitors.
+ * Requests and refusals belong to the client, never to the module: a server handles many visitors.
  *
  * @internal
  */
 export function installRequestGuard(client: AxiosInstance) {
   const send = axios.getAdapter(client.defaults.adapter);
-  const reads: SharedReads = new Map();
-  sharedReads.set(client, reads);
-  client.defaults.adapter = shareSimultaneousReads(pauseWhenRefused(send), reads);
+  client.defaults.adapter = shareSimultaneousReads(pauseWhenRefused(send));
 }
 
 /**
@@ -170,6 +200,6 @@ export function installRequestGuard(client: AxiosInstance) {
  *
  * @internal
  */
-export function stopSharingReads(client: AxiosInstance) {
-  sharedReads.get(client)?.clear();
+export function stopSharingReads() {
+  changes++;
 }

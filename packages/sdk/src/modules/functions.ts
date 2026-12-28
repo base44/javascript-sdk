@@ -1,3 +1,4 @@
+import { stopSharingReads } from "../utils/request-guard.js";
 import { AxiosInstance } from "axios";
 import { FunctionsFetchInit, FunctionsModule, FunctionsModuleConfig } from "./functions.types";
 
@@ -100,6 +101,8 @@ export function createFunctionsModule(
         requestInit
       );
 
+      // The function may have written records.
+      stopSharingReads();
       return response;
     },
   };

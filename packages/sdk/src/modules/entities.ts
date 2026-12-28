@@ -267,7 +267,7 @@ function createEntityHandler<T = any>(
             );
           }
 
-          stopSharingReads(axios);
+          stopSharingReads();
           try {
             callback(event);
           } catch (error) {
