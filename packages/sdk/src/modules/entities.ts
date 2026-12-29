@@ -20,7 +20,9 @@ import {
   SortField,
   UpdateManyResult,
 } from "./entities.types";
+import { dataVersion, noteDataChange } from "../utils/request-guard.js";
 import { RoomsSocket } from "../utils/socket-utils.js";
+import { stableHandle } from "../utils/stable-handle.js";
 
 /**
  * Configuration for the entities module.
@@ -43,6 +45,8 @@ export function createEntitiesModule(
   config: EntitiesModuleConfig
 ): EntitiesModule {
   const { axios, appId, getSocket } = config;
+  const handlers = new Map<string, EntityHandler<any>>();
+  let version = dataVersion();
   // Using Proxy to dynamically handle entity names
   return new Proxy(
     {},
@@ -57,8 +61,13 @@ export function createEntitiesModule(
           return undefined;
         }
 
-        // Create entity handler
-        return createEntityHandler(axios, appId, entityName, getSocket);
+        if (version !== dataVersion()) {
+          handlers.clear();
+          version = dataVersion();
+        }
+        return stableHandle(handlers, entityName, () =>
+          createEntityHandler(axios, appId, entityName, getSocket)
+        );
       },
     }
   ) as EntitiesModule;
@@ -259,6 +268,7 @@ function createEntityHandler<T = any>(
             );
           }
 
+          noteDataChange();
           try {
             callback(event);
           } catch (error) {

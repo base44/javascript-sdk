@@ -1,3 +1,4 @@
+import { noteDataChange } from "../utils/request-guard.js";
 import { AxiosInstance } from "axios";
 import { FunctionsFetchInit, FunctionsModule, FunctionsModuleConfig } from "./functions.types";
 
@@ -100,6 +101,7 @@ export function createFunctionsModule(
         requestInit
       );
 
+      noteDataChange();
       return response;
     },
   };
