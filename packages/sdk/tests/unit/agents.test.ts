@@ -65,7 +65,7 @@ describe("Agents Module", () => {
 
   describe("app messages", () => {
     const result = {
-      message: { id: "msg-1", role: "assistant", content: "Shipped.", created_date: "2027-01-04T09:30:00Z" },
+      message: { id: "msg-1", content: "Shipped.", created_date: "2027-01-04T09:30:00Z" },
       deliveries: [{ channel: "app_chat", status: "delivered" }],
     };
 

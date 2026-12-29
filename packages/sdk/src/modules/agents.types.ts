@@ -196,8 +196,6 @@ export interface AgentAppMessageResult {
   message: {
     /** Unique identifier of the message. */
     id: string;
-    /** Always `'assistant'`, because the message is the agent's own. */
-    role: "assistant";
     /** The message as the user sees it. */
     content: string;
     /** ISO 8601 timestamp of when the message was written. */
