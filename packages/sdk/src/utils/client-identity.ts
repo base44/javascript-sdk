@@ -1,6 +1,6 @@
 import { SDK_VERSION } from "../version.generated.js";
 
-export const CLIENT_HEADER = "X-Base44-Client";
+const CLIENT_HEADER = "X-Base44-Client";
 
 /**
  * Names this SDK and its version on requests to the Base44 API.
