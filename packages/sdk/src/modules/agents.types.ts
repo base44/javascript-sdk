@@ -495,7 +495,7 @@ export interface AgentsModule {
    * @throws `conversation_busy`: The agent is answering in the conversation right now.
    * @throws `agent_not_supported`: The agent doesn't take messages from the app.
    * @throws `user_not_served`: The conversation's user can no longer use the app.
-   * @throws `rate_limited`: The app's backend code made too many requests in a minute, or sent more than 24 app messages to the conversation in 24 hours. The base limit is 30 requests a minute for the whole app, and paid plans raise it.
+   * @throws `rate_limited`: You made too many requests in a minute, or sent more than 24 app messages to the conversation in 24 hours. The base limit is 30 requests a minute, and paid plans raise it.
    *
    * @example
    * ```typescript
@@ -534,7 +534,7 @@ export interface AgentsModule {
    * @throws `user_not_served`: The conversation's user can no longer use the app or the agent.
    * @throws `agent_budget_spent`: The agent's monthly budget is spent.
    * @throws `insufficient_credits`: The workspace is out of credits.
-   * @throws `rate_limited`: The app's backend code made too many requests in a minute, or sent more than 24 app messages to the conversation in 24 hours. The base limit is 30 requests a minute for the whole app, and paid plans raise it.
+   * @throws `rate_limited`: You made too many requests in a minute, or sent more than 24 app messages to the conversation in 24 hours. The base limit is 30 requests a minute, and paid plans raise it.
    * @throws `agent_turn_unfinished`: The agent's turn ended before it wrote a reply. Nothing was sent.
    *
    * @example
