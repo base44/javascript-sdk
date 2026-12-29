@@ -1,3 +1,3 @@
-// Generated from package.json by scripts/generate-version.mjs. Do not edit; run `npm run build`.
+// scripts/compile.mjs writes the package.json version here while it compiles. Do not edit.
 
-export const SDK_VERSION = "0.8.72";
+export const SDK_VERSION = "unspecified";

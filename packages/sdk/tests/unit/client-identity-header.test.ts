@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import nock from "nock";
-import packageJson from "../../package.json";
 
 const serverUrl = "https://api.base44.com";
 const appId = "test-app-id";
-const IDENTITY = `javascript-sdk/${packageJson.version}`;
+const IDENTITY = "javascript-sdk/unspecified";
 
 const runtimes: Record<string, () => void> = {
   server: () => {},

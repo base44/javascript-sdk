@@ -34,7 +34,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "node scripts/generate-version.mjs && tsc && node scripts/build-iap.mjs",
+    "build": "node scripts/compile.mjs && node scripts/build-iap.mjs",
     "test": "npm run test:types && vitest run",
     "test:types": "tsc --noEmit -p tsconfig.type-tests.json",
     "test:package": "tsc --noEmit --strict --target es2022 --module nodenext tests/package/iap.types.mts && node --test tests/package/iap.test.mjs tests/package/client-header.test.mjs",
