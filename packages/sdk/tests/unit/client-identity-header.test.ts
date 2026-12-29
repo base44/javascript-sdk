@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import nock from "nock";
+import packageJson from "../../package.json";
 
 const serverUrl = "https://api.base44.com";
 const appId = "test-app-id";
-const IDENTITY = /^javascript-sdk\/\d+\.\d+\.\d+[\w.-]*$/;
+const IDENTITY = `javascript-sdk/${packageJson.version}`;
 
 const runtimes: Record<string, () => void> = {
   server: () => {},
@@ -71,7 +72,7 @@ describe("X-Base44-Client header", () => {
     await callApi(client, seen);
 
     expect(seen).toHaveLength(3);
-    for (const value of seen) expect(value).toMatch(IDENTITY);
+    for (const value of seen) expect(value).toBe(IDENTITY);
   });
 
   test("a backend function sends its own on user and service role calls, not the caller's", async () => {
@@ -93,7 +94,7 @@ describe("X-Base44-Client header", () => {
     await callApi(client.asServiceRole, seen);
 
     expect(seen).toHaveLength(6);
-    for (const value of seen) expect(value).toMatch(IDENTITY);
+    for (const value of seen) expect(value).toBe(IDENTITY);
   });
 
   test.each(["X-Base44-Client", "x-base44-client"])("headers passed as %s can't replace it", async (name) => {
@@ -104,7 +105,7 @@ describe("X-Base44-Client header", () => {
 
     await callApi(client, seen);
 
-    for (const value of seen) expect(value).toMatch(IDENTITY);
+    for (const value of seen) expect(value).toBe(IDENTITY);
   });
 
   test("functions.fetch leaves it off, so a function's redirect to another origin needs no preflight", async () => {

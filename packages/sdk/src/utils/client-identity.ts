@@ -1,4 +1,4 @@
-import { SDK_VERSION } from "../version.js";
+import { SDK_VERSION } from "../version.generated.js";
 
 export const CLIENT_HEADER = "X-Base44-Client";
 

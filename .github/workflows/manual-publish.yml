@@ -140,7 +140,7 @@ jobs:
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add ${{ env.PACKAGE_DIR }}/package.json package-lock.json
+          git add -u ${{ env.PACKAGE_DIR }} package-lock.json
           git commit -m "chore(${{ github.event.inputs.package }}): bump version to ${{ env.NEW_VERSION }}"
           git tag ${{ env.TAG_PREFIX }}${{ env.NEW_VERSION }}
           git push origin HEAD:${{ github.ref }}
