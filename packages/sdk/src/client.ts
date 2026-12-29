@@ -148,16 +148,16 @@ function buildClient(
   const headers = {
     ...(callerBuildCommit ? {} : buildCommitHeaders),
     ...optionalHeaders,
-    ...clientIdentityHeaders,
     "X-App-Id": String(appId),
   };
 
   // Base44-State is the platform's signed proof that the caller passed the
   // workspace IP allowlist; the gateway checks it like any other app route.
   const stateHeader = optionalHeaders?.["Base44-State"];
-  const aiGatewayHeaders: Record<string, string> = stateHeader
-    ? { "Base44-State": stateHeader }
-    : {};
+  const aiGatewayHeaders: Record<string, string> = {
+    ...clientIdentityHeaders,
+    ...(stateHeader ? { "Base44-State": stateHeader } : {}),
+  };
 
   const functionHeaders = functionsVersion
     ? {

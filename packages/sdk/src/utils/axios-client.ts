@@ -2,6 +2,7 @@ import axios from "axios";
 import { isInIFrame } from "./common.js";
 import { v4 as uuidv4 } from "uuid";
 import { getAnalyticsSessionId } from "../modules/analytics.js";
+import { clientIdentityHeaders } from "./client-identity.js";
 import type { Base44ErrorJSON } from "./axios-client.types.js";
 
 /**
@@ -206,6 +207,7 @@ export function createAxiosClient({
       "Content-Type": "application/json",
       Accept: "application/json",
       ...headers,
+      ...clientIdentityHeaders,
     },
   });
 

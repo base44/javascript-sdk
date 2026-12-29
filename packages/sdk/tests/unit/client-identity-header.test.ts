@@ -128,6 +128,21 @@ describe("X-Base44-Client header", () => {
     }
   });
 
+  test("an app template that calls createAxiosClient directly sends it", async () => {
+    const seen: unknown[] = [];
+    captureApiCalls(seen);
+    vi.resetModules();
+    const { createAxiosClient } = await import("../../src/utils/axios-client.ts");
+    const client = createAxiosClient({
+      baseURL: `${serverUrl}/api/apps/public`,
+      headers: { "X-App-Id": appId },
+    });
+
+    await client.get(`/prod/public-settings/by-id/${appId}`);
+
+    expect(seen).toEqual([IDENTITY]);
+  });
+
   test("fetchWithAuth leaves it off requests to the app's own routes", async () => {
     const { createClient } = await loadSdk();
     const client = createClient({ serverUrl, appId });
