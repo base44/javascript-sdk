@@ -1,3 +1,4 @@
+export type { AppConnectionsModule, AppConnection } from "./modules/app-connections.types.js";
 import {
   createClient,
   createClientFromRequest,
