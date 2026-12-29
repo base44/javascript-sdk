@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 
 const PLACEHOLDER = '"0.0.0-source"';
-const target = new URL("../dist/utils/client-identity.js", import.meta.url);
+const target = new URL("../dist/version.js", import.meta.url);
 
 const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
 const source = await readFile(target, "utf8");

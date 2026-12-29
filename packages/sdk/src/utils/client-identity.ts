@@ -1,7 +1,6 @@
-export const CLIENT_HEADER = "X-Base44-Client";
+import { SDK_VERSION } from "../version.js";
 
-/** Replaced in the build output by `scripts/stamp-version.mjs`. */
-export const SDK_VERSION: string = "0.0.0-source";
+export const CLIENT_HEADER = "X-Base44-Client";
 
 /**
  * Names this SDK and its version on requests to the Base44 API.
