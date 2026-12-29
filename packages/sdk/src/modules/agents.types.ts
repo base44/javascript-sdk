@@ -181,7 +181,7 @@ export interface AgentAppMessageParams {
 export interface AgentAppMessageDelivery {
   /** Where the message went. The value is `'app_chat'`, the conversation in the app. */
   channel: "app_chat";
-  /** The value is `'delivered'` when the message is in the conversation and was sent to the open chat. */
+  /** The value is `'delivered'` when the message is in the conversation. A chat that's open receives it right away. Otherwise the user sees it the next time they open the conversation. */
   status: "delivered";
 }
 
@@ -536,6 +536,8 @@ export interface AgentsModule {
    * @throws `insufficient_credits`: The workspace is out of credits.
    * @throws `rate_limited`: You made too many requests in a minute, or sent more than 24 app messages to the conversation in 24 hours. The base limit is 30 requests a minute, and paid plans raise it.
    * @throws `agent_turn_unfinished`: The agent's turn ended before it wrote a reply. Nothing was sent.
+   * @throws `hook_rejected`: The app's workflow that runs before the agent's turn refused it. Nothing was sent.
+   * @throws `hook_unavailable`: The app's workflow that runs before the agent's turn couldn't be evaluated. Nothing was sent.
    *
    * @example
    * ```typescript
