@@ -13,10 +13,9 @@ export interface AiGatewayConnection {
    * header option, such as `defaultHeaders` for the `openai` SDK and TanStack AI,
    * or `headers` for the Vercel AI SDK.
    *
-   * This always includes `X-Base44-Client`, which names the SDK and its version.
    * On a client from {@linkcode createClientFromRequest | createClientFromRequest()},
-   * it also carries the signed `Base44-State` the platform attached to the request,
-   * which a workspace IP allowlist requires.
+   * this carries the signed `Base44-State` the platform attached to the request,
+   * which a workspace IP allowlist requires. Otherwise it's empty.
    */
   headers: Record<string, string>;
 }

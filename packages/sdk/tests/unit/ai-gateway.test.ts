@@ -1,8 +1,6 @@
 import { describe, test, expect } from "vitest";
 import { createClient, createClientFromRequest } from "../../src/index.ts";
 
-const IDENTITY_HEADERS = { "X-Base44-Client": "javascript-sdk/unspecified" };
-
 describe("AI Gateway Module", () => {
   const appId = "test-app-id";
   const serverUrl = "https://api.base44.com";
@@ -42,7 +40,7 @@ describe("AI Gateway Module", () => {
       expect(base44.aiGateway.connection({ provider: "typesafe" })).toEqual({
         baseURL: typesafeBaseURL,
         token: "user-token",
-        headers: IDENTITY_HEADERS,
+        headers: {},
       });
     });
 
@@ -61,14 +59,14 @@ describe("AI Gateway Module", () => {
       expect(base44.aiGateway.connection({ provider: "typesafe" })).toEqual({
         baseURL: backendTypesafeBaseURL,
         token: "user-token",
-        headers: IDENTITY_HEADERS,
+        headers: {},
       });
       expect(
         base44.asServiceRole.aiGateway.connection({ provider: "typesafe" })
       ).toEqual({
         baseURL: backendTypesafeBaseURL,
         token: "service-token",
-        headers: IDENTITY_HEADERS,
+        headers: {},
       });
     });
 
@@ -84,7 +82,7 @@ describe("AI Gateway Module", () => {
       ).toEqual({
         baseURL: typesafeBaseURL,
         token: "service-token",
-        headers: IDENTITY_HEADERS,
+        headers: {},
       });
     });
 
@@ -101,11 +99,9 @@ describe("AI Gateway Module", () => {
       });
       const base44 = createClientFromRequest(request);
       expect(base44.aiGateway.connection().headers).toEqual({
-        ...IDENTITY_HEADERS,
         "Base44-State": "signed-state",
       });
       expect(base44.asServiceRole.aiGateway.connection().headers).toEqual({
-        ...IDENTITY_HEADERS,
         "Base44-State": "signed-state",
       });
     });
