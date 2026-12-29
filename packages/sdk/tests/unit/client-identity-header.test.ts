@@ -107,8 +107,8 @@ describe("X-Base44-Client header", () => {
     for (const value of seen) expect(value).toBe(IDENTITY);
   });
 
-  test("functions.fetch leaves it off, so a function's redirect to another origin needs no preflight", async () => {
-    runtimes.browser();
+  test.each(Object.keys(runtimes))("%s: functions.fetch sends it for user and service role clients", async (runtime) => {
+    runtimes[runtime]();
     const { createClient } = await loadSdk();
     const client = createClient({
       serverUrl,
@@ -124,7 +124,7 @@ describe("X-Base44-Client header", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     for (const [, init] of fetchMock.mock.calls) {
-      expect(new Headers(init.headers).has("X-Base44-Client")).toBe(false);
+      expect(new Headers(init.headers).get("X-Base44-Client")).toBe(IDENTITY);
     }
   });
 
