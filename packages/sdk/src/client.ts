@@ -493,6 +493,8 @@ function buildClient(
  *
  * When used in a Base44-hosted backend function, `createClientFromRequest()` automatically extracts authentication tokens from the request headers that Base44 injects when forwarding requests. The returned client includes service role access using `base44.asServiceRole`, which bypasses entity access rules and field-level security.
  *
+ * When a call inside the function is rate limited, return the rate limit error and its `Retry-After` header to the caller, as the examples do. A server error makes the rate limit look like a crash, and the caller can't tell when to try again.
+ *
  * To learn more about the Base44 client, see {@linkcode createClient | createClient()}.
  *
  * @param request - The incoming HTTP request object containing Base44 authentication headers.
@@ -516,6 +518,14 @@ function buildClient(
  *     const userOrders = await base44.entities.Orders.filter({ userId: user.id });
  *     return Response.json({ orders: userOrders });
  *   } catch (error) {
+ *     if (error.status === 429) {
+ *       const { headers } = error.originalError?.response ?? error.response ?? error;
+ *       const retryAfter = headers?.get?.('retry-after') ?? '60';
+ *       return Response.json(
+ *         { error: error.message },
+ *         { status: 429, headers: { 'Retry-After': retryAfter } }
+ *       );
+ *     }
  *     return Response.json({ error: error.message }, { status: 500 });
  *   }
  * });
@@ -535,6 +545,14 @@ function buildClient(
  *
  *     return Response.json({ orders: recentOrders });
  *   } catch (error) {
+ *     if (error.status === 429) {
+ *       const { headers } = error.originalError?.response ?? error.response ?? error;
+ *       const retryAfter = headers?.get?.('retry-after') ?? '60';
+ *       return Response.json(
+ *         { error: error.message },
+ *         { status: 429, headers: { 'Retry-After': retryAfter } }
+ *       );
+ *     }
  *     return Response.json({ error: error.message }, { status: 500 });
  *   }
  * });
