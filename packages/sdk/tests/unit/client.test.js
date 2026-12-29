@@ -1,5 +1,6 @@
 import { createClient, createClientFromRequest } from '../../src/index.ts';
-import { describe, test, expect, beforeEach, afterEach } from 'vitest';
+import { Base44Error } from "../../src/utils/axios-client.ts";
+import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest';
 import nock from 'nock';
 
 describe('Client Creation', () => {
@@ -686,4 +687,32 @@ describe('Service Role Authorization Headers', () => {
     expect(scope.isDone()).toBe(true);
   });
 
-}); 
+});
+describe('required browser authentication', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  test.each([
+    [401, undefined, true],
+    [403, 'auth_required', true],
+    [403, 'user_not_registered', false],
+    [429, undefined, false],
+    [503, undefined, false],
+    [0, undefined, false],
+  ])('redirects on confirmed login requirements only (%i, %s)', async (status, reason, redirect) => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', { location: { href: 'https://example.com/', origin: 'https://example.com' } });
+    const client = createClient({ appId: 'test', token: 'stored', requiresAuth: true, analytics: { enabled: false } });
+    const failure = status
+      ? new Base44Error('refused', status, '', { extra_data: { reason } }, null)
+      : new TypeError('offline');
+    vi.spyOn(client.auth, 'me').mockRejectedValue(failure);
+    const login = vi.spyOn(client.auth, 'redirectToLogin').mockImplementation(() => {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(client.auth.me).toHaveBeenCalled();
+    expect(login).toHaveBeenCalledTimes(redirect ? 1 : 0);
+  });
+});
