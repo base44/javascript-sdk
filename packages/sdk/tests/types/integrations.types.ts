@@ -50,6 +50,17 @@ async function fileBuckets(file: File) {
   // @ts-expect-error The Core upload API has no folder parameter.
   await core.UploadPrivateFile({ file, bucket, folder: "2026" });
 
+  const legacyLink: string = (await core.CreateFileSignedUrl({ file_uri: legacyUri })).signed_url;
+  const uploadLink: string = (await core.CreateFileSignedUrl(privateFile)).signed_url;
+  if (privateFile.file_id) {
+    const file_id = privateFile.file_id;
+    const link: string = (await core.CreateFileSignedUrl({ file_id, expires_in: 600 })).signed_url;
+    await core.CreateFileSignedUrl({ file_id, file_uri: uri });
+    void link;
+  }
+  // @ts-expect-error A file ID must be a string.
+  await core.CreateFileSignedUrl({ file_id: 123 });
+
   const page = await core.ListFiles({ bucket, limit: 50, cursor: "c1" });
   const next: string | null = page.next_cursor;
   for (const item of page.files) {
@@ -77,6 +88,6 @@ async function fileBuckets(file: File) {
   await core.UpdateFile({ file_uri: uri, data });
   // @ts-expect-error A storage URI cannot identify a file for deletion.
   await core.DeleteFile({ file_uri: uri });
-  return [legacyUrl, legacyUri, url, ids, next, requiredId];
+  return [legacyUrl, legacyUri, legacyLink, uploadLink, url, ids, next, requiredId];
 }
 void fileBuckets;

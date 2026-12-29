@@ -110,8 +110,9 @@ export interface AiGatewayModuleConfig {
  * asynchronous. `POST /3d-models` returns a job, and you check
  * `GET /3d-models/{id}` until its status is `completed` or `failed`, which
  * usually takes 2 to 3 minutes. The finished job has the stored GLB file's
- * `url`. Pass `'automatic'` or pin `'rodin_gen_2'`, which `automatic` always
- * uses. For request options, the model list, and limits, see
+ * `url`. Pass `'automatic'`, which uses `'seed3d_3'` for an image and
+ * `'rodin_gen_2'` for a prompt, or pin one of them. For request options, the
+ * model list, and limits, see
  * [Generate 3D models with the AI Gateway](/developers/references/sdk/getting-started/ai-gateway-3d-models).
  *
  * ## Structured evaluations

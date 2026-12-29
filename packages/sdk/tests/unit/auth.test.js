@@ -632,7 +632,7 @@ describe('Auth Module', () => {
       base44.auth.setToken(token, true);
       
       // Verify error was logged
-      expect(consoleSpy).toHaveBeenCalledWith('Failed to save token to localStorage:', expect.any(Error));
+      expect(consoleSpy).toHaveBeenCalledWith('Error saving token to local storage:', expect.any(Error));
       
       // Restore
       consoleSpy.mockRestore();

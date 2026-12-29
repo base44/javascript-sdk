@@ -13,6 +13,7 @@ import {
 } from "./modules/connectors.js";
 import { getAccessToken } from "./utils/auth-utils.js";
 import { createFetchWithAuth } from "./utils/fetch-with-auth.js";
+import { clientIdentityHeaders } from "./utils/client-identity.js";
 import {
   BUILD_COMMIT_HEADER,
   getBuildCommitHeaders,
@@ -148,6 +149,7 @@ function buildClient(
   const headers = {
     ...(callerBuildCommit ? {} : buildCommitHeaders),
     ...optionalHeaders,
+    ...clientIdentityHeaders,
     "X-App-Id": String(appId),
   };
 

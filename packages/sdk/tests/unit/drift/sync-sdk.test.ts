@@ -1,10 +1,10 @@
 import { describe, test, expect } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { syncModels, syncToolStatus, syncConnectors, previewNote, SyncError } from "../../../scripts/drift/sync-sdk.mjs";
+import { syncModels, syncToolStatus, syncConnectors, previewNote, staleNote, CONNECTOR_ROW_RE, SyncError } from "../../../scripts/drift/sync-sdk.mjs";
 
 const EXTRACT = fileURLToPath(new URL("../../../scripts/drift/extract_apper.py", import.meta.url));
 
@@ -91,6 +91,52 @@ describe("syncConnectors", () => {
   test("refuses a catalog that suddenly lists far fewer connectors", () => {
     expect(() => syncConnectors(CONNECTORS, [{ type: "airtable", name: "Airtable" }])).toThrow(SyncError);
   });
+
+  const ALIASED = CONNECTORS.replace(" * | Slack |", " * | Facebook Pages | `facebook_pages` |\n * | Slack |");
+  const SEED = [
+    { type: "airtable", name: "Airtable" },
+    { type: "facebook", name: "Facebook" },
+    { type: "slack", name: "Slack" },
+    { type: "zoom", name: "Zoom" },
+  ];
+  const withFacebook = (...types: string[]) => [
+    ...SEED.filter((c) => c.type !== "facebook"),
+    ...types.map((type) => ({ type, name: "Facebook" })),
+  ];
+
+  test("keeps a row listed under its alias while the seed lists either type, and adds neither", () => {
+    for (const seed of [SEED, withFacebook("facebook", "facebook_pages")]) {
+      expect(syncConnectors(ALIASED, seed)).toMatchObject({ text: ALIASED, added: [], removed: [], stale: [] });
+    }
+  });
+
+  test("removes an aliased row when the seed lists neither type", () => {
+    expect(syncConnectors(ALIASED, withFacebook())).toMatchObject({ text: CONNECTORS, removed: ["facebook_pages"], stale: [] });
+  });
+
+  test("adds a connector back once, under the table's type, not the seed's", () => {
+    for (const seed of [SEED, withFacebook("facebook", "facebook_pages"), withFacebook("facebook_pages", "facebook")]) {
+      const { text, added } = syncConnectors(CONNECTORS, seed);
+      expect(text).toBe(ALIASED);
+      expect(added).toEqual([{ name: "Facebook Pages", type: "facebook_pages" }]);
+    }
+  });
+
+  test("reports an alias once the seed lists the table's type instead of its own", () => {
+    const { text, stale } = syncConnectors(ALIASED, withFacebook("facebook_pages"));
+    expect(text).toBe(ALIASED);
+    expect(stale).toEqual(["facebook_pages"]);
+    expect(staleNote(stale)).toContain("now uses the table's type identifier for `facebook_pages`. Remove it from");
+    expect(staleNote([])).toBeNull();
+  });
+
+  test("the SDK's own table needs no change against a seed that names Facebook Pages `facebook`", () => {
+    const ts = readFileSync(fileURLToPath(new URL("../../../src/modules/connectors.types.ts", import.meta.url)), "utf8");
+    const types = ts.split("\n").flatMap((l) => CONNECTOR_ROW_RE.exec(l)?.[2] ?? []);
+    expect(types).toContain("facebook_pages");
+    const seed = types.map((t) => ({ type: t === "facebook_pages" ? "facebook" : t, name: t }));
+    expect(syncConnectors(ts, seed)).toMatchObject({ text: ts, added: [], removed: [], stale: [] });
+  });
 });
 
 describe("extract_apper.py", () => {
@@ -131,6 +177,67 @@ describe("extract_apper.py", () => {
       ].join("\n"),
     });
     expect(extract(root, "models")).toEqual({ offered: ["new_model", "preview_model"], preview: ["preview_model"] });
+  });
+
+  const MODELS_FILE = "backend/app/integrations/core/runtime_model_config.py";
+  const GATED = "_GATED_RUNTIME_MODELS = _LAUNCH_PREVIEW_RUNTIME_MODELS | STAFF_RUNTIME_MODELS";
+  const gatedModels = ({ gated = GATED, extra = [] as string[] } = {}) =>
+    apper({
+      [MODELS_FILE]: [
+        "class RuntimeModel(str, Enum):",
+        '    AUTOMATIC = "automatic"',
+        '    NEW = "new_model"',
+        '    PREVIEW = "preview_model"',
+        "    # Open only to apps whose owner is staff.",
+        '    HAIKU = "staff_model"',
+        '    OLD = "old_model"',
+        "_LEGACY_RUNTIME_MODELS: frozenset[RuntimeModel] = frozenset({RuntimeModel.OLD})",
+        "_LAUNCH_PREVIEW_RUNTIME_MODELS: frozenset[RuntimeModel] = frozenset({RuntimeModel.PREVIEW})",
+        "STAFF_RUNTIME_MODELS: frozenset[RuntimeModel] = frozenset({RuntimeModel.HAIKU})",
+        gated,
+        "def _is_unlisted(model):",
+        '    """Hide legacy and gated models."""',
+        "    return model in _LEGACY_RUNTIME_MODELS or model in _GATED_RUNTIME_MODELS",
+        ...extra,
+      ].join("\n"),
+    });
+  const extractError = (root: string) => {
+    try {
+      execFileSync("python3", [EXTRACT, "--apper", root, "models"], { encoding: "utf8", stdio: "pipe", env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
+    } catch (e) {
+      return String((e as { stderr: string }).stderr);
+    }
+    throw new Error("extract_apper.py didn't fail");
+  };
+
+  test("staff-only models are not offered", () => {
+    expect(extract(gatedModels(), "models")).toEqual({ offered: ["new_model", "preview_model"], preview: ["preview_model"] });
+  });
+
+  test("a staff set naming a member RuntimeModel doesn't have stops the run", () => {
+    const root = apper({
+      [MODELS_FILE]: [
+        "class RuntimeModel(str, Enum):",
+        '    NEW = "new_model"',
+        "_LEGACY_RUNTIME_MODELS: frozenset[RuntimeModel] = frozenset({RuntimeModel.NEW})",
+        "STAFF_RUNTIME_MODELS: frozenset[RuntimeModel] = frozenset({RuntimeModel.GONE})",
+      ].join("\n"),
+    });
+    expect(extractError(root)).toContain("STAFF_RUNTIME_MODELS names members RuntimeModel doesn't have: ['GONE']");
+  });
+
+  test("a gate name the check doesn't handle stops the run", () => {
+    expect(extractError(gatedModels({ extra: ["def is_staff_owner(app):", "    return app.owner.is_staff"] }))).toContain(
+      "gate names this check doesn't handle: ['is_staff', 'is_staff_owner']",
+    );
+  });
+
+  test("a gated set the check doesn't handle stops the run", () => {
+    const root = gatedModels({
+      gated: `${GATED} | _BETA_RUNTIME_MODELS`,
+      extra: ["_BETA_RUNTIME_MODELS: frozenset[RuntimeModel] = frozenset()"],
+    });
+    expect(extractError(root)).toContain("_GATED_RUNTIME_MODELS includes sets this check doesn't handle: ['_BETA_RUNTIME_MODELS']");
   });
 
   test("tool statuses come from the Literal inside Annotated", () => {
