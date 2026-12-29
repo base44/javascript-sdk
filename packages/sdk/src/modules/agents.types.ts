@@ -181,7 +181,7 @@ export interface AgentAppMessageParams {
 export interface AgentAppMessageDelivery {
   /** Where the message went. The value is `'app_chat'`, the conversation in the app. */
   channel: "app_chat";
-  /** The value is `'delivered'` when the message is in the conversation. A chat that's open receives it right away. Otherwise the user sees it the next time they open the conversation. */
+  /** The value is `'delivered'` when the message is in the conversation. Pushing it to a chat that's open is best effort, so a user whose chat missed the push sees the message the next time the conversation loads. */
   status: "delivered";
 }
 
