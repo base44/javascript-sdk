@@ -107,8 +107,8 @@ describe("X-Base44-Client header", () => {
     for (const value of seen) expect(value).toBe(IDENTITY);
   });
 
-  test("functions.fetch leaves it off, so a function's redirect to another origin needs no preflight", async () => {
-    runtimes.browser();
+  test.each(Object.keys(runtimes))("%s: functions.fetch sends it for user and service role clients", async (runtime) => {
+    runtimes[runtime]();
     const { createClient } = await loadSdk();
     const client = createClient({
       serverUrl,
@@ -124,8 +124,23 @@ describe("X-Base44-Client header", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     for (const [, init] of fetchMock.mock.calls) {
-      expect(new Headers(init.headers).has("X-Base44-Client")).toBe(false);
+      expect(new Headers(init.headers).get("X-Base44-Client")).toBe(IDENTITY);
     }
+  });
+
+  test("an app template that calls createAxiosClient directly sends it", async () => {
+    const seen: unknown[] = [];
+    captureApiCalls(seen);
+    vi.resetModules();
+    const { createAxiosClient } = await import("../../src/utils/axios-client.ts");
+    const client = createAxiosClient({
+      baseURL: `${serverUrl}/api/apps/public`,
+      headers: { "X-App-Id": appId },
+    });
+
+    await client.get(`/prod/public-settings/by-id/${appId}`);
+
+    expect(seen).toEqual([IDENTITY]);
   });
 
   test("fetchWithAuth leaves it off requests to the app's own routes", async () => {
