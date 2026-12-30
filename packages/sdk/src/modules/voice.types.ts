@@ -99,7 +99,9 @@ export interface VoiceSession {
 /**
  * Voice module for managing live voice sessions.
  *
- * The voice module is deprecated. Use the {@link LiveSessionsModule | live sessions module} instead. It creates the same sessions under a name that isn't limited to voice, and it can also start a session with video. The voice module keeps working.
+ * <Danger>
+ * **Deprecated:** Use the [live sessions module](/developers/references/sdk/docs/interfaces/live-sessions) instead. It creates the same sessions under a name that isn't limited to voice, and it can also start a session with video. The voice module keeps working.
+ * </Danger>
  *
  * To move to the live sessions module, use `base44.asServiceRole.liveSessions` in place of `base44.asServiceRole.voice`, and rename the methods you call:
  *
