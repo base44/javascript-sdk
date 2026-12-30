@@ -77,7 +77,7 @@ export interface LiveSessionOptions extends VoiceSessionOptions {
  * - **Monitoring the connection:** Listen for [`connectionstatechange`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/connectionstatechange_event) events to detect a failed connection, so you can tell the current user and end the session.
  * - **Closing a session:** When the session ends, stop the microphone's tracks with [`stop()`](https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack/stop) to turn the microphone off, and close the connection with [`close()`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/close).
  *
- * The following example handles audio, events, and network routes, then exchanges the offer and answer with your backend function:
+ * The following example handles audio, events, and network routes, exchanges the offer and answer with your backend function, and ends the session when the current user leaves:
  *
  * ```typescript
  * const pc = new RTCPeerConnection();
@@ -108,7 +108,19 @@ export interface LiveSessionOptions extends VoiceSessionOptions {
  * const { data } = await base44.functions.invoke('startLiveSession', {
  *   sdp: pc.localDescription.sdp,
  * });
- * await pc.setRemoteDescription({ type: 'answer', sdp: data.sdp });
+ * try {
+ *   await pc.setRemoteDescription({ type: 'answer', sdp: data.sdp });
+ * } catch (error) {
+ *   await leave();
+ *   throw error;
+ * }
+ *
+ * // When the current user leaves, release the microphone and end the session.
+ * async function leave() {
+ *   mic.getTracks().forEach((track) => track.stop());
+ *   pc.close();
+ *   await base44.functions.invoke('endLiveSession', { sessionId: data.sessionId });
+ * }
  * ```
  *
  * ## Sending video
