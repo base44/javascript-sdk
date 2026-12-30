@@ -91,6 +91,23 @@ describe("Agents Module", () => {
       ).toEqual(result);
     });
 
+    test("getUserBudget and setUserBudget reach one user's budget with one agent", async () => {
+      const budget = {
+        monthly_credit_limit: null,
+        applied_monthly_credit_limit: 100,
+        credits_used_this_month: 40,
+        month: "2027-01",
+      };
+      const path = `/api/apps/${appId}/agents/my%20agent/app-users/user%2F1/budget`;
+      scope.get(path).reply(200, budget);
+      scope.put(path, { monthly_credit_limit: 500 }).reply(200, { ...budget, monthly_credit_limit: 500 });
+      scope.put(path, { monthly_credit_limit: null }).reply(200, budget);
+
+      expect(await base44.agents.getUserBudget("my agent", "user/1")).toEqual(budget);
+      expect((await base44.agents.setUserBudget("my agent", "user/1", 500)).monthly_credit_limit).toBe(500);
+      expect(await base44.agents.setUserBudget("my agent", "user/1", null)).toEqual(budget);
+    });
+
     test("without a key no idempotency header is sent", async () => {
       scope
         .post(`/api/apps/${appId}/agents/conversations/conv-1/system-messages`, { content: "Tell them." })

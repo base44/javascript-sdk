@@ -11,6 +11,7 @@
   "AgentAppMessageResult",
   "AgentName",
   "AgentNameRegistry",
+  "AgentUserBudget",
   "AgentsModule",
   "AiGatewayConnection",
   "AiGatewayConnectionOptions",

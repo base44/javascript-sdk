@@ -23,7 +23,8 @@
     "interfaces/AgentNameRegistry",
     "interfaces/AgentAppMessageParams",
     "interfaces/AgentAppMessageResult",
-    "interfaces/AgentAppMessageDelivery"
+    "interfaces/AgentAppMessageDelivery",
+    "interfaces/AgentUserBudget"
   ],
   "type-aliases/integrations": [
     "interfaces/CoreIntegrations",

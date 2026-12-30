@@ -5,6 +5,8 @@ import {
   AgentAppMessageResult,
   AgentConversation,
   AgentMessage,
+  AgentName,
+  AgentUserBudget,
   AgentsModule,
   AgentsModuleConfig,
   CreateConversationParams,
@@ -147,6 +149,25 @@ export function createAgentsModule({
   const sendAgentMessage = sendAppMessage("agent-messages");
   const sendSystemMessage = sendAppMessage("system-messages");
 
+  const userBudgetURL = (agentName: AgentName, userId: string) =>
+    `${baseURL}/${encodeURIComponent(agentName)}/app-users/${encodeURIComponent(
+      userId
+    )}/budget`;
+
+  const getUserBudget = (agentName: AgentName, userId: string) => {
+    return axios.get<any, AgentUserBudget>(userBudgetURL(agentName, userId));
+  };
+
+  const setUserBudget = (
+    agentName: AgentName,
+    userId: string,
+    monthlyCreditLimit: number | null
+  ) => {
+    return axios.put<any, AgentUserBudget>(userBudgetURL(agentName, userId), {
+      monthly_credit_limit: monthlyCreditLimit,
+    });
+  };
+
   return {
     getConversations,
     getConversation,
@@ -158,5 +179,7 @@ export function createAgentsModule({
     getTelegramConnectURL,
     sendAgentMessage,
     sendSystemMessage,
+    getUserBudget,
+    setUserBudget,
   };
 }

@@ -125,6 +125,7 @@ export type {
   AgentMessageUsage,
   AgentMessageCustomContext,
   AgentMessageMetadata,
+  AgentUserBudget,
   CreateConversationParams,
 } from "./modules/agents.types.js";
 
