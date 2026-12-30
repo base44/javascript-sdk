@@ -47,7 +47,7 @@ export interface UsageItem extends UsageAmount {
    * Why `user_id` is `null`.
    *
    * - `'visitor'`: Someone used the app without signing in.
-   * - `'background'`: Work no app user started, such as service role calls, automations, and daily runtime charges.
+   * - `'background'`: Work no app user started, such as service role calls, workflows, and automations.
    */
   reason?: "visitor" | "background" | null;
   /** The tool, such as `'invoke_llm'`, `'generate_image'`, `'email_sent'`, or `'file_upload'`. Set when grouped by `'tool'`. */
@@ -82,7 +82,7 @@ export interface UsageResult {
 /**
  * Usage module for reading what your app spends in credits.
  *
- * Shows how many credits your app used and how many calls it made, in total or per app user, tool, or UTC day. Use it to cap a heavy user, bill your own customers, or show users their usage. Items carry user IDs only. To show a user's name or email, read them from the `User` entity.
+ * Shows how many credits your app used and how many calls it made, in total or per app user, tool, or UTC day. Use it to cap a heavy user, bill your own customers, or show users their usage. Items carry user IDs only. To show a user's name or email, read them from the `User` entity. An ID that isn't there belongs to a deleted user, or to a workspace member who tried the app in the builder.
  *
  * ## Authentication modes
  *
@@ -95,7 +95,7 @@ export interface UsageModule {
    * The range is exact to the second. Items add up to the total. With `group_by`, results come in pages of up to `limit` items, so pass `next_cursor` back as `cursor` until it's `null`. Usage is kept for 13 months.
    *
    * @param params - The range, filters, and grouping.
-   * @returns Promise resolving to the usage in the range.
+   * @returns Promise resolving to the usage in the range. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws).
    * @throws `invalid_time_range`: The `since` time isn't before `until`.
    * @throws `invalid_group_by`: More than two groups, or a repeated or unknown one.
    * @throws `invalid_limit`: The `limit` is out of range.
