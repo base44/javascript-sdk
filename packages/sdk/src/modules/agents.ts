@@ -1,6 +1,8 @@
 import { getAccessToken } from "../utils/auth-utils.js";
 import { ModelFilterParams } from "../types.js";
 import {
+  AgentAppMessageParams,
+  AgentAppMessageResult,
   AgentConversation,
   AgentMessage,
   AgentsModule,
@@ -126,6 +128,25 @@ export function createAgentsModule({
     }
   };
 
+  const appMessagesURL = (conversationId: string, kind: string) =>
+    `${baseURL}/conversations/${encodeURIComponent(conversationId)}/${kind}`;
+
+  const sendAppMessage = (kind: string) => (
+    conversationId: string,
+    { content, idempotencyKey }: AgentAppMessageParams
+  ) => {
+    return axios.post<any, AgentAppMessageResult>(
+      appMessagesURL(conversationId, kind),
+      { content },
+      idempotencyKey
+        ? { headers: { "Idempotency-Key": idempotencyKey } }
+        : undefined
+    );
+  };
+
+  const sendAgentMessage = sendAppMessage("agent-messages");
+  const sendSystemMessage = sendAppMessage("system-messages");
+
   return {
     getConversations,
     getConversation,
@@ -135,5 +156,7 @@ export function createAgentsModule({
     subscribeToConversation,
     getWhatsAppConnectURL,
     getTelegramConnectURL,
+    sendAgentMessage,
+    sendSystemMessage,
   };
 }

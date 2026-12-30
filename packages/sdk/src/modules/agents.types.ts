@@ -160,6 +160,52 @@ export interface CreateConversationParams {
 }
 
 /**
+ * Parameters for {@linkcode AgentsModule.sendAgentMessage | sendAgentMessage()} and {@linkcode AgentsModule.sendSystemMessage | sendSystemMessage()}.
+ *
+ * @internal
+ * @alpha Developer preview.
+ */
+export interface AgentAppMessageParams {
+  /** The text, up to 4,000 characters. With `sendAgentMessage()` it's the message the user sees. With `sendSystemMessage()` it's the instruction for the agent, which the user never sees. */
+  content: string;
+  /** A key for retrying the call safely, 1 to 128 characters. For 24 hours, a repeat with the same key and content returns the first result without sending again or running the agent again. */
+  idempotencyKey?: string;
+}
+
+/**
+ * Where a message that the app sent as the agent was delivered.
+ *
+ * @internal
+ * @alpha Developer preview.
+ */
+export interface AgentAppMessageDelivery {
+  /** Where the message went. The value is `'app_chat'`, the conversation in the app. */
+  channel: "app_chat";
+  /** The value is `'delivered'` when the message is in the conversation. Pushing it to a chat that's open is best effort, so a user whose chat missed the push sees the message the next time the conversation loads. */
+  status: "delivered";
+}
+
+/**
+ * Result of {@linkcode AgentsModule.sendAgentMessage | sendAgentMessage()} and {@linkcode AgentsModule.sendSystemMessage | sendSystemMessage()}.
+ *
+ * @internal
+ * @alpha Developer preview.
+ */
+export interface AgentAppMessageResult {
+  /** The agent's new message in the conversation. */
+  message: {
+    /** Unique identifier of the message. */
+    id: string;
+    /** The message as the user sees it. */
+    content: string;
+    /** ISO 8601 timestamp of when the message was written. */
+    created_date: string;
+  };
+  /** Where the message was delivered. */
+  deliveries: AgentAppMessageDelivery[];
+}
+
+/**
  * Configuration for creating the agents module.
  * @internal
  */
@@ -428,4 +474,83 @@ export interface AgentsModule {
    * ```
    */
   getTelegramConnectURL(agentName: AgentName): string;
+
+  /**
+   * Sends a message as the agent in a user's conversation.
+   *
+   * Writes the text as the agent's next message in the conversation, exactly as given. No AI model runs and no credits are spent. The agent treats the message as its own in later turns. Use it to tell users something at a moment your backend code chooses, such as when an order ships or a sale starts.
+   *
+   * The conversation must be a user's own conversation with one of the app's agents. Get its ID from a workflow that starts when a user begins a conversation with an agent, or pass it from the app's frontend. The message is delivered to the conversation in the app. It isn't sent to WhatsApp or Telegram.
+   *
+   * Requires service role authentication, so call it from a backend function.
+   *
+   * @internal
+   * @alpha Developer preview. Works only for agents that accept messages from the app.
+   *
+   * @param conversationId - ID of the user's conversation to write in.
+   * @param params - The message text and an optional key for safe retries.
+   * @returns Promise resolving to the agent's new message and where it was delivered. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws).
+   * @throws `service_role_required`: The client isn't using service role authentication.
+   * @throws `conversation_not_found`: The conversation isn't a user's own conversation with one of the app's agents.
+   * @throws `conversation_busy`: The agent is answering in the conversation right now.
+   * @throws `agent_not_supported`: The agent doesn't take messages from the app.
+   * @throws `user_not_served`: The conversation's user can no longer use the app.
+   * @throws `rate_limited`: You made too many requests in a minute, or sent more than 24 app messages to the conversation in 24 hours. The base limit is 30 requests a minute, and paid plans raise it.
+   *
+   * @example
+   * ```typescript
+   * // Tell a user their order shipped
+   * const { message } = await base44.asServiceRole.agents.sendAgentMessage(conversationId, {
+   *   content: 'Your order shipped today. It should arrive by Thursday.',
+   *   idempotencyKey: `order-shipped-${order.id}`
+   * });
+   * console.log(`Sent message ${message.id}`);
+   * ```
+   */
+  sendAgentMessage(
+    conversationId: string,
+    params: AgentAppMessageParams
+  ): Promise<AgentAppMessageResult>;
+
+  /**
+   * Gives the agent an instruction and sends its reply to the user.
+   *
+   * Runs one turn of the agent in the user's conversation, with your instruction as its input. The agent's reply becomes the next message in the conversation. The user never sees the instruction. Use it when the message should be personal, because the agent can read the conversation and the app's data that the user is allowed to see.
+   *
+   * The turn spends the workspace's credits like any turn of the agent. Because the user isn't in the chat, the agent only reads during this turn. It doesn't change data or run the app's backend functions. Calling the method again runs a new turn, unless you pass the same `idempotencyKey`.
+   *
+   * Requires service role authentication, so call it from a backend function.
+   *
+   * @internal
+   * @alpha Developer preview. Works only for agents that accept messages from the app.
+   *
+   * @param conversationId - ID of the user's conversation to write in.
+   * @param params - The instruction for the agent and an optional key for safe retries.
+   * @returns Promise resolving to the agent's reply and where it was delivered. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-2).
+   * @throws `service_role_required`: The client isn't using service role authentication.
+   * @throws `conversation_not_found`: The conversation isn't a user's own conversation with one of the app's agents.
+   * @throws `conversation_busy`: The agent is answering in the conversation right now.
+   * @throws `agent_not_supported`: The agent doesn't take messages from the app.
+   * @throws `user_not_served`: The conversation's user can no longer use the app or the agent.
+   * @throws `agent_budget_spent`: The agent's monthly budget is spent.
+   * @throws `insufficient_credits`: The workspace is out of credits.
+   * @throws `rate_limited`: You made too many requests in a minute, or sent more than 24 app messages to the conversation in 24 hours. The base limit is 30 requests a minute, and paid plans raise it.
+   * @throws `agent_turn_unfinished`: The agent's turn ended before it wrote a reply. Nothing was sent.
+   * @throws `hook_rejected`: The app's workflow that runs before the agent's turn refused it. Nothing was sent.
+   * @throws `hook_unavailable`: The app's workflow that runs before the agent's turn couldn't be evaluated. Nothing was sent.
+   *
+   * @example
+   * ```typescript
+   * // Have the agent tell a user about a sale in its own words
+   * const { message } = await base44.asServiceRole.agents.sendSystemMessage(conversationId, {
+   *   content: 'Our winter sale starts today with 20% off boots. Tell the user, and mention anything from their past orders that is on sale.',
+   *   idempotencyKey: `winter-sale-${user.id}`
+   * });
+   * console.log(message.content);
+   * ```
+   */
+  sendSystemMessage(
+    conversationId: string,
+    params: AgentAppMessageParams
+  ): Promise<AgentAppMessageResult>;
 }

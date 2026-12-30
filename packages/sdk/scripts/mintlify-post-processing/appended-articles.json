@@ -20,7 +20,10 @@
   ],
   "interfaces/AgentsModule": [
     "type-aliases/AgentName",
-    "interfaces/AgentNameRegistry"
+    "interfaces/AgentNameRegistry",
+    "interfaces/AgentAppMessageParams",
+    "interfaces/AgentAppMessageResult",
+    "interfaces/AgentAppMessageDelivery"
   ],
   "type-aliases/integrations": [
     "interfaces/CoreIntegrations",

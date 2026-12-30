@@ -63,6 +63,48 @@ describe("Agents Module", () => {
     });
   });
 
+  describe("app messages", () => {
+    const result = {
+      message: { id: "msg-1", content: "Shipped.", created_date: "2027-01-04T09:30:00Z" },
+      deliveries: [{ channel: "app_chat", status: "delivered" }],
+    };
+
+    test("sendAgentMessage posts only the content, with the idempotency key as a header", async () => {
+      scope
+        .post(`/api/apps/${appId}/agents/conversations/conv%2F1/agent-messages`, { content: "Shipped." })
+        .matchHeader("Idempotency-Key", "order-1")
+        .reply(201, result);
+
+      expect(
+        await base44.agents.sendAgentMessage("conv/1", { content: "Shipped.", idempotencyKey: "order-1" })
+      ).toEqual(result);
+    });
+
+    test("sendSystemMessage posts only the instruction, with the idempotency key as a header", async () => {
+      scope
+        .post(`/api/apps/${appId}/agents/conversations/conv-1/system-messages`, { content: "Tell them." })
+        .matchHeader("Idempotency-Key", "sale-1")
+        .reply(200, result);
+
+      expect(
+        await base44.agents.sendSystemMessage("conv-1", { content: "Tell them.", idempotencyKey: "sale-1" })
+      ).toEqual(result);
+    });
+
+    test("without a key no idempotency header is sent", async () => {
+      scope
+        .post(`/api/apps/${appId}/agents/conversations/conv-1/system-messages`, { content: "Tell them." })
+        .reply(function () {
+          return [200, { ...result, idempotent: this.req.headers["idempotency-key"] ?? null }];
+        });
+
+      expect(await base44.agents.sendSystemMessage("conv-1", { content: "Tell them." })).toEqual({
+        ...result,
+        idempotent: null,
+      });
+    });
+  });
+
   describe("getWhatsAppConnectURL", () => {
     test("should return URL without token when no auth", () => {
       const url = base44.agents.getWhatsAppConnectURL("support");
