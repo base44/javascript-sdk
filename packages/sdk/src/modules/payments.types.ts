@@ -349,8 +349,8 @@ export interface Purchase {
   metadata?: Record<string, string> | null;
   /** ID of the subscription, for recurring purchases. */
   subscription_id?: string | null;
-  /** Current state of the subscription, for Base44 Payments subscription purchases: `active`, `paused` or `canceled`. `null` while the provider retries a renewal, or when the state couldn't be read. */
-  subscription_status?: "active" | "paused" | "canceled" | null;
+  /** Current state of the subscription, for Base44 Payments subscription purchases: `active`, `past_due`, `paused` or `canceled`. `past_due` means a renewal payment failed, on providers that report it (currently Paddle). On the others it's `null` while the provider retries a renewal. Also `null` when the state couldn't be read. */
+  subscription_status?: "active" | "past_due" | "paused" | "canceled" | null;
   /** When the paid period ends, as an ISO 8601 date, for an `active` Base44 Payments subscription. After a cancel at period end it's when access ends. `null` otherwise. */
   paid_until?: string | null;
   /** Where the order ships, whether your app or the provider collected the address. Always `null` unless you call with the service role. Save it on your order record. */
