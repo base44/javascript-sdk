@@ -266,7 +266,11 @@ export interface Base44Client {
     payments: ServiceRolePaymentsModule;
     /** {@link SsoModule | SSO module} for generating SSO tokens. */
     sso: SsoModule;
-    /** {@link VoiceModule | Voice module}, the earlier name of the {@link LiveSessionsModule | Live sessions module}. */
+    /**
+     * Deprecated {@link VoiceModule | voice module}, the earlier name of the {@link LiveSessionsModule | live sessions module}. Use `liveSessions` instead.
+     *
+     * @deprecated Use `liveSessions` instead.
+     */
     voice: VoiceModule;
     /** {@link LiveSessionsModule | Live sessions module} for live voice and video sessions. */
     liveSessions: LiveSessionsModule;
