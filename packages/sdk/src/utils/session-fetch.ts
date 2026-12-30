@@ -12,11 +12,13 @@ export async function sessionFetch(input: RequestInfo | URL, init?: RequestInit)
   const request = new Request(input, init);
   if (request.redirect !== "follow") return fetch(request);
 
-  const replay = request.clone();
+  // A streamed body can be sent only once, and a copy would hold the whole upload in memory.
+  const streamed = init?.body != null && Symbol.asyncIterator in Object(init.body);
+  const replay = streamed ? null : request.clone();
   const response = await fetch(new Request(request, { redirect: "manual" }));
   const location = response.headers.get("location");
   if (!location || ![301, 302, 303, 307, 308].includes(response.status)) {
-    replay.body?.cancel().catch(() => {});
+    replay?.body?.cancel().catch(() => {});
     return response;
   }
   response.body?.cancel().catch(() => {});
@@ -36,6 +38,11 @@ export async function sessionFetch(input: RequestInfo | URL, init?: RequestInit)
       headers.delete(name);
     }
   }
-  const body = method === "GET" || method === "HEAD" ? undefined : await replay.arrayBuffer();
+  let body: ArrayBuffer | undefined;
+  if (method !== "GET" && method !== "HEAD") {
+    // Native fetch fails here too.
+    if (!replay) throw new TypeError(`Can't follow a ${response.status} redirect with a streamed body`);
+    body = await replay.arrayBuffer();
+  }
   return fetch(target, { method, headers, signal, body });
 }

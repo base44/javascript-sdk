@@ -55,3 +55,14 @@ test.each([
   expect(seen[0].headers).not.toHaveProperty("on-behalf-of");
   expect(seen[0].headers).not.toHaveProperty("authorization");
 });
+
+test("a streamed upload isn't re-sent on a redirect, as with native fetch", async () => {
+  const upload = () =>
+    client().functions.fetch("/b", { method: "POST", body: new Blob(["a"]).stream(), duplex: "half" } as RequestInit);
+  status = 307;
+  await expect(upload()).rejects.toThrow(TypeError);
+  expect(seen).toHaveLength(0);
+  status = 302;
+  await upload();
+  expect(seen).toMatchObject([{ method: "GET", body: "" }]);
+});
