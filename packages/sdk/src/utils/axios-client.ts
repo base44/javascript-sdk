@@ -3,6 +3,7 @@ import { isInIFrame } from "./common.js";
 import { v4 as uuidv4 } from "uuid";
 import { getAnalyticsSessionId } from "../modules/analytics.js";
 import { clientIdentityHeaders } from "./client-identity.js";
+import { SESSION_HEADER, sessionFetch } from "./session-fetch.js";
 import type { Base44ErrorJSON } from "./axios-client.types.js";
 
 /**
@@ -209,6 +210,9 @@ export function createAxiosClient({
       ...headers,
       ...clientIdentityHeaders,
     },
+    // Keep the user's session off a redirect to another site: the first covers axios's Node adapter, the second its fetch adapter.
+    sensitiveHeaders: [SESSION_HEADER],
+    env: { fetch: sessionFetch },
   });
 
   // Add token to requests if available

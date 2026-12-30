@@ -1,4 +1,5 @@
 import { AxiosInstance } from "axios";
+import { sessionFetch } from "../utils/session-fetch.js";
 import { FunctionsFetchInit, FunctionsModule, FunctionsModuleConfig } from "./functions.types";
 
 /**
@@ -95,7 +96,7 @@ export function createFunctionsModule(
         headers,
       };
 
-      const response = await fetch(
+      const response = await sessionFetch(
         joinBaseUrl(config?.baseURL, primaryPath),
         requestInit
       );
