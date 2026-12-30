@@ -4,7 +4,7 @@
  */
 
 import { MarkdownPageEvent } from "typedoc-plugin-markdown";
-import { ReflectionKind, RendererEvent } from "typedoc";
+import { Converter, ReflectionKind, RendererEvent } from "typedoc";
 import * as fs from "fs";
 import * as path from "path";
 import {
@@ -34,10 +34,44 @@ const PANELS_ENABLED = process.env.MINTLIFY_INCLUDE_PANELS === "true";
 const linkedTypeNames = new Set();
 
 /**
+ * The `maxTypeConversionDepth` option cuts types off after a few levels, which keeps signatures
+ * short. A combined type listed under `flattenedTypes` in page-sections.json shows the fields of
+ * all its parts, so it needs them all: convert its type again, without the limit, once the
+ * project is converted.
+ */
+function convertFlattenedTypesInFull(app) {
+  const sectionsPath = path.resolve(process.cwd(), "scripts/mintlify-post-processing/page-sections.json");
+  const names = fs.existsSync(sectionsPath)
+    ? new Set(JSON.parse(fs.readFileSync(sectionsPath, "utf-8")).flattenedTypes ?? [])
+    : new Set();
+  if (names.size === 0) return;
+
+  const converted = [];
+  app.converter.on(Converter.EVENT_CREATE_DECLARATION, (context, reflection) => {
+    if (reflection.kind !== ReflectionKind.TypeAlias || !names.has(reflection.name)) return;
+    const declaration = context.getSymbolFromReflection(reflection)?.getDeclarations()?.find((d) => d.type);
+    if (!declaration) return;
+    // The option can't be changed during conversion, so shadow the converter's getter.
+    Object.defineProperty(app.converter, "maxTypeConversionDepth", { get: () => 20, configurable: true });
+    try {
+      converted.push({ reflection, type: context.converter.convertType(context.withScope(reflection), declaration.type) });
+    } finally {
+      delete app.converter.maxTypeConversionDepth;
+    }
+  });
+  // TypeDoc sets the alias's own, cut-off type after this event, so replace it once conversion ends.
+  app.converter.on(Converter.EVENT_RESOLVE_BEGIN, () => {
+    for (const { reflection, type } of converted) reflection.type = type;
+  });
+}
+
+/**
  * Load function called by TypeDoc
  */
 export function load(app) {
   console.log("Loading Mintlify TypeDoc plugin...");
+
+  convertFlattenedTypesInFull(app);
 
   app.renderer.on(MarkdownPageEvent.END, (page) => {
     if (!page.contents) return;

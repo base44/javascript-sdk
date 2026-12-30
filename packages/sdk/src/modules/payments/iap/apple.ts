@@ -67,6 +67,7 @@ export function createApplePurchaseVerifier(
  * supply the issuer ID, key ID, and In-App Purchase signing key PEM from backend secrets.
  *
  * @param config - Trusted app identity, allowed subscription products, and optional App Store Server API credentials.
+ * Give `issuerId`, `keyId`, and `signingKey` together, or leave out all three.
  * @returns A service for verifying signed periods and optionally checking live status.
  * @throws {TypeError} When the identity or product catalog is invalid or only part of the key is supplied.
  * @example

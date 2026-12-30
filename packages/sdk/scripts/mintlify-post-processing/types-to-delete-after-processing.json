@@ -26,5 +26,16 @@
   "VoiceSessionMessage",
   "VoiceSessionOptions",
   "service-role-actors",
-  "user-connectors"
+  "user-connectors",
+  "AppleEntitlements",
+  "AppleProductCatalogConfig",
+  "ApplePurchaseAcknowledgment",
+  "ApplePurchaseInput",
+  "IapConfig",
+  "VerifiedApplePurchase",
+  "VerifiedAppleSubscription",
+  "AppleAppIdentity",
+  "ApplePurchaseConfig",
+  "AppleSubscriptionConfig",
+  "PaymentsWithIap"
 ]

@@ -3,10 +3,21 @@ export type AppleOneTimeProductType = "Consumable" | "Non-Consumable";
 
 /** App Store identity shared by server-side purchase verification and subscription lookups. */
 export type AppleAppIdentity = {
+  /** The app's iOS bundle identifier. */
   bundleId: string;
 } & (
-  | { environment: "Production"; appAppleId: number }
-  | { environment: "Sandbox"; appAppleId?: never }
+  | {
+      /** App Store environment the transactions come from, `"Production"` or `"Sandbox"`. */
+      environment: "Production";
+      /** The app's numeric Apple ID. Required in Production. Leave it out in Sandbox. */
+      appAppleId: number;
+    }
+  | {
+      /** App Store environment the transactions come from, `"Production"` or `"Sandbox"`. */
+      environment: "Sandbox";
+      /** The app's numeric Apple ID. Required in Production. Leave it out in Sandbox. */
+      appAppleId?: never;
+    }
 );
 
 /** Server-owned app identity and catalog of one-time products. */
@@ -29,9 +40,13 @@ export interface VerifiedApplePurchase {
   transactionId: string;
   /** Use this verified ID to match a permanent unlock with restores and refunds. */
   originalTransactionId: string;
+  /** App Store Connect product ID of the purchase. */
   productId: string;
+  /** Number of units bought in this transaction. */
   quantity: number;
+  /** Kind of product bought. */
   type: AppleOneTimeProductType;
+  /** App Store environment the transaction comes from, `"Production"` or `"Sandbox"`. */
   environment: ApplePurchaseConfig["environment"];
 }
 
@@ -55,10 +70,47 @@ export interface VerifiedAppleSubscription {
   isUpgraded: boolean;
 }
 
+/** A subscription that currently grants access. */
+export interface AppleActiveSubscriptionAccess {
+  /** Whether the subscription grants access. */
+  active: true;
+  /**
+   * Why the subscription grants access. An `"active"` subscription is in a paid period, including
+   * one whose renewal was cancelled, until that period ends. A `"gracePeriod"` subscription failed
+   * to renew, and the user keeps access while Apple retries the payment. Only a client with a
+   * `subscriptionKey` gets `"gracePeriod"`.
+   */
+  status: "active" | "gracePeriod";
+  /** Product ID of the subscription. */
+  productId: string;
+  /** When access ends, as an Apple-signed timestamp in epoch milliseconds. */
+  accessUntil: number;
+}
+
+/** A subscription that grants no access. */
+export interface AppleInactiveSubscriptionAccess {
+  /** Whether the subscription grants access. */
+  active: false;
+  /**
+   * Why the subscription grants no access. An `"expired"` subscription's paid period or grace
+   * period ended. A `"revoked"` subscription was refunded or revoked by Apple. A `"billingRetry"`
+   * subscription failed to renew, and Apple is still retrying the payment. An `"inactive"`
+   * subscription isn't one of the app's configured products, was upgraded to another plan, hasn't
+   * started yet, or has no record at Apple. Only a client with a `subscriptionKey` gets
+   * `"billingRetry"`.
+   */
+  status: "expired" | "revoked" | "billingRetry" | "inactive";
+  /**
+   * Product ID of the subscription. It's `null` when a live status check finds no record at Apple,
+   * or finds a product that isn't one of the app's configured products.
+   */
+  productId: string | null;
+  /** Always `null`, because there's no access. */
+  accessUntil: null;
+}
+
 /** A server-side entitlement decision. Active access ends at an Apple-signed timestamp in epoch milliseconds. */
-export type AppleSubscriptionAccess =
-  | { active: true; status: "active" | "gracePeriod"; productId: string; accessUntil: number }
-  | { active: false; status: "expired" | "revoked" | "billingRetry" | "inactive"; productId: string | null; accessUntil: null };
+export type AppleSubscriptionAccess = AppleActiveSubscriptionAccess | AppleInactiveSubscriptionAccess;
 
 /** Verifies subscription enrollment and refreshes a user's current access from Apple. */
 export interface AppleSubscriptionService {
@@ -77,7 +129,7 @@ export interface AppleSubscriptionService {
   /**
    * Gets the latest status for the stored original transaction and verifies the signed evidence from Apple.
    * @param subscription - Server-stored original transaction ID and the current user's expected account token.
-   * @returns Current product, access status, and the signed access deadline when active.
+   * @returns Current product, access status, and the signed access deadline when active, as an [`AppleSubscriptionAccess`](/developers/references/sdk/docs/interfaces/iap#applesubscriptionaccess).
    * @throws When the In-App Purchase key is missing, Apple is unavailable, or verification fails.
    * @example
    * ```typescript
@@ -89,11 +141,25 @@ export interface AppleSubscriptionService {
   getStatus(subscription: { originalTransactionId: string; appAccountToken: string }): Promise<AppleSubscriptionAccess>;
 }
 
+/** A credit pack the user can buy again and again. */
+export interface AppleConsumableProduct {
+  type: "Consumable";
+  /** Credits the user gets for each pack they buy. */
+  credits: number;
+}
+
+/** A permanent unlock. */
+export interface AppleNonConsumableProduct {
+  type: "Non-Consumable";
+}
+
+/** A subscription plan that renews automatically. */
+export interface AppleSubscriptionProduct {
+  type: "Auto-Renewable Subscription";
+}
+
 /** A server-defined product. Each unit of a consumable adds the specified number of credits. */
-export type AppleProduct =
-  | { type: "Consumable"; credits: number }
-  | { type: "Non-Consumable" }
-  | { type: "Auto-Renewable Subscription" };
+export type AppleProduct = AppleConsumableProduct | AppleNonConsumableProduct | AppleSubscriptionProduct;
 
 /** Server configuration for one branded app. Keep all credentials in backend secrets. */
 export interface IapConfig {
@@ -101,10 +167,17 @@ export interface IapConfig {
   bundleId: string;
   /** The app's numeric Apple ID. */
   appAppleId: number;
-  /** Product IDs and grants, including products still owned by existing customers. */
+  /** Product IDs mapped to their [`AppleProduct`](#appleproduct) settings, including products still owned by existing customers. */
   products: Readonly<Record<string, AppleProduct>>;
   /** Optional In-App Purchase key for live status and billing grace. Keep the signing key PEM on the server. */
-  subscriptionKey?: { issuerId: string; keyId: string; signingKey: string };
+  subscriptionKey?: {
+    /** Issuer ID of the In-App Purchase key. */
+    issuerId: string;
+    /** Key ID of the In-App Purchase key. */
+    keyId: string;
+    /** Private key of the In-App Purchase key, in PEM format. */
+    signingKey: string;
+  };
 }
 
 /** An acknowledgment that the server recorded a purchase or a subscription enrollment. */
@@ -122,7 +195,7 @@ export interface AppleEntitlements {
   credits: number;
   /** Product IDs of permanent unlocks the current user owns. */
   unlocks: string[];
-  /** Access from signed periods or configured live lookups. Check both active and productId. */
+  /** An [`AppleSubscriptionAccess`](#applesubscriptionaccess) for each of the current user's subscriptions, from signed periods or configured live lookups. Check both `active` and `productId`. */
   subscriptions: AppleSubscriptionAccess[];
 }
 

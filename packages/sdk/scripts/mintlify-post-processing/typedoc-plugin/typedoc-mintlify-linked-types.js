@@ -30,9 +30,13 @@ const PAGE_SECTIONS_PATH = path.resolve(
   "scripts/mintlify-post-processing/page-sections.json"
 );
 let typesExpandedOnlyOn = {};
+// Combined types listed under `flattenedTypes` in page-sections.json show the properties of all
+// their parts as one list. See flattenIntersection().
+let flattenedTypes = new Set();
 try {
   const parsed = JSON.parse(fs.readFileSync(PAGE_SECTIONS_PATH, "utf-8"));
   typesExpandedOnlyOn = parsed.typesExpandedOnlyOn || {};
+  flattenedTypes = new Set(parsed.flattenedTypes || []);
 } catch (err) {
   typesExpandedOnlyOn = {};
 }
@@ -249,6 +253,9 @@ function extractPropertiesFromReflection(typeName, context, visited) {
         properties.push(property);
       }
     }
+    if (properties.length === 0 && typeReflection.type?.type === "intersection" && flattenedTypes.has(typeName)) {
+      properties.push(...flattenIntersection(typeReflection.type, context, visited));
+    }
 
     // Extract index signature if present
     const indexSignature = extractIndexSignature(typeReflection, context);
@@ -346,6 +353,9 @@ function getTypeString(type) {
       return type.types?.map((t) => getTypeString(t)).join(" & ") || "any";
     case "literal":
       return JSON.stringify(type.value);
+    case "typeOperator":
+      // Only readonly: other operators, such as keyof, keep the fallback that reads the type from the page.
+      return type.operator === "readonly" ? `readonly ${getTypeString(type.target)}` : type.name || "any";
     case "reflection": {
       // Check if this is a function type (has call signatures)
       const decl = type.declaration;
@@ -741,6 +751,76 @@ function buildPropertyFromReflection(child, context, visited) {
   }
 
   return property;
+}
+
+/**
+ * The properties of a combined type, such as `AppleAppIdentity & { products: ... }`, as one list.
+ * A part that is one of several shapes contributes the fields of all its shapes: a field's type
+ * joins its types across the shapes, and it's optional unless every shape requires it.
+ */
+function flattenIntersection(type, context, visited) {
+  const merged = new Map();
+  for (const part of type.types ?? []) {
+    for (const property of propertiesOfPart(part, context, visited)) merged.set(property.name, property);
+  }
+  return [...merged.values()];
+}
+
+function propertiesOfPart(type, context, visited) {
+  if (!type) return [];
+  switch (type.type) {
+    case "intersection":
+      return flattenIntersection(type, context, visited);
+    case "union":
+      return mergeShapes(type.types.map((shape) => propertiesOfPart(shape, context, visited)));
+    case "reflection":
+      return extractNestedPropertiesFromReflectionType(type, context, visited);
+    case "indexedAccess": {
+      // Such as IapConfig["subscriptionKey"]: the named property's type.
+      const owner = findReflectionByName(context.page?.model?.project || context.app?.converter?.project, getReferenceTypeName(type.objectType));
+      const child = getPropertyNodesFromReflection(owner).find((c) => c.name === type.indexType?.value);
+      return child ? propertiesOfPart(child.type, context, visited) : [];
+    }
+    case "reference": {
+      // A wrapper such as NonNullable<T> or Readonly<T> has the properties of T.
+      if (["NonNullable", "Readonly", "Required"].includes(type.name) && type.typeArguments?.length) {
+        return propertiesOfPart(type.typeArguments[0], context, visited);
+      }
+      const name = getReferenceTypeName(type);
+      if (!name || PRIMITIVE_REFERENCES.has(name)) return [];
+      const reflection = findReflectionByName(context.page?.model?.project || context.app?.converter?.project, name);
+      const nodes = getPropertyNodesFromReflection(reflection);
+      if (nodes.length > 0) return nodes.map((c) => buildPropertyFromReflection(c, context, visited)).filter(Boolean);
+      return reflection?.type ? propertiesOfPart(reflection.type, context, visited) : [];
+    }
+    default:
+      return [];
+  }
+}
+
+/** The fields of several alternative shapes, merged by name. A field that can't be set (`never`) adds no type. */
+function mergeShapes(shapes) {
+  const merged = new Map();
+  for (const shape of shapes) {
+    for (const property of shape) {
+      const types = property.type.split(" | ").filter((t) => t !== "never");
+      const existing = merged.get(property.name);
+      if (!existing) {
+        merged.set(property.name, { ...property, types, optional: property.optional || types.length === 0, seen: 1 });
+        continue;
+      }
+      for (const t of types) if (!existing.types.includes(t)) existing.types.push(t);
+      existing.optional ||= property.optional || types.length === 0;
+      existing.description ||= property.description;
+      if (!existing.nested?.length) existing.nested = property.nested;
+      existing.seen++;
+    }
+  }
+  return [...merged.values()].map(({ types, seen, ...property }) => ({
+    ...property,
+    type: types.join(" | ") || "never",
+    optional: property.optional || seen < shapes.length,
+  }));
 }
 
 function getPropertyNodesFromReflection(reflection) {

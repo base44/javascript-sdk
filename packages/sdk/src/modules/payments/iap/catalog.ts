@@ -24,10 +24,6 @@ export type AppleSubscriptionPeriod = "ONE_WEEK" | "ONE_MONTH" | "TWO_MONTHS" | 
  *
  * Complete pricing, availability, localization, and review in App Store Connect.
  * Each operation times out after 15 seconds. After a timeout or conflict, check the catalog before retrying.
- *
- * ## Authentication modes
- *
- * Use a team API key on the server in an owner-authorized setup operation. Keep this key out of checkout.
  */
 export interface AppleProductCatalog {
   /**
@@ -121,6 +117,7 @@ function validateProduct(productId: string, name: string) {
 /**
  * Creates a server-side client to register products in [App Store Connect](https://developer.apple.com/documentation/appstoreconnectapi/post-v2-inapppurchases).
  * Restrict setup to the app owner. Use a server-configured app ID and owner-approved product definitions.
+ * Keep the team API key on the server, and don't use it in checkout.
  * @param config - App identifier and App Store Connect team API credentials from server secrets.
  * @returns A catalog client scoped to the configured app.
  * @throws When the app ID is invalid or team credentials are missing.

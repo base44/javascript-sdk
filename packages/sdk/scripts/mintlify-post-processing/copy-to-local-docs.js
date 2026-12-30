@@ -144,7 +144,11 @@ function updateDocsJson(repoDir, sdkFiles) {
       if (files.length > 0) addToGroup(group, files.map((f) => p(kind, f)));
     }
 
-    return Array.from(groupMap.entries()).map(([group, pages]) => ({
+    // An optional "groupOrder" list sets the order of the groups it names. Groups it doesn't
+    // name keep their order, after the named ones. Keep in sync with generateDocsJson.
+    const order = Array.isArray(categoryMap.groupOrder) ? categoryMap.groupOrder : [];
+    const rank = ([group]) => (order.includes(group) ? order.indexOf(group) : order.length);
+    return Array.from(groupMap.entries()).sort((a, b) => rank(a) - rank(b)).map(([group, pages]) => ({
       group,
       expanded: false,
       // Sort by basename, not full path: a plain .sort() groups all
@@ -213,14 +217,14 @@ function updateDocsJson(repoDir, sdkFiles) {
       }
       if (!existing) continue;
 
-      // Preserve existing subgroup labels (translated per locale) by position.
-      // Falls back to the English category-map label when no existing subgroup
-      // sits at that index (e.g. a locale that gains a new subgroup).
+      // Preserve existing subgroup labels (translated per locale). A subgroup keeps the label
+      // of the existing subgroup that already holds one of its pages, so a new subgroup
+      // added between others doesn't take a neighbor's label. A subgroup with no pages
+      // there yet falls back to the English category-map label.
       const existingSubgroups = Array.isArray(existing.pages) ? existing.pages : [];
-      const localizedPages = sdkReferencePages.map((g, i) => ({
-        ...g,
-        group: existingSubgroups[i]?.group ?? g.group,
-      }));
+      const labelFor = (g) =>
+        existingSubgroups.find((s) => (s.pages ?? []).some((page) => g.pages.includes(page)))?.group ?? g.group;
+      const localizedPages = sdkReferencePages.map((g) => ({ ...g, group: labelFor(g) }));
 
       existing.icon = existing.icon ?? "brackets-curly";
       existing.expanded = true;

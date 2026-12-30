@@ -27,13 +27,13 @@ Then `npm run create-docs` works normally from the worktree.
 | File | Purpose |
 |---|---|
 | `src/docs-entry.ts` | TypeDoc's entry point. Re-exports `index.ts`, and exports the server-only IAP functions and constants as values so they aren't documented as type aliases. Built only by `tsconfig.docs.json`, never into `dist` |
-| `scripts/mintlify-post-processing/category-map.json` | Maps TypeDoc output folders to nav group names. A key that names one page, such as `functions/withIap`, moves that page into its own group |
+| `scripts/mintlify-post-processing/category-map.json` | Maps TypeDoc output folders to nav group names. A key that names one page, such as `functions/withIap`, moves that page into its own group. `groupOrder` lists groups in the order the nav shows them |
 | `scripts/mintlify-post-processing/types-to-expose.json` | Whitelist of types included in generated docs |
 | `scripts/mintlify-post-processing/appended-articles.json` | Stitches helper types into host pages |
-| `scripts/mintlify-post-processing/page-sections.json` | Page section titles and groups. `typesExpandedOnlyOn` lists types whose properties show only on the named pages, such as `Base44Client` on `createClient` |
+| `scripts/mintlify-post-processing/page-sections.json` | Page section titles and groups. `typesExpandedOnlyOn` lists types whose properties show only on the named pages, such as `Base44Client` on `createClient`. `flattenedTypes` lists combined types, such as `AppleAppIdentity & { ... }`, whose parts' properties show as one list |
 | `scripts/mintlify-post-processing/file-processing/docs-json-template.json` | Template for generated `docs.json` |
 
-When adding a new public type, add it to `types-to-expose.json`. When a helper type should live inside another page, add it to `appended-articles.json`. When a server-only subpath, like `@base44/sdk/iap`, exports a function or constant, export it as a value in `src/docs-entry.ts` and give its pages a group in `category-map.json`.
+When adding a new public type, add it to `types-to-expose.json`. When a parameter type is used by one function only, list it in `types-to-delete-after-processing.json` so its properties show inline. When a type is one of several shapes, name each shape as an interface and list the union and its shapes in a `typeDefinitionGroups` group, so the page documents them under Type Definitions. When a helper type should live inside another page, add it to `appended-articles.json`. When a server-only subpath, like `@base44/sdk/iap`, exports a function or constant, export it as a value in `src/docs-entry.ts` and give its pages a group in `category-map.json`.
 
 ## Review checklist for multi-page changes
 
