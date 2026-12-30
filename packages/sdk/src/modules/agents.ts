@@ -150,7 +150,7 @@ export function createAgentsModule({
   const sendSystemMessage = sendAppMessage("system-messages");
 
   const userBudgetURL = (agentName: AgentName, userId: string) =>
-    `${baseURL}/${encodeURIComponent(agentName)}/app-users/${encodeURIComponent(
+    `${baseURL}/${encodeURIComponent(agentName)}/users/${encodeURIComponent(
       userId
     )}/budget`;
 
