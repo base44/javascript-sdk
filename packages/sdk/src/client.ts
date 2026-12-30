@@ -11,7 +11,7 @@ import {
   createConnectorsModule,
   createUserConnectorsModule,
 } from "./modules/connectors.js";
-import { getAccessToken } from "./utils/auth-utils.js";
+import { getAccessToken, sanitizeAppBaseUrl } from "./utils/auth-utils.js";
 import { createFetchWithAuth } from "./utils/fetch-with-auth.js";
 import { clientIdentityHeaders } from "./utils/client-identity.js";
 import {
@@ -111,8 +111,8 @@ function buildClient(
     headers: optionalHeaders,
   } = config;
 
-  // Normalize appBaseUrl to always be a string (empty if not provided or invalid)
-  const normalizedAppBaseUrl = typeof appBaseUrl === "string" ? appBaseUrl : "";
+  // Always a string: empty if not provided or not http(s)
+  const normalizedAppBaseUrl = sanitizeAppBaseUrl(appBaseUrl);
 
   const socketConfig: RoomsSocketConfig = {
     serverUrl,
