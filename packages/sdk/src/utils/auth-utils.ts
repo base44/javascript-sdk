@@ -5,6 +5,17 @@ import {
   GetLoginUrlOptions,
 } from "./auth-utils.types.js";
 
+function getLocalStorage() {
+  if (typeof window === "undefined") return null;
+
+  try {
+    return window.localStorage ?? null;
+  } catch {
+    // Storage-restricted browsers can throw just reading the property.
+    return null;
+  }
+}
+
 /**
  * Retrieves an access token from URL parameters or local storage.
  *
@@ -80,17 +91,14 @@ export function getAccessToken(options: GetAccessTokenOptions = {}) {
     }
   }
 
-  // If no token in URL, try local storage
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      token = window.localStorage.getItem(storageKey);
-      return token;
-    } catch (e) {
-      console.error("Error retrieving token from local storage:", e);
-    }
-  }
+  const storage = getLocalStorage();
+  if (!storage) return null;
 
-  return null;
+  try {
+    return storage.getItem(storageKey) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -129,14 +137,14 @@ export function saveAccessToken(
 ) {
   const { storageKey = "base44_access_token" } = options;
 
-  if (typeof window === "undefined" || !window.localStorage || !token) {
-    return false;
-  }
+  if (!token) return false;
+  const storage = getLocalStorage();
+  if (!storage) return false;
 
   try {
-    window.localStorage.setItem(storageKey, token);
+    storage.setItem(storageKey, token);
     // Set "token" that is set by the built-in SDK of platform version 2
-    window.localStorage.setItem("token", token);
+    storage.setItem("token", token);
     return true;
   } catch (e) {
     console.error("Error saving token to local storage:", e);
@@ -171,12 +179,11 @@ export function saveAccessToken(
 export function removeAccessToken(options: RemoveAccessTokenOptions) {
   const { storageKey = "base44_access_token" } = options;
 
-  if (typeof window === "undefined" || !window.localStorage) {
-    return false;
-  }
+  const storage = getLocalStorage();
+  if (!storage) return false;
 
   try {
-    window.localStorage.removeItem(storageKey);
+    storage.removeItem(storageKey);
     return true;
   } catch (e) {
     console.error("Error removing token from local storage:", e);

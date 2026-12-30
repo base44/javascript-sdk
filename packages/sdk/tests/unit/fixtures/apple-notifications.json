@@ -1,0 +1,252 @@
+{
+  "header": {
+    "alg": "ES256",
+    "x5c": [
+      "MIIBSDCB76ADAgECAgEDMAoGCCqGSM49BAMCMCAxHjAcBgNVBAMMFVNESyB0ZXN0IGludGVybWVkaWF0ZTAeFw0yNDAxMDEwMDAwMDBaFw00MDAxMDEwMDAwMDBaMBgxFjAUBgNVBAMMDVNESyB0ZXN0IGxlYWYwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAReEOvFHXaBQhzZ8uTG8dPziMm7x0DRiktlHc0g2nIUbaH9gtWwYvz4PxRTHxxExK+/VrA6yu9BitWSCa5QZ3hVoyIwIDAMBgNVHRMBAf8EAjAAMBAGCiqGSIb3Y2QGCwEEAgUAMAoGCCqGSM49BAMCA0gAMEUCIGJe8dApLTtevjZIKOadq6H0jL3iT+bsgDzocENEyTwAAiEAkE4dHk0XT3r0Pdqsk5/TVVCyNt294oullDBjBVyAkSI=",
+      "MIIBSjCB8qADAgECAgECMAoGCCqGSM49BAMCMBgxFjAUBgNVBAMMDVNESyB0ZXN0IHJvb3QwHhcNMjQwMTAxMDAwMDAwWhcNNDAwMTAxMDAwMDAwWjAgMR4wHAYDVQQDDBVTREsgdGVzdCBpbnRlcm1lZGlhdGUwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARqWIfm3AB17WHIcTjCOEiw4pkI6FOuNmzzU4DjWGAinIXI811nztE/6j43L1L7Q4VN/iRFLKPDOzFhc0ZxoTSioyUwIzAPBgNVHRMBAf8EBTADAQH/MBAGCiqGSIb3Y2QGAgEEAgUAMAoGCCqGSM49BAMCA0cAMEQCIHKhDpfbQBX/628s2gfDOhEVw+7dwOmv1P3gIDf4+MI1AiB13EcRowMQSEpWlUlWiTfDwqqyIBX/JVS7YNHCBE4iYg==",
+      "MIIBMDCB2KADAgECAgEBMAoGCCqGSM49BAMCMBgxFjAUBgNVBAMMDVNESyB0ZXN0IHJvb3QwHhcNMjQwMTAxMDAwMDAwWhcNNDAwMTAxMDAwMDAwWjAYMRYwFAYDVQQDDA1TREsgdGVzdCByb290MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE/qZMfYZeFCLkY6k0z/uVFafMZ9jlC31Gyt8T3Dfggk698xmgRuNpdSoQ3uxlhIzqdVsOx7yZpoQD8ZUff275baMTMBEwDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAgNHADBEAiBiN4jSmGQYiDqwGarUqjbbGjple2J0691cruhDHg+DgwIgKO7pPExrfe+6Gv6K0pdO/kI0GoCn6MFnKIQLQifdw04="
+    ]
+  },
+  "app": {
+    "bundleId": "com.example.store",
+    "environment": "Sandbox"
+  },
+  "transaction": {
+    "bundleId": "com.example.store",
+    "environment": "Sandbox",
+    "transactionId": "2000000123456790",
+    "originalTransactionId": "2000000123456790",
+    "productId": "store.credits",
+    "inAppOwnershipType": "PURCHASED",
+    "type": "Consumable",
+    "signedDate": 1767225600000
+  },
+  "samples": {
+    "refund": {
+      "notification": {"notificationType":"REFUND","notificationUUID":"fe7f75b2-bda3-4924-afa4-b322242954f5","signedDate":1767225601000},
+      "transaction": {"revocationDate":1767225599000,"appAccountToken":"315EBEEC-72FD-5CD6-A94D-995BF45120A5","revocationReason":0,"revocationType":"REFUND_FULL"},
+      "transactionSignature": "fYvywAZq5Rmec5OwJVtSFEBMqkDfBjSzBC7td-8rcEAU6pd6oGlaVdia5tO0_z-dsgBfc9c9ejp4TYbRNTaMZw",
+      "signature": "s76mgWmuysQbTnq0p3EmdLJzvihRyamLA8BaAD9P0KffqHtvQxer0CHh7XCG2pmlGnfC6egT2A-rTykcPnW0gg"
+    },
+    "revoked": {
+      "notification": {"notificationType":"REVOKE","notificationUUID":"97a811a9-0092-4c57-9395-1e7d485e4baa","signedDate":1767225601000},
+      "transaction": {"type":"Non-Consumable","productId":"store.unlock","originalTransactionId":"2000000123456789","appAccountToken":"315EBEEC-72FD-5CD6-A94D-995BF45120A5","revocationDate":1767225599000},
+      "transactionSignature": "eXV1c0K_zK6L3I8cKglEvcuZYC5R9uio_emAkr4qZ4MppJMoJaV5xO3BrcU6u3h5rWC8on6qvrrsbcFtaWa9rw",
+      "signature": "ZYJnWcblpjd94n5BcOtPQIni4_cp-puyoFOWEt3lBu-rjeh0g6VX7VDUgXI2zANpxM1AfqXxPtT4jBCIX0Gzsg"
+    },
+    "reversal": {
+      "notification": {"notificationType":"REFUND_REVERSED","notificationUUID":"08baeecc-2b18-4c8b-858c-01b2d5c6c1fa","signedDate":1767225650000},
+      "transaction": {"type":"Non-Consumable","productId":"store.unlock","originalTransactionId":"2000000123456789","appAccountToken":"315EBEEC-72FD-5CD6-A94D-995BF45120A5"},
+      "transactionSignature": "upvFEZP8m1c5UopRKeqP6pwrfG19PG0JcsolL6JbRfzq2ybLc-fnvqFiLReuvUtIcuTpM-wZZQVIJe2IEnqsyg",
+      "signature": "2mAqRv-z1o-NekEbdteZCs2lyHHG7-2n62wR1kwUsknp5CgTzR8zjXMtuaFN8UNjrlEXYjbi1Wq8zgvdgG5ycQ"
+    },
+    "consumableReversal": {
+      "notification": {"notificationType":"REFUND_REVERSED","notificationUUID":"5241fe53-a420-411f-ae58-665ceb5a1ce1","signedDate":1767225650000},
+      "transaction": {"appAccountToken":"315EBEEC-72FD-5CD6-A94D-995BF45120A5"},
+      "transactionSignature": "7O8--iq9UXMeQhPzk7bUmG7j_ZWlVKruK8Vz6YBYIJWyDMSZtpFhiDdRPhTThEOhMQToZPaFr1BLcWUFHeKjcg",
+      "signature": "QEc78rOSnz7xzGeWtYXxcu4ZOFOtCsb9znPb5TIYiDwwHktqnMVZVOIyy0BcCNiXueKK8Cnili72KZQDb-Mh_g"
+    },
+    "subscription": {
+      "notification": {"notificationType":"REFUND","notificationUUID":"9fc78217-5475-4a48-9707-bf9349291f3d","signedDate":1767225601000},
+      "transaction": {"revocationDate":1767225599000,"type":"Auto-Renewable Subscription","productId":"store.monthly","originalTransactionId":"2000000123456788"},
+      "transactionSignature": "fsq6YZWX_RN1dZcuLcU0FirYNKB7n6lLurFE5rmmLv2VKlmOfZMgmuTA6SPhwtU_q-B0TDWnbW-R6l6bX6gjKw",
+      "signature": "UG7X4-Z7EUOinWLqtYLkH66kBKhBn5wok6Zs2-gXElfAaz9P0o1Kj-6TyMYYESaaM5eTpDOr7GY_ixZ8_G8Ahw"
+    },
+    "test": {
+      "notification": {"notificationType":"TEST","notificationUUID":"135b6257-67c2-46ac-b5c0-f76978ef8e04","signedDate":1767225601000},
+      "signature": "VC2kEePxrm_Wyzk9ErVy9FnNsRO8ouoNp2dy34hHcwh8dCJKdj4uy3b4DSYxRq985xMsig0xxgm57cB8LP1pwA"
+    },
+    "renewal": {
+      "notification": {"notificationType":"DID_RENEW","notificationUUID":"51d9f366-a822-418e-8591-3e476a181dd9","signedDate":1767225601000},
+      "transaction": {"type":"Auto-Renewable Subscription","productId":"store.monthly"},
+      "transactionSignature": "L0bVxBZykR8ueRuzQfwa1lxFDB3cGSR6Yu36fXFHYU3FNYg0QfiiKgsZJ6uTeFuLeaYXtw7c40ASSiXA2JnKMg",
+      "signature": "xxv3Hj5O6PBoGy-VX7058mM6Y7chrLwlbnztW2E1bq3Ys2rSxCm9zdeWP-YU28UUPoXkRBhsPbiz8SLKMgIgdA"
+    },
+    "family": {
+      "notification": {"notificationType":"REVOKE","notificationUUID":"45ebed50-1684-4af3-8ea7-ca5333c521ae","signedDate":1767225601000},
+      "transaction": {"type":"Non-Consumable","productId":"store.unlock","originalTransactionId":"2000000123456789","appAccountToken":"315EBEEC-72FD-5CD6-A94D-995BF45120A5","revocationDate":1767225599000,"inAppOwnershipType":"FAMILY_SHARED","revocationType":"FAMILY_REVOKE"},
+      "transactionSignature": "fQazsM7AfTm0_x0-01xJKV3oprakZecKVDvCynO4SN7LdEiQ_p3Z4-Zt9d1PoAIez9ycQEraRlzyHN4iOxsMkA",
+      "signature": "ZSZ48jZwKNynVRjl3xuJUIHsgfacXy-t4QmP-55XeyqbvkE6oH5n3l8teIVAQOzIiyGlg81QIYsKta5Ee5E8mg"
+    },
+    "nonRenewing": {
+      "notification": {"notificationType":"REFUND","notificationUUID":"a4ccea4f-1866-427b-a566-eba1a48677ea","signedDate":1767225601000},
+      "transaction": {"revocationDate":1767225599000,"type":"Non-Renewing Subscription"},
+      "transactionSignature": "02nW5OVBB1IR8wmW-eQUz6r0n3ALv0kKZ5JBgmpWXwfeFY-Sjj9rmpqcPDungJDfj5nqK0TcT_neL2S8nZa0rw",
+      "signature": "3oKLodSmcu2zXAzwPtdTurIE7gmMYoSQHStlkDECN4BUn8H7xyS7qeVUKUB9qVnMgvLVvawBjxn6VDFmfke30g"
+    },
+    "missingTransaction": {
+      "notification": {"notificationType":"REFUND","notificationUUID":"4e9dadc2-e9bf-4abd-ad95-d6b020b7582c","signedDate":1767225601000},
+      "signature": "5HKO6eErNZeR8b9_LHj4EB2QZGj1dZ_lQ1gBjzWYpAiro6A5ThJMGTjLVzmxljT_DbmRi_3WKbwgBvl-1xjjcg"
+    },
+    "badSignature": {
+      "notification": {"notificationType":"REFUND","notificationUUID":"0f5845b4-7e3d-43a9-9394-8e92f3a99a70","signedDate":1767225601000},
+      "transaction": {"revocationDate":1767225599000},
+      "transactionSignature": "Bdordn7pjskO97eSJFTez2yL6XmPR94kBGxYYVpkV9kil-6ogvs-NlVVCuo1252SxU_mktwLwyen0ulSVcDKlg",
+      "signature": "nKrshAT_AZ-aoTsqWWBPxCFAIkrQ3ZiQwknqzYSEB7r1_OI-kwfx66V52slO9Nl5JyswH_h2N_MPlFsHDER2yw"
+    },
+    "wrongBundle": {
+      "notification": {"notificationType":"REFUND","notificationUUID":"3e5d01ca-ddc2-4b97-9a9f-4e4ca8d6c9ae","signedDate":1767225601000},
+      "transaction": {"revocationDate":1767225599000,"bundleId":"com.example.other"},
+      "transactionSignature": "hvhncYAzDld4RC1VwVrSM-kZtFUAY7ObbrKzGxFjiNWmx0RK67l10BJHc0lv-Zi873Pw_uMvyKITZQHn073zrw",
+      "signature": "JTGx-dHPKu27UfSzqQ1udm6_WolH4TuEF0X3xvIHUfdj8K4ab-6cOEjBNEOVC58m7cStreUhMHtyxCnUjFgjBQ"
+    },
+    "wrongEnvironment": {
+      "notification": {"notificationType":"REFUND","notificationUUID":"7de08064-fa84-4716-a42b-612a43a96233","signedDate":1767225601000},
+      "transaction": {"revocationDate":1767225599000,"environment":"Production"},
+      "transactionSignature": "ypad38A1Tx-ou_p4-HG0UbQOWGpvAVKE6Tp7fmERPn6-LfslK7Hq9jVmFsDxdnKHEHHkM6C5YidiX9XsdW5ZrA",
+      "signature": "fTvRJfZngT__gN_cU7szQGcNjhFmUlw96LnL_uqbGxSdEShVlLYjBVtij8-OK1FPpAZa-fcg60oPmmRwL9pODw"
+    },
+    "stillRevoked": {
+      "notification": {"notificationType":"REFUND_REVERSED","notificationUUID":"ddc0723d-930b-4061-8022-1e212258c53e","signedDate":1767225601000},
+      "transaction": {"revocationDate":1767225599000},
+      "transactionSignature": "NoLvY1o34q-URXTDTf8fk0NblMIYxL0cA-LT7eYoUd5Ou1o9rWrakGrxa_qEapejAErOtsv7LeysHCL6jp732g",
+      "signature": "UvE3LRtsiBZbP0gwP5GFDwhj4QS6jLr1zfFMfaambdaKiB3ANq53sh9VfX5BadncEUFJlYnEZkT5C61MvUD5ng"
+    },
+    "noRevocation": {
+      "notification": {"notificationType":"REFUND","notificationUUID":"50be1d4c-4c4a-48b2-a65c-729e3e5d4de1","signedDate":1767225601000},
+      "transaction": {},
+      "transactionSignature": "joW9Yo3kqkTTAIquKAtwfYMjQaZiKx0daeOmekt6V_1hd5BVXvAXjr6wIMKdsmbNZbT2So1C1EBcqr6b1uSukg",
+      "signature": "m-85ars2OUmiphzrdCZyca19U_myBI92-4qVP-f1P3R_I9-rus51XuHuRhrq-x_dxUQ-5zxKO1SgsDFkDggF0Q"
+    },
+    "invalidDate": {
+      "notification": {"notificationType":"REFUND","notificationUUID":"85925a1b-30f0-426a-a21b-6b8c095fee2c","signedDate":1767225601000.5},
+      "transaction": {"revocationDate":1767225599000},
+      "transactionSignature": "7MmZ3NMWv3m3IbnhFkGFZMIr2NvxwhcVOXwkXX5hkwPmuLInKgGQg9IZ7bCCRaGnQKSf46-SolR9HU2LPgJcXw",
+      "signature": "FlOBu-Ic96qS8np3zQlGt5t6SYpZqzOaPm30fkjp0O7KakgguKabnO2Dh2gl3Eg-Dd0Z8zLcnJ03wB5IpVeb6A"
+    },
+    "missingId": {
+      "notification": {"notificationType":"REFUND","notificationUUID":"a4f8a103-1e5b-49a0-80d8-190ec659b71b","signedDate":1767225601000},
+      "transaction": {"revocationDate":1767225599000,"originalTransactionId":""},
+      "transactionSignature": "bfDS8ODVOdBvYwJUEyg_KRsAHaKKoQvYcwnkObdCIB-EqjrQSnuI6Ya8inkLpjzikLwNVW0snNu-YC_ycgNQJw",
+      "signature": "Wdmq0tpHVMeDIp0C9t9hm1_hGRBYeGcXygFWghQ-jR8Bo2-aaabm4J5yyZrWS84jX_IuJkg9QARP3KBzmFazaA"
+    },
+    "unknownOwnership": {
+      "notification": {"notificationType":"REFUND","notificationUUID":"7f68e908-f2bd-40c1-9d23-d3a0bef33d56","signedDate":1767225601000},
+      "transaction": {"revocationDate":1767225599000,"inAppOwnershipType":"UNKNOWN"},
+      "transactionSignature": "06rWd6i49XueaDGV4bApJ7MOXlXbTN7H2_SYZJohEBqv6Hkav6JrvK82-ePBHYysMZS6TT1SIAAfpPTIHBlGFg",
+      "signature": "iIr-1uhBcHlJUyBDehSvhduuwURO8QkV6rCfEZOAML6iakTIgKt3ewHmjah13ndpPWuC0c76geVKoYpSSgLfLA"
+    }
+  },
+  "device": {
+    "paid": {
+      "claims": {
+        "bundleId": "com.example.store", "environment": "Sandbox",
+        "transactionId": "2000000123456790", "originalTransactionId": "2000000123456790",
+        "productId": "store.credits",
+        "inAppOwnershipType": "PURCHASED", "type": "Consumable",
+        "signedDate": 1767225101000, "appAccountToken": "315ebeec-72fd-5cd6-a94d-995bf45120a5",
+        "quantity": 3,
+        "purchaseDate": 1767225100000
+      },
+      "signature": "bcbKWh7U2p3bdUSr0lYLjVEdhsQ0iYXdcdRm2ylzEXLh6HikHeyCHbH3o-TatMQmJEYx2fRnSHHvx8J24WFq7Q"
+    },
+    "permanent": {
+      "claims": {
+        "bundleId": "com.example.store", "environment": "Sandbox",
+        "transactionId": "2000000123456789", "originalTransactionId": "2000000123456789",
+        "productId": "store.unlock",
+        "inAppOwnershipType": "PURCHASED", "type": "Non-Consumable",
+        "signedDate": 1767225101000, "appAccountToken": "315ebeec-72fd-5cd6-a94d-995bf45120a5",
+        "quantity": 1,
+        "purchaseDate": 1767225100000
+      },
+      "signature": "nZcykcx4Xof99eoEAcEEnF9ker0fbsNAfBDxSi47_bPW8vSczh3DFCFpx-hR2gZYTQ6bZqPRhZpJkLkponMpzw"
+    },
+    "restore": {
+      "claims": {
+        "bundleId": "com.example.store", "environment": "Sandbox",
+        "transactionId": "2000000123456790", "originalTransactionId": "2000000123456789",
+        "productId": "store.unlock",
+        "inAppOwnershipType": "PURCHASED", "type": "Non-Consumable",
+        "signedDate": 1767225551000, "appAccountToken": "315ebeec-72fd-5cd6-a94d-995bf45120a5",
+        "quantity": 1,
+        "purchaseDate": 1767225550000
+      },
+      "signature": "wO4eKPFENQqP9Y_r9xv7b-blSwQxOE5KzyK3UyfKcBr2sTXcSuFZRXQuYRqClRlLpud-NRrMIA_tuqjcyyqOQw"
+    },
+    "monthly": {
+      "claims": {
+        "bundleId": "com.example.store", "environment": "Sandbox",
+        "transactionId": "2000000123456788", "originalTransactionId": "2000000123456788",
+        "productId": "store.monthly",
+        "inAppOwnershipType": "PURCHASED", "type": "Auto-Renewable Subscription",
+        "signedDate": 1767225101000, "appAccountToken": "315ebeec-72fd-5cd6-a94d-995bf45120a5",
+        "quantity": 1,
+        "purchaseDate": 1767225100000,
+        "subscriptionGroupIdentifier": "123456",
+        "expiresDate": 1769817600000
+      },
+      "signature": "_e20rh-krdKfAHdpREMYewewXnnwy71jl9hUuat3LXbhSjmwTkBmzKWCZn9Une9fwjJt37CE4pcdYepf2D2BSQ"
+    },
+    "renewal": {
+      "claims": {
+        "bundleId": "com.example.store", "environment": "Sandbox",
+        "transactionId": "2000000123456791", "originalTransactionId": "2000000123456788",
+        "productId": "store.monthly",
+        "inAppOwnershipType": "PURCHASED", "type": "Auto-Renewable Subscription",
+        "signedDate": 2174774401000, "appAccountToken": "315ebeec-72fd-5cd6-a94d-995bf45120a5",
+        "quantity": 1,
+        "purchaseDate": 2174774400000,
+        "subscriptionGroupIdentifier": "123456",
+        "expiresDate": 2177452800000
+      },
+      "signature": "9Shoea3uSqdHWA-Sn5Bfe7SepceKs_kBdA1sbYcokMW4huVKFHNj4niOyFUEbly2GsTe-e3NrJ_Kn5hXycEnmg"
+    }
+  },
+  "periods": {
+    "header": {
+      "alg": "ES256",
+      "x5c": [
+        "MIIBUzCB+aADAgECAgEDMAoGCCqGSM49BAMCMBoxGDAWBgNVBAMMD1NESyB0ZXN0IGlzc3VlcjAeFw0yNDAxMDEwMDAwMDBaFw00MDAxMDEwMDAwMDBaMBgxFjAUBgNVBAMMDVNESyB0ZXN0IGxlYWYwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARTebiykOsI6I+hIobybJww9naxtqSed9AgrIeCtcH/11m5Igd9a33AkfzagLsQ8kdIxglitNnSBFrGrqnZh9RjozIwMDAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB/wQEAwIHgDAQBgoqhkiG92NkBgsBBAIFADAKBggqhkjOPQQDAgNJADBGAiEAwazSTuRIVDHdxXJb0RkTj4MjGmso93NX+VYqyQ1PTR4CIQDEsFgPv/da2MDv9VEnomeru1YeCFe0hPPp1oAOKCSrGQ==",
+        "MIIBVTCB/KADAgECAgECMAoGCCqGSM49BAMCMBgxFjAUBgNVBAMMDVNESyB0ZXN0IHJvb3QwHhcNMjQwMTAxMDAwMDAwWhcNNDAwMTAxMDAwMDAwWjAaMRgwFgYDVQQDDA9TREsgdGVzdCBpc3N1ZXIwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQ8J2gmbQ1K7Jm3N5k5Y7H3rDYU+DhpEnu0E4AflxPnAdrrVrJfDL0SPoQr3TGGTxBQxV1/fO+pPZ1Em2+3xzZyozUwMzAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwICBDAQBgoqhkiG92NkBgIBBAIFADAKBggqhkjOPQQDAgNIADBFAiAj2U4VSByj3/aJ+WGwzOBkeW5lrFBg/X2aS5Ru3HXvQgIhAIkWwradowZSb8unEePCd6Tjrk1xkhi930QqsYoDqISC",
+        "MIIBQjCB6KADAgECAgEBMAoGCCqGSM49BAMCMBgxFjAUBgNVBAMMDVNESyB0ZXN0IHJvb3QwHhcNMjQwMTAxMDAwMDAwWhcNNDAwMTAxMDAwMDAwWjAYMRYwFAYDVQQDDA1TREsgdGVzdCByb290MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEsBHH/r2NllzisXCwCfRQ6mkS1VtDS49BqRrmJAOdrh9QGwSF2RVqHF+b/nX+EPzIouv6h/U2X4nQd6ch1HlKNaMjMCEwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAgQwCgYIKoZIzj0EAwIDSQAwRgIhAIn4qkmNfgUZjMiIh6YKnVFDp0be1hxhPXbgIGoOQcbHAiEAzluIzxTztCOEkoziSPhGSjBzt8nj3p1TuwCIbJRcab4="
+      ]
+    },
+    "samples": {
+      "renew": {
+        "notification": {
+          "notificationType": "DID_RENEW",
+          "notificationUUID": "1c927af6-54ca-4be9-b1f7-5d207bc594d7",
+          "signedDate": 2174774401001
+        },
+        "transaction": {},
+        "transactionSignature": "heTCKDEsjXFRclJ6bsOq3kWiST74qbUeB2gF9sDYdfpTivGY3hPg5VDl6GQXPOIM12WgPJBqXn_voTfWwZY7PA",
+        "signature": "hSKBrqembp4TvnZODXzVmJdebg4b0G9uZNzJ6f9Uj6rbPcOWaykWvlrIIwgI5Nt9m6qDLx2QmDOAtfCGjjCp1g"
+      },
+      "unrelated": {
+        "notification": {
+          "notificationType": "DID_RENEW",
+          "notificationUUID": "04a06039-5158-4829-a9b1-f09749723329",
+          "signedDate": 2174774401002
+        },
+        "transaction": {
+          "appAccountToken": "5909e19e-cdc6-4cfb-a09a-168b0c06ec71"
+        },
+        "transactionSignature": "E541Y8kcWXiYESn8B6Vmsup0ml0I-Xkz7PDaWrMymNOh997q5fRdDSbtAZbstFvBuV906qOjQLmrDt2Gt8tOEw",
+        "signature": "pWqZdEvRAq1el4KvoAPqTgIxkhUkEKW2qPLUkRKns8xUPpOHO-9HK0jxvp18spbuIyLZlbs0cZlpeV4leYHM0Q"
+      },
+      "refundPeriod": {
+        "notification": {
+          "notificationType": "REFUND",
+          "notificationUUID": "3ebda4c7-0adc-4fd5-a821-53b4dc1cfd5f",
+          "signedDate": 2174774401003
+        },
+        "transaction": {
+          "revocationDate": 2174774401002
+        },
+        "transactionSignature": "KW9KinigP_TcDB68o3QNn4he3fBwUfng9IAdDlNv4LiR9HOxnW4NliQ7SUkFD3erOnCRjOKv68u3QFoIkVs9tw",
+        "signature": "bXXs101AW6xC5KtEO-4wZ3vjQiBlsYTI6YZGOGWNjHvW-iYAsiSj9Gq5TLMgCBPLOIH1IxWd2CdBh7FJ1Gcolg"
+      },
+      "reversePeriod": {
+        "notification": {
+          "notificationType": "REFUND_REVERSED",
+          "notificationUUID": "2cb1b586-1753-4a8b-bfb3-ab826cc366a1",
+          "signedDate": 2174774401004
+        },
+        "transaction": {},
+        "transactionSignature": "_icT6VFLl8dJCE9ni6Hwxbs1UJfiATCco2cp5Yf6iDNunwLwBbK5cHecwC33Gfchc5JTfcsffvczL5jjbY8dkw",
+        "signature": "AdW3sDjD2zMWTE2Qx72ND-Na2oTwYIBbEGTjx9A9pRSQdSMc7WyH2GtHg8tGYgbbqIiW6kpnmqqSIeizps9ZPw"
+      }
+    }
+  }
+}

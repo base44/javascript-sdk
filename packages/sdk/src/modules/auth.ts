@@ -1,6 +1,6 @@
 import { AxiosInstance } from "axios";
 
-import { getAccessToken, removeAccessToken } from "../utils/auth-utils.js";
+import { getAccessToken, removeAccessToken, saveAccessToken } from "../utils/auth-utils.js";
 import {
   AuthModuleOptions,
   AuthModule,
@@ -260,20 +260,7 @@ export function createAuthModule(
         "Authorization"
       ] = `Bearer ${token}`;
 
-      // Save token to localStorage if requested
-      if (
-        saveToStorage &&
-        typeof window !== "undefined" &&
-        window.localStorage
-      ) {
-        try {
-          window.localStorage.setItem("base44_access_token", token);
-          // Set "token" that is set by the built-in SDK of platform version 2
-          window.localStorage.setItem("token", token);
-        } catch (e) {
-          console.error("Failed to save token to localStorage:", e);
-        }
-      }
+      if (saveToStorage) saveAccessToken(token, {});
     },
 
     // Login using username and password

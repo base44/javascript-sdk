@@ -1,3 +1,4 @@
+import type { AppConnectionsModule } from "./modules/app-connections.types.js";
 import type { EntitiesModule } from "./modules/entities.types.js";
 import type { IntegrationsModule } from "./modules/integrations.types.js";
 import type { AuthModule } from "./modules/auth.types.js";
@@ -252,6 +253,8 @@ export interface Base44Client {
     agents: AgentsModule;
     /** {@link AiGatewayModule | AI Gateway module} with the service-role token. */
     aiGateway: AiGatewayModule;
+    /** {@link AppConnectionsModule | App connections} for resources shared by another app. */
+    appConnections: AppConnectionsModule;
     /** {@link AppLogsModule | App logs module} with elevated permissions. */
     appLogs: AppLogsModule;
     /** {@link BrowserModule | Browser module} for remote browser sessions. */
@@ -268,7 +271,11 @@ export interface Base44Client {
     payments: ServiceRolePaymentsModule;
     /** {@link SsoModule | SSO module} for generating SSO tokens. */
     sso: SsoModule;
-    /** {@link VoiceModule | Voice module}, the earlier name of the {@link LiveSessionsModule | Live sessions module}. */
+    /**
+     * Deprecated {@link VoiceModule | voice module}, the earlier name of the {@link LiveSessionsModule | live sessions module}. Use `liveSessions` instead.
+     *
+     * @deprecated Use `liveSessions` instead.
+     */
     voice: VoiceModule;
     /** {@link LiveSessionsModule | Live sessions module} for live voice and video sessions. */
     liveSessions: LiveSessionsModule;
