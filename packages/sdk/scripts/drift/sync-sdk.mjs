@@ -29,9 +29,13 @@ const UNION_RE = /^([ \t]*)model\?: ('[^']*'(?: \| '[^']*')*);$/;
 const OPTIONS_RE = /^([ \t]*\* Options: )(`"[^"]*"`(?:, `"[^"]*"`)*)$/;
 const MAX_OPTIONS_DISTANCE = 20;
 const STATUS_RE = /^([ \t]*)status: ("[^"]*"(?: \| "[^"]*")*);$/;
-const CONNECTOR_ROW_RE = /^ \* \| (.+?) \| `([^`]+)` \|$/;
+export const CONNECTOR_ROW_RE = /^ \* \| (.+?) \| `([^`]+)` \|$/;
 // Names that differ from the seed catalog's display_name, used for new rows only.
-const DISPLAY_NAMES = { github: "GitHub", one_drive: "Microsoft OneDrive" };
+const DISPLAY_NAMES = { facebook_pages: "Facebook Pages", github: "GitHub", one_drive: "Microsoft OneDrive" };
+// Connectors the table lists under production's type identifier while the seed catalog uses
+// another (table type -> seed type), mirroring [checks.connectors.aliases] in mintlify-docs'
+// .github/scripts/drift.toml. Map only to public seed types: this repo is public.
+const ALIASES = { facebook_pages: "facebook" };
 // Connector PRs aren't auto-merged: the seed catalog can't show whether a connector is
 // visible to every user, and connectors added through the admin API exist only in the
 // database. With a readable live catalog, PRs that only add connectors could auto-merge.
@@ -84,8 +88,13 @@ export function syncToolStatus(ts, values) {
   return { text: lines.join("\n"), added, retired: current.filter((v) => !values.includes(v)) };
 }
 
-/** Rows for new public connectors at their alphabetical place; rows apper no longer lists removed. */
-export function syncConnectors(ts, connectors) {
+/**
+ * Rows for new public connectors at their alphabetical place; rows apper no longer lists removed.
+ * A row under an alias matches the seed under either type, and a connector added back under
+ * an alias's seed type gets the table type. `stale` lists aliases the seed no longer needs:
+ * it lists the table type and not the old one.
+ */
+export function syncConnectors(ts, connectors, aliases = ALIASES) {
   const lines = ts.split("\n");
   const heading = singleLine(lines, /^ \* ## Available connectors$/, "Available connectors heading");
   const header = lines.indexOf(" * | Service | Type identifier |", heading);
@@ -100,20 +109,26 @@ export function syncConnectors(ts, connectors) {
     throw new SyncError(`apper lists ${connectors.length} public connectors but the table has ${rows.length}; the extractor probably broke`);
   }
   const publicTypes = new Set(connectors.map((c) => c.type));
+  const inSeed = (t) => publicTypes.has(t) || publicTypes.has(aliases[t]);
+  const tableType = new Map(Object.entries(aliases).map(([t, seed]) => [seed, t]));
   const documented = new Set(rows.map((r) => r.type));
-  const removed = rows.filter((r) => !publicTypes.has(r.type)).map((r) => r.type);
-  const kept = rows.filter((r) => publicTypes.has(r.type));
+  const removed = rows.filter((r) => !inSeed(r.type)).map((r) => r.type);
+  const kept = rows.filter((r) => inSeed(r.type));
   const added = [];
-  for (const c of connectors.filter((c) => !documented.has(c.type))) {
-    checkValues([c.type], "connector types");
-    const name = DISPLAY_NAMES[c.type] ?? c.name;
-    if (!name || name.includes("|")) throw new SyncError(`Unusable display name for ${c.type}`);
+  for (const c of connectors) {
+    const type = tableType.get(c.type) ?? c.type;
+    if (documented.has(type)) continue;
+    documented.add(type);
+    checkValues([type], "connector types");
+    const name = DISPLAY_NAMES[type] ?? c.name;
+    if (!name || name.includes("|")) throw new SyncError(`Unusable display name for ${type}`);
     const at = kept.findIndex((r) => r.name.localeCompare(name, "en", { sensitivity: "base" }) > 0);
-    kept.splice(at < 0 ? kept.length : at, 0, { name, type: c.type });
-    added.push({ name, type: c.type });
+    kept.splice(at < 0 ? kept.length : at, 0, { name, type });
+    added.push({ name, type });
   }
+  const stale = Object.keys(aliases).filter((t) => publicTypes.has(t) && !publicTypes.has(aliases[t]));
   lines.splice(header + 2, end - header - 2, ...kept.map((r) => ` * | ${r.name} | \`${r.type}\` |`));
-  return { text: lines.join("\n"), added, removed };
+  return { text: lines.join("\n"), added, removed, stale };
 }
 
 const CHECKS = {
@@ -138,9 +153,10 @@ const CHECKS = {
   connectors: {
     file: "connectors.types.ts",
     run: (ts, src) => syncConnectors(ts, src.connectors),
-    summary: ({ added, removed }, src) => [
+    summary: ({ added, removed, stale }, src) => [
       added.length ? `**Added to the Available connectors table:** ${added.map((c) => `${c.name} (${code(c.type)})`).join(", ")}. Check each display name.` : null,
       removed.length ? `**Removed from the table** (no longer in apper's catalog, or now behind a flag): ${removed.map(code).join(", ")}` : null,
+      staleNote(stale),
       src.gated ? `${src.gated} connectors in apper's catalog are behind a feature flag or in beta, so they're left out.` : null,
     ],
   },
@@ -151,6 +167,13 @@ export function previewNote(added, preview = []) {
   const open = added.filter((m) => preview.includes(m));
   return open.length
     ? `**Launch previews, confirm before merging:** ${open.map(code).join(", ")} ${open.length === 1 ? "is" : "are"} still open per app owner under a launch flag. Merge only once the flag is released to everyone, because the next SDK release offers ${open.length === 1 ? "this model" : "these models"} to every app.`
+    : null;
+}
+
+/** Aliases apper's catalog no longer needs, for a person to remove. */
+export function staleNote(stale = []) {
+  return stale.length
+    ? `**Aliases no longer needed:** apper's catalog now uses the table's type identifier for ${stale.map(code).join(", ")}. Remove ${stale.length === 1 ? "it" : "them"} from \`ALIASES\` in sync-sdk.mjs and from \`[checks.connectors.aliases]\` in mintlify-docs' drift.toml.`
     : null;
 }
 
@@ -168,9 +191,10 @@ function main() {
   const path = join(MODULES, check.file);
   const before = readFileSync(path, "utf8");
   const result = check.run(before, source);
+  if (result.stale?.length) console.warn(`::warning::Connector aliases no longer needed: ${result.stale.join(", ")}`);
   const changed = result.text !== before;
   if (changed) writeFileSync(path, result.text);
-  const lines = changed ? check.summary(result, source).filter(Boolean) : ["Already in sync with apper."];
+  const lines = changed ? check.summary(result, source).filter(Boolean) : ["Already in sync with apper.", staleNote(result.stale)].filter(Boolean);
   writeFileSync(args.summary, lines.join("\n\n") + "\n");
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `changed=${changed}\n`);
   process.stdout.write(lines.join("\n\n") + "\n");

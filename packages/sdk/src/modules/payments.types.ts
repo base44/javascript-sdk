@@ -1,3 +1,5 @@
+import type { IapModule } from "./payments/iap/types.js";
+
 /**
  * How often a recurring item bills.
  */
@@ -579,6 +581,10 @@ export interface CheckoutMount {
  * - Refunds
  * - Subscription management, including canceling, pausing, and resuming
  *
+ * ## In-app purchases
+ *
+ * In backend code, use {@linkcode withIap | withIap()} from `@base44/sdk/iap` to enable
+ * {@linkcode IapModule | base44.payments.iap} for the current request. The existing checkout provider stays available.
  *
  * ## Providers
  *
@@ -1005,3 +1011,9 @@ export interface ServiceRolePaymentsModule {
    */
   resumeSubscription(subscriptionId: string): Promise<SubscriptionResult>;
 }
+
+/** Payments with server-side iOS in-app purchases enabled for the current request. */
+export type PaymentsWithIap = PaymentsModule & {
+  /** Verifies purchases, checks access, and handles App Store notifications. */
+  iap: IapModule;
+};

@@ -1,3 +1,4 @@
+import { createAppConnectionsModule } from "./modules/app-connections.js";
 import { createAxiosClient } from "./utils/axios-client.js";
 import { createEntitiesModule } from "./modules/entities.js";
 import { createIntegrationsModule } from "./modules/integrations.js";
@@ -12,6 +13,7 @@ import {
 } from "./modules/connectors.js";
 import { getAccessToken } from "./utils/auth-utils.js";
 import { createFetchWithAuth } from "./utils/fetch-with-auth.js";
+import { clientIdentityHeaders } from "./utils/client-identity.js";
 import {
   BUILD_COMMIT_HEADER,
   getBuildCommitHeaders,
@@ -295,7 +297,10 @@ function buildClient(
     auth: userAuthModule,
     functions: createFunctionsModule(functionsAxiosClient, appId, {
       getAuthHeaders: () => {
-        const headers: Record<string, string> = { ...buildCommitHeaders };
+        const headers: Record<string, string> = {
+          ...buildCommitHeaders,
+          ...clientIdentityHeaders,
+        };
         // Get current token from storage or initial config
         const currentToken = token || getAccessToken();
         if (currentToken) {
@@ -350,13 +355,14 @@ function buildClient(
     sso: createSsoModule(serviceRoleAxiosClient, appId),
     browser: createBrowserModule(serviceRoleAxiosClient),
     voice: createVoiceModule(serviceRoleAxiosClient, { functionsVersion }),
+    appConnections: createAppConnectionsModule(serviceRoleAxiosClient, appId),
     liveSessions: createLiveSessionsModule(serviceRoleAxiosClient, {
       functionsVersion,
     }),
     connectors: createConnectorsModule(serviceRoleAxiosClient, appId),
     functions: createFunctionsModule(serviceRoleFunctionsAxiosClient, appId, {
       getAuthHeaders: () => {
-        const headers: Record<string, string> = {};
+        const headers: Record<string, string> = { ...clientIdentityHeaders };
         // Use service token for authorization
         if (serviceToken) {
           headers["Authorization"] = `Bearer ${serviceToken}`;
@@ -478,7 +484,7 @@ function buildClient(
     get asServiceRole() {
       if (!serviceToken) {
         throw new Error(
-          "Service token is required to use asServiceRole. Please provide a serviceToken when creating the client."
+          "Service token is required to use asServiceRole. Move this call to a backend function and use createClientFromRequest()."
         );
       }
       return serviceRoleModules;
@@ -494,6 +500,8 @@ function buildClient(
  * This function is designed for use in Base44-hosted backend functions. For frontends and external backends, use {@linkcode createClient | createClient()} instead.
  *
  * When used in a Base44-hosted backend function, `createClientFromRequest()` automatically extracts authentication tokens from the request headers that Base44 injects when forwarding requests. The returned client includes service role access using `base44.asServiceRole`, which bypasses entity access rules and field-level security.
+ *
+ * When a call inside the function is rate limited, return the rate limit error and its `Retry-After` header to the caller, as the examples do. A server error makes the rate limit look like a crash, and the caller can't tell when to try again.
  *
  * To learn more about the Base44 client, see {@linkcode createClient | createClient()}.
  *
@@ -518,6 +526,14 @@ function buildClient(
  *     const userOrders = await base44.entities.Orders.filter({ userId: user.id });
  *     return Response.json({ orders: userOrders });
  *   } catch (error) {
+ *     if (error.status === 429) {
+ *       const { headers } = error.originalError?.response ?? error.response ?? error;
+ *       const retryAfter = headers?.get?.('retry-after') ?? '60';
+ *       return Response.json(
+ *         { error: error.message },
+ *         { status: 429, headers: { 'Retry-After': retryAfter } }
+ *       );
+ *     }
  *     return Response.json({ error: error.message }, { status: 500 });
  *   }
  * });
@@ -537,6 +553,14 @@ function buildClient(
  *
  *     return Response.json({ orders: recentOrders });
  *   } catch (error) {
+ *     if (error.status === 429) {
+ *       const { headers } = error.originalError?.response ?? error.response ?? error;
+ *       const retryAfter = headers?.get?.('retry-after') ?? '60';
+ *       return Response.json(
+ *         { error: error.message },
+ *         { status: 429, headers: { 'Retry-After': retryAfter } }
+ *       );
+ *     }
  *     return Response.json({ error: error.message }, { status: 500 });
  *   }
  * });

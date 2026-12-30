@@ -11,7 +11,7 @@
  * the runtime's, and a bare `@base44/sdk` import fails to bundle.
  */
 
-import type { Base44Client } from "./client";
+import type { Base44Client } from "./client.js";
 
 /** Who a client is, verified by the platform: a logged-in user or an anonymous visitor. */
 export type ActorConnectionIdentity =
