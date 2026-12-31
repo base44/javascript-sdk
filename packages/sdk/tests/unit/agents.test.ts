@@ -92,20 +92,37 @@ describe("Agents Module", () => {
     });
 
     test("getUserBudget and setUserBudget reach one user's budget with one agent", async () => {
+      const monthly = (credits: number) => ({ credits, cycle: { type: "monthly" as const } });
       const budget = {
-        monthly_credit_limit: null,
-        applied_monthly_credit_limit: 100,
-        credits_used_this_month: 40,
-        month: "2027-01",
+        limit: null,
+        applied_limit: monthly(100),
+        credits_used: 40,
+        resets_at: "2027-02-01T00:00:00Z",
       };
       const path = "/api/v1/agents/my%20agent/users/user%2F1/budget";
       scope.get(path).reply(200, budget);
-      scope.put(path, { monthly_credit_limit: 500 }).reply(200, { ...budget, monthly_credit_limit: 500 });
-      scope.put(path, { monthly_credit_limit: null }).reply(200, budget);
+      scope.put(path, { limit: monthly(500) }).reply(200, { ...budget, limit: monthly(500) });
+      scope.put(path, { limit: null }).reply(200, budget);
 
       expect(await base44.agents.getUserBudget("my agent", "user/1")).toEqual(budget);
-      expect((await base44.agents.setUserBudget("my agent", "user/1", 500)).monthly_credit_limit).toBe(500);
+      expect((await base44.agents.setUserBudget("my agent", "user/1", monthly(500))).limit).toEqual(monthly(500));
       expect(await base44.agents.setUserBudget("my agent", "user/1", null)).toEqual(budget);
+    });
+
+    test("naming the agent and the user instead of a conversation reaches that user", async () => {
+      const inNewChat = { ...result, conversation_id: "conv-9" };
+      const path = "/api/v1/agents/my%20agent/users/user%2F1";
+      scope
+        .post(`${path}/agent-messages`, { content: "Shipped." })
+        .matchHeader("Idempotency-Key", "order-1")
+        .reply(201, inNewChat);
+      scope.post(`${path}/system-messages`, { content: "Tell them." }).reply(200, inNewChat);
+      const to = { agentName: "my agent", userId: "user/1" };
+
+      expect(
+        await base44.agents.sendAgentMessage(to, { content: "Shipped.", idempotencyKey: "order-1" })
+      ).toEqual(inNewChat);
+      expect(await base44.agents.sendSystemMessage(to, { content: "Tell them." })).toEqual(inNewChat);
     });
 
     test("without a key no idempotency header is sent", async () => {

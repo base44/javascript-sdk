@@ -173,6 +173,19 @@ export interface AgentAppMessageParams {
 }
 
 /**
+ * The user that {@linkcode AgentsModule.sendAgentMessage | sendAgentMessage()} and {@linkcode AgentsModule.sendSystemMessage | sendSystemMessage()} reach, and the agent that messages them.
+ *
+ * @internal
+ * @alpha Developer preview.
+ */
+export interface AgentAppMessageRecipient {
+  /** The name of the agent. */
+  agentName: AgentName;
+  /** ID of the app user, such as the `created_by_id` of a record they created or the `user_id` that a sign-up workflow gets. */
+  userId: string;
+}
+
+/**
  * Where a message that the app sent as the agent was delivered.
  *
  * @internal
@@ -201,25 +214,64 @@ export interface AgentAppMessageResult {
     /** ISO 8601 timestamp of when the message was written. */
     created_date: string;
   };
+  /** ID of the conversation the message is in. Returned when you pass a user instead of a conversation ID. */
+  conversation_id?: string;
   /** Where the message was delivered. */
   deliveries: AgentAppMessageDelivery[];
 }
 
 /**
- * A user's monthly credit limit with an agent and what they've used of it.
+ * When a credit limit starts again.
+ *
+ * @internal
+ * @alpha Developer preview.
+ */
+export interface AgentCreditLimitCycle {
+  /** The kind of cycle. With `monthly`, the credits start again on the first of each month, in UTC. */
+  type: "monthly";
+}
+
+/**
+ * The credits a user can use with an agent in each cycle.
+ *
+ * @internal
+ * @alpha Developer preview.
+ */
+export interface AgentCreditLimit {
+  /** Credits the user can use in each cycle. */
+  credits: number;
+  /** When the credits start again. */
+  cycle: AgentCreditLimitCycle;
+}
+
+/**
+ * Limit to set with {@linkcode AgentsModule.setUserBudget | setUserBudget()}.
+ *
+ * @internal
+ * @alpha Developer preview.
+ */
+export interface AgentCreditLimitParams {
+  /** Whole credits the user can use in each cycle, from `0` to `1000000`. */
+  credits: number;
+  /** When the credits start again. Defaults to a monthly cycle. */
+  cycle?: AgentCreditLimitCycle;
+}
+
+/**
+ * A user's credit limit with an agent and what they've used of it.
  *
  * @internal
  * @alpha Developer preview.
  */
 export interface AgentUserBudget {
-  /** The user's own limit in credits per month, or `null` when they have the limit that the agent gives every user. */
-  monthly_credit_limit: number | null;
-  /** The limit that applies to the user, which is their own or else the agent's limit for every user. The value is `null` when neither is set. */
-  applied_monthly_credit_limit: number | null;
-  /** Credits the agent's replies to the user used this month, including what a running reply holds. Counted only while a limit applies to the user. */
-  credits_used_this_month: number;
-  /** The month counted, in UTC, as `YYYY-MM`. */
-  month: string;
+  /** The user's own limit, or `null` when they have the limit that the agent gives every user. */
+  limit: AgentCreditLimit | null;
+  /** The limit that applies to the user, which is their own or else the agent's limit for every user. The value is `null` when no limit applies, as for the app's owner and editors. */
+  applied_limit: AgentCreditLimit | null;
+  /** Credits used for the user in the current cycle. Includes the agent's replies, what a running reply holds, and what the agent's tools and functions were charged. Counted only while a limit applies to the user. */
+  credits_used: number;
+  /** ISO 8601 timestamp of when the next cycle starts and `credits_used` goes back to `0`. */
+  resets_at: string;
 }
 
 /**
@@ -493,62 +545,79 @@ export interface AgentsModule {
   getTelegramConnectURL(agentName: AgentName): string;
 
   /**
-   * Sends a message as the agent in a user's conversation.
+   * Sends a user a message as the agent.
    *
    * Writes the text as the agent's next message in the conversation, exactly as given. No AI model runs and no credits are spent. The agent treats the message as its own in later turns. Use it to tell users something at a moment your backend code chooses, such as when an order ships or a sale starts.
    *
-   * The conversation must be a user's own conversation with one of the app's agents. Get its ID from a workflow that starts when a user begins a conversation with an agent, or pass it from the app's frontend. The message is delivered to the conversation in the app. It isn't sent to WhatsApp or Telegram.
+   * Pass the agent and the user to write in the conversation they used most recently with that agent in the app. A user who has none gets a new one. To write in a specific conversation instead, pass its ID. It must be a user's own conversation with one of the app's agents. The message is delivered to the conversation in the app. It isn't sent to WhatsApp or Telegram.
    *
-   * Requires service role authentication, so call it from a backend function.
+   * Requires service role authentication, so call it from a backend function. A backend function that a workflow runs can call it too.
    *
    * @internal
    * @alpha Developer preview. Works only for agents that accept messages from the app.
    *
-   * @param conversationId - ID of the user's conversation to write in.
+   * @param to - The agent and the user to message, or the ID of the user's conversation to write in.
    * @param params - The message text and an optional key for safe retries.
    * @returns Promise resolving to the agent's new message and where it was delivered. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws).
-   * @throws `service_role_required`: The client isn't using service role authentication.
+   * @throws `service_role_required`: You passed a conversation ID and the client isn't using service role authentication.
+   * @throws `unauthenticated`: You passed a user and the client isn't using service role authentication.
    * @throws `conversation_not_found`: The conversation isn't a user's own conversation with one of the app's agents.
+   * @throws `agent_not_found`: The app has no agent with that name.
+   * @throws `app_user_not_found`: The app has no user with that ID.
    * @throws `conversation_busy`: The agent is answering in the conversation right now.
    * @throws `agent_not_supported`: The agent doesn't take messages from the app.
-   * @throws `user_not_served`: The conversation's user can no longer use the app.
+   * @throws `user_not_served`: The user can no longer use the app.
    * @throws `rate_limited`: You made too many requests in a minute, or sent more than 24 app messages to the conversation in 24 hours. The base limit is 30 requests a minute, and paid plans raise it.
    *
    * @example
    * ```typescript
    * // Tell a user their order shipped
-   * const { message } = await base44.asServiceRole.agents.sendAgentMessage(conversationId, {
-   *   content: 'Your order shipped today. It should arrive by Thursday.',
-   *   idempotencyKey: `order-shipped-${order.id}`
-   * });
+   * const { message } = await base44.asServiceRole.agents.sendAgentMessage(
+   *   { agentName: 'support-agent', userId: order.created_by_id },
+   *   {
+   *     content: 'Your order shipped today. It should arrive by Thursday.',
+   *     idempotencyKey: `order-shipped-${order.id}`
+   *   }
+   * );
    * console.log(`Sent message ${message.id}`);
+   * ```
+   *
+   * @example
+   * ```typescript
+   * // Write in a specific conversation
+   * await base44.asServiceRole.agents.sendAgentMessage(conversationId, {
+   *   content: 'A teammate is looking into this and will reply here.'
+   * });
    * ```
    */
   sendAgentMessage(
-    conversationId: string,
+    to: string | AgentAppMessageRecipient,
     params: AgentAppMessageParams
   ): Promise<AgentAppMessageResult>;
 
   /**
    * Gives the agent an instruction and sends its reply to the user.
    *
-   * Runs one turn of the agent in the user's conversation, with your instruction as its input. The agent's reply becomes the next message in the conversation. The user never sees the instruction. Use it when the message should be personal, because the agent can read the conversation and the app's data that the user is allowed to see.
+   * Runs one turn of the agent in the user's conversation, with your instruction as its input. Pass the agent and the user to run it in the conversation they used most recently with that agent in the app. A user who has none gets a new one. To run it in a specific conversation instead, pass its ID. The agent's reply becomes the next message in the conversation. The user never sees the instruction. Use it when the message should be personal, because the agent can read the conversation and the app's data that the user is allowed to see.
    *
    * The turn spends the workspace's credits like any turn of the agent. Because the user isn't in the chat, the agent only reads during this turn. It doesn't change data or run the app's backend functions. Calling the method again runs a new turn, unless you pass the same `idempotencyKey`.
    *
-   * Requires service role authentication, so call it from a backend function.
+   * Requires service role authentication, so call it from a backend function. A backend function that a workflow runs can call it too.
    *
    * @internal
    * @alpha Developer preview. Works only for agents that accept messages from the app.
    *
-   * @param conversationId - ID of the user's conversation to write in.
+   * @param to - The agent and the user to message, or the ID of the user's conversation to write in.
    * @param params - The instruction for the agent and an optional key for safe retries.
    * @returns Promise resolving to the agent's reply and where it was delivered. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-2).
-   * @throws `service_role_required`: The client isn't using service role authentication.
+   * @throws `service_role_required`: You passed a conversation ID and the client isn't using service role authentication.
+   * @throws `unauthenticated`: You passed a user and the client isn't using service role authentication.
    * @throws `conversation_not_found`: The conversation isn't a user's own conversation with one of the app's agents.
+   * @throws `agent_not_found`: The app has no agent with that name.
+   * @throws `app_user_not_found`: The app has no user with that ID.
    * @throws `conversation_busy`: The agent is answering in the conversation right now.
    * @throws `agent_not_supported`: The agent doesn't take messages from the app.
-   * @throws `user_not_served`: The conversation's user can no longer use the app or the agent.
+   * @throws `user_not_served`: The user can no longer use the app or the agent.
    * @throws `agent_budget_spent`: The agent's monthly budget is spent.
    * @throws `insufficient_credits`: The workspace is out of credits.
    * @throws `rate_limited`: You made too many requests in a minute, or sent more than 24 app messages to the conversation in 24 hours. The base limit is 30 requests a minute, and paid plans raise it.
@@ -559,20 +628,23 @@ export interface AgentsModule {
    * @example
    * ```typescript
    * // Have the agent tell a user about a sale in its own words
-   * const { message } = await base44.asServiceRole.agents.sendSystemMessage(conversationId, {
-   *   content: 'Our winter sale starts today with 20% off boots. Tell the user, and mention anything from their past orders that is on sale.',
-   *   idempotencyKey: `winter-sale-${user.id}`
-   * });
+   * const { message } = await base44.asServiceRole.agents.sendSystemMessage(
+   *   { agentName: 'support-agent', userId: user.id },
+   *   {
+   *     content: 'Our winter sale starts today with 20% off boots. Tell the user, and mention anything from their past orders that is on sale.',
+   *     idempotencyKey: `winter-sale-${user.id}`
+   *   }
+   * );
    * console.log(message.content);
    * ```
    */
   sendSystemMessage(
-    conversationId: string,
+    to: string | AgentAppMessageRecipient,
     params: AgentAppMessageParams
   ): Promise<AgentAppMessageResult>;
 
   /**
-   * Gets a user's monthly credit limit with an agent and what they've used of it.
+   * Gets a user's credit limit with an agent and what they've used of it.
    *
    * Use it to show users what they have left, or to check whether a user reached their limit.
    *
@@ -583,8 +655,8 @@ export interface AgentsModule {
    *
    * @param agentName - The name of the agent.
    * @param userId - ID of the app user.
-   * @returns Promise resolving to the user's limit and usage this month. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-3).
-   * @throws `service_role_required`: The client isn't using service role authentication.
+   * @returns Promise resolving to the user's limit and usage in the current cycle. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-3).
+   * @throws `server_credentials_required`: The client isn't using service role authentication.
    * @throws `agent_not_found`: The app has no agent with that name.
    * @throws `app_user_not_found`: The app has no user with that ID.
    * @throws `agent_not_supported`: The agent can't limit credits per user.
@@ -592,20 +664,20 @@ export interface AgentsModule {
    *
    * @example
    * ```typescript
-   * // Work out what a user has left this month
+   * // Work out what a user has left in this cycle
    * const budget = await base44.asServiceRole.agents.getUserBudget('support-agent', user.id);
-   * if (budget.applied_monthly_credit_limit !== null) {
-   *   const left = Math.max(0, budget.applied_monthly_credit_limit - budget.credits_used_this_month);
-   *   console.log(`${left} credits left`);
+   * if (budget.applied_limit) {
+   *   const left = Math.max(0, budget.applied_limit.credits - budget.credits_used);
+   *   console.log(`${left} credits left until ${budget.resets_at}`);
    * }
    * ```
    */
   getUserBudget(agentName: AgentName, userId: string): Promise<AgentUserBudget>;
 
   /**
-   * Gives a user their own monthly credit limit with an agent.
+   * Gives a user their own credit limit with an agent.
    *
-   * The user's own limit replaces the limit that the agent gives every user, starting with their next message. What they already used this month stays counted. Use it to give a user more when they pay for a higher plan. The agent's own monthly budget still applies, so a user's limit never raises what the agent can spend in total.
+   * The user's own limit replaces the limit that the agent gives every user, starting with their next message. What they already used in the current cycle stays counted. Use it to give a user more when they pay for a higher plan. The agent's own monthly budget still applies, so a user's limit never raises what the agent can spend in total.
    *
    * Requires service role authentication, so call it from a backend function.
    *
@@ -614,24 +686,24 @@ export interface AgentsModule {
    *
    * @param agentName - The name of the agent.
    * @param userId - ID of the app user.
-   * @param monthlyCreditLimit - Whole credits per month, from `0` to `1000000`. Pass `null` to remove the user's own limit and go back to the agent's limit for every user.
-   * @returns Promise resolving to the user's new limit and usage this month. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-4).
-   * @throws `service_role_required`: The client isn't using service role authentication.
+   * @param limit - The credits the user can use in each cycle. Pass `null` to remove the user's own limit and go back to the agent's limit for every user.
+   * @returns Promise resolving to the user's new limit and usage in the current cycle. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-4).
+   * @throws `server_credentials_required`: The client isn't using service role authentication.
    * @throws `agent_not_found`: The app has no agent with that name.
    * @throws `app_user_not_found`: The app has no user with that ID.
    * @throws `agent_not_supported`: The agent can't limit credits per user.
-   * @throws `invalid_request`: The limit isn't a whole number from 0 to 1,000,000, or `null`.
+   * @throws `invalid_request`: The credits aren't a whole number from 0 to 1,000,000, or the cycle type is unknown.
    * @throws `rate_limited`: You made too many requests in a minute. The base limit is 60 requests a minute, and paid plans raise it.
    *
    * @example
    * ```typescript
    * // Raise a user's limit after they pay for a higher plan
-   * await base44.asServiceRole.agents.setUserBudget('support-agent', user.id, 500);
+   * await base44.asServiceRole.agents.setUserBudget('support-agent', user.id, { credits: 500 });
    * ```
    */
   setUserBudget(
     agentName: AgentName,
     userId: string,
-    monthlyCreditLimit: number | null
+    limit: AgentCreditLimitParams | null
   ): Promise<AgentUserBudget>;
 }

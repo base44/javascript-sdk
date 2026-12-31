@@ -22,9 +22,13 @@
     "type-aliases/AgentName",
     "interfaces/AgentNameRegistry",
     "interfaces/AgentAppMessageParams",
+    "interfaces/AgentAppMessageRecipient",
     "interfaces/AgentAppMessageResult",
     "interfaces/AgentAppMessageDelivery",
-    "interfaces/AgentUserBudget"
+    "interfaces/AgentUserBudget",
+    "interfaces/AgentCreditLimit",
+    "interfaces/AgentCreditLimitCycle",
+    "interfaces/AgentCreditLimitParams"
   ],
   "type-aliases/integrations": [
     "interfaces/CoreIntegrations",

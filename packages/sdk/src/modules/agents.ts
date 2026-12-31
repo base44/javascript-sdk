@@ -2,10 +2,12 @@ import { getAccessToken } from "../utils/auth-utils.js";
 import { ModelFilterParams } from "../types.js";
 import {
   AgentAppMessageParams,
+  AgentAppMessageRecipient,
   AgentAppMessageResult,
   AgentConversation,
   AgentMessage,
   AgentName,
+  AgentCreditLimitParams,
   AgentUserBudget,
   AgentsModule,
   AgentsModuleConfig,
@@ -130,15 +132,19 @@ export function createAgentsModule({
     }
   };
 
-  const appMessagesURL = (conversationId: string, kind: string) =>
-    `${baseURL}/conversations/${encodeURIComponent(conversationId)}/${kind}`;
+  const appMessagesURL = (to: string | AgentAppMessageRecipient, kind: string) =>
+    typeof to === "string"
+      ? `${baseURL}/conversations/${encodeURIComponent(to)}/${kind}`
+      : `/v1/agents/${encodeURIComponent(
+          to.agentName
+        )}/users/${encodeURIComponent(to.userId)}/${kind}`;
 
   const sendAppMessage = (kind: string) => (
-    conversationId: string,
+    to: string | AgentAppMessageRecipient,
     { content, idempotencyKey }: AgentAppMessageParams
   ) => {
     return axios.post<any, AgentAppMessageResult>(
-      appMessagesURL(conversationId, kind),
+      appMessagesURL(to, kind),
       { content },
       idempotencyKey
         ? { headers: { "Idempotency-Key": idempotencyKey } }
@@ -161,10 +167,10 @@ export function createAgentsModule({
   const setUserBudget = (
     agentName: AgentName,
     userId: string,
-    monthlyCreditLimit: number | null
+    limit: AgentCreditLimitParams | null
   ) => {
     return axios.put<any, AgentUserBudget>(userBudgetURL(agentName, userId), {
-      monthly_credit_limit: monthlyCreditLimit,
+      limit,
     });
   };
 
