@@ -132,12 +132,15 @@ export function createAgentsModule({
     }
   };
 
+  const agentUserURL = (agentName: AgentName, userId: string, path: string) =>
+    `/v1/agents/${encodeURIComponent(agentName)}/users/${encodeURIComponent(
+      userId
+    )}/${path}`;
+
   const appMessagesURL = (to: string | AgentAppMessageRecipient, kind: string) =>
     typeof to === "string"
       ? `${baseURL}/conversations/${encodeURIComponent(to)}/${kind}`
-      : `/v1/agents/${encodeURIComponent(
-          to.agentName
-        )}/users/${encodeURIComponent(to.userId)}/${kind}`;
+      : agentUserURL(to.agentName, to.userId, kind);
 
   const sendAppMessage = (kind: string) => (
     to: string | AgentAppMessageRecipient,
@@ -155,13 +158,8 @@ export function createAgentsModule({
   const sendAgentMessage = sendAppMessage("agent-messages");
   const sendSystemMessage = sendAppMessage("system-messages");
 
-  const userBudgetURL = (agentName: AgentName, userId: string) =>
-    `/v1/agents/${encodeURIComponent(agentName)}/users/${encodeURIComponent(
-      userId
-    )}/budget`;
-
   const getUserBudget = (agentName: AgentName, userId: string) => {
-    return axios.get<any, AgentUserBudget>(userBudgetURL(agentName, userId));
+    return axios.get<any, AgentUserBudget>(agentUserURL(agentName, userId, "budget"));
   };
 
   const setUserBudget = (
@@ -169,7 +167,7 @@ export function createAgentsModule({
     userId: string,
     limit: AgentCreditLimitParams | null
   ) => {
-    return axios.put<any, AgentUserBudget>(userBudgetURL(agentName, userId), {
+    return axios.put<any, AgentUserBudget>(agentUserURL(agentName, userId, "budget"), {
       limit,
     });
   };
