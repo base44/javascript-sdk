@@ -6,6 +6,7 @@
   "ActorRegistry",
   "ActorSubscription",
   "ActorsModule",
+  "AgentAppMessageChannel",
   "AgentAppMessageDelivery",
   "AgentAppMessageParams",
   "AgentAppMessageRecipient",

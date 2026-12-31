@@ -24,7 +24,8 @@
     "interfaces/AgentAppMessageParams",
     "interfaces/AgentAppMessageRecipient",
     "interfaces/AgentAppMessageResult",
-    "interfaces/AgentAppMessageDelivery"
+    "interfaces/AgentAppMessageDelivery",
+    "type-aliases/AgentAppMessageChannel"
   ],
   "type-aliases/integrations": [
     "interfaces/CoreIntegrations",
