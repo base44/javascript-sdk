@@ -1,12 +1,18 @@
 import type { ExperimentAssignment } from "./experiments-runtime.types.js";
 import type { ExperimentsConfig, ExperimentsIdentity } from "./experiments-config.types.js";
 
+function fmix32(hash: number): number {
+  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
+  hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
+  return (hash ^ (hash >>> 16)) >>> 0;
+}
+
 function bucket(parts: (string | number)[]): number {
   let hash = 0x811c9dc5;
   for (const byte of new TextEncoder().encode(parts.join(":"))) {
     hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
   }
-  return hash % 100;
+  return fmix32(hash) % 100;
 }
 
 /**

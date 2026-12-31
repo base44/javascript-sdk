@@ -15,8 +15,8 @@ const config: ExperimentsConfig = {
 
 describe("shared local experiments evaluator", () => {
   test.each([
-    ["visitor-1", 54, 20, 9],
-    ["ünïcödé-👩‍💻", 8, 14, 59],
+    ["visitor-1", 42, 85, 11],
+    ["ünïcödé-👩‍💻", 14, 84, 81],
   ] as const)("matches Python UTF8 golden boundaries for %s", (visitorId, rollout, enroll, variant) => {
     const identity = { visitorId, userId: null };
     const golden: ExperimentsConfig = {
