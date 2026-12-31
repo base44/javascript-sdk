@@ -226,7 +226,7 @@ export interface AppleEntitlements {
  * features, or subscriptions. Your iOS app runs Apple's checkout with StoreKit, and your backend
  * uses this module to tie each purchase to the current user, check Apple's signature, and record
  * what the user gets. For setting up products and prices in App Store Connect, see
- * [Adding in-app purchases](/documentation/building-your-app/preparing-your-app-for-app-stores#adding-in-app-purchases).
+ * [Adding in-app purchases](/documentation/building-your-app/selling-in-your-mobile-app#adding-in-app-purchases).
  *
  * This module isn't on the client by default. In backend code, wrap
  * [the request's client](/developers/references/sdk/getting-started/client#backend-functions) with
