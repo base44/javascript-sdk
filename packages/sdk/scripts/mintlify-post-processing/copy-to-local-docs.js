@@ -131,9 +131,11 @@ function updateDocsJson(repoDir, sdkFiles) {
     const p = (kind, file) => `${prefix}${basePath}/${kind}/${file}`;
 
     // Groups follow the category map's key order. A key that names one page, such as
-    // "functions/useChat", moves that page out of its kind's group into its own.
+    // "functions/useChat", moves that page out of its kind's group into its own. A group made only
+    // of such pages keeps them in the category map's order, so the map can put the main page first.
     const pageGroups = Object.entries(categoryMap).filter(([key]) => key.includes("/"));
     const movedPages = new Set(pageGroups.map(([key]) => key));
+    const kindGroups = new Set();
     for (const [kind, group] of Object.entries(categoryMap)) {
       if (kind.includes("/")) {
         const [pageKind, file] = kind.split("/");
@@ -141,14 +143,13 @@ function updateDocsJson(repoDir, sdkFiles) {
         continue;
       }
       const files = (sdkFiles[kind] ?? []).filter((f) => !movedPages.has(`${kind}/${f}`));
-      if (files.length > 0) addToGroup(group, files.map((f) => p(kind, f)));
+      if (files.length > 0) {
+        addToGroup(group, files.map((f) => p(kind, f)));
+        kindGroups.add(group);
+      }
     }
 
-    // An optional "groupOrder" list sets the order of the groups it names. Groups it doesn't
-    // name keep their order, after the named ones. Keep in sync with generateDocsJson.
-    const order = Array.isArray(categoryMap.groupOrder) ? categoryMap.groupOrder : [];
-    const rank = ([group]) => (order.includes(group) ? order.indexOf(group) : order.length);
-    return Array.from(groupMap.entries()).sort((a, b) => rank(a) - rank(b)).map(([group, pages]) => ({
+    return Array.from(groupMap.entries()).map(([group, pages]) => ({
       group,
       expanded: false,
       // Sort by basename, not full path: a plain .sort() groups all
@@ -156,7 +157,9 @@ function updateDocsJson(repoDir, sdkFiles) {
       // "i" < "t"), instead of interleaving both kinds alphabetically by
       // module name. Keep in sync with the same fix in
       // file-processing/file-processing.js's generateDocsJson.
-      pages: pages.sort((a, b) => a.split("/").pop().localeCompare(b.split("/").pop())),
+      pages: kindGroups.has(group)
+        ? pages.sort((a, b) => a.split("/").pop().localeCompare(b.split("/").pop()))
+        : pages,
     }));
   };
 

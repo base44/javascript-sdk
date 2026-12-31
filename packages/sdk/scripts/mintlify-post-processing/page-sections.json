@@ -53,7 +53,13 @@
       "AppleSubscriptionAccess",
       "AppleActiveSubscriptionAccess",
       "AppleInactiveSubscriptionAccess"
-    ]
+    ],
+    {
+      "title": "Purchase entities",
+      "types": [
+        "APPLE_PURCHASE_SCHEMAS"
+      ]
+    }
   ],
   "typesExpandedOnlyOn": {
     "Base44Client": [

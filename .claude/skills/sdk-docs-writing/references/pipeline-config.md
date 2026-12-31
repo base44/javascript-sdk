@@ -27,7 +27,7 @@ Then `npm run create-docs` works normally from the worktree.
 | File | Purpose |
 |---|---|
 | `src/docs-entry.ts` | TypeDoc's entry point. Re-exports `index.ts`, and exports the server-only IAP functions and constants as values so they aren't documented as type aliases. Built only by `tsconfig.docs.json`, never into `dist` |
-| `scripts/mintlify-post-processing/category-map.json` | Maps TypeDoc output folders to nav group names. A key that names one page, such as `functions/withIap`, moves that page into its own group. `groupOrder` lists groups in the order the nav shows them |
+| `scripts/mintlify-post-processing/category-map.json` | Maps TypeDoc output folders to nav group names. A key that names one page, such as `functions/withIap`, moves that page into its own group. Groups appear in the order of their first key, so a group of single pages comes after the kind groups |
 | `scripts/mintlify-post-processing/types-to-expose.json` | Whitelist of types included in generated docs |
 | `scripts/mintlify-post-processing/appended-articles.json` | Stitches helper types into host pages |
 | `scripts/mintlify-post-processing/page-sections.json` | Page section titles and groups. `typesExpandedOnlyOn` lists types whose properties show only on the named pages, such as `Base44Client` on `createClient`. `flattenedTypes` lists combined types, such as `AppleAppIdentity & { ... }`, whose parts' properties show as one list |

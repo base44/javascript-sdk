@@ -426,7 +426,7 @@ function generateDocsJson(docsContent) {
   // A category map key that names one page, such as "functions/useChat", moves that page out of
   // its kind's group into its own, after the kind groups.
   for (const [key, groupName] of Object.entries(categoryMap)) {
-    if (!key.includes("/") || typeof groupName !== "string") continue;
+    if (!key.includes("/")) continue;
     for (const group of groups) {
       const index = group.pages.findIndex((page) => page.endsWith(`/${key}`));
       if (index === -1) continue;
@@ -436,16 +436,6 @@ function generateDocsJson(docsContent) {
     }
   }
   for (let i = groups.length - 1; i >= 0; i--) if (groups[i].pages.length === 0) groups.splice(i, 1);
-
-  // An optional "groupOrder" list in the category map sets the order of the groups it names.
-  // Groups it doesn't name keep their order, after the named ones.
-  if (Array.isArray(categoryMap.groupOrder)) {
-    const rank = (group) => {
-      const index = categoryMap.groupOrder.indexOf(group.group);
-      return index === -1 ? categoryMap.groupOrder.length : index;
-    };
-    groups.sort((a, b) => rank(a) - rank(b));
-  }
 
   // Find or create SDK Reference tab
   let sdkTab = template.navigation.tabs.find(

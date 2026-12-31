@@ -7,6 +7,8 @@ import { createAppleVerification, verifiedPurchase, verifiedSubscription } from 
 
 /**
  * Derives a stable StoreKit account token from a Base44 app user ID.
+ * Use this only in an app that records purchases its own way. Otherwise, use
+ * [`withIap()`](/developers/references/sdk/docs/functions/withIap), which does this for you. Don't use both in the same app.
  *
  * @param userId - The current user's ID from an authenticated backend request.
  * @returns The UUID to supply to StoreKit and compare during verification.
@@ -30,6 +32,8 @@ export function appAccountTokenFor(userId: string): string {
  * bundle ID, and environment, including online certificate revocation checks. A verification
  * error leaves the purchase unfinished. A signed transaction reflects its state when issued.
  * Use App Store Server Notifications for later refunds or revocations.
+ * Use this only in an app that records purchases its own way. Otherwise, use
+ * [`withIap()`](/developers/references/sdk/docs/functions/withIap), which does this for you. Don't use both in the same app.
  *
  * @param config - Trusted app identity, environment, and allowed product IDs and types.
  * @returns An async function that checks a signed transaction against the current user's account token and returns its verified delivery fields.
@@ -65,6 +69,8 @@ export function createApplePurchaseVerifier(
  * Verifies Apple-signed subscription periods without API credentials. To also call
  * [Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses),
  * supply the issuer ID, key ID, and In-App Purchase signing key PEM from backend secrets.
+ * Use this only in an app that records purchases its own way. Otherwise, use
+ * [`withIap()`](/developers/references/sdk/docs/functions/withIap), which does this for you. Don't use both in the same app.
  *
  * @param config - Trusted app identity, allowed subscription products, and optional App Store Server API credentials.
  * Give `issuerId`, `keyId`, and `signingKey` together, or leave out all three.

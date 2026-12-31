@@ -7,6 +7,7 @@ import { MarkdownPageEvent } from "typedoc-plugin-markdown";
 import { Converter, ReflectionKind, RendererEvent } from "typedoc";
 import * as fs from "fs";
 import * as path from "path";
+import ts from "typescript";
 import {
   convertFunctionParameters,
   convertInterfaceMethodParameters,
@@ -66,12 +67,36 @@ function convertFlattenedTypesInFull(app) {
 }
 
 /**
+ * A parameter typed as an inline object shows each of its properties as a field, so the cut-off
+ * from `maxTypeConversionDepth` leaves a property's union as `... | ...`. Convert such a parameter's
+ * type again, without the limit. The signature line only names the parameter, so it stays short.
+ */
+function convertInlineObjectParametersInFull(app) {
+  const converted = [];
+  app.converter.on(Converter.EVENT_CREATE_PARAMETER, (context, reflection) => {
+    const typeNode = context.getSymbolFromReflection(reflection)?.valueDeclaration?.type;
+    if (!typeNode || !ts.isTypeLiteralNode(typeNode)) return;
+    Object.defineProperty(app.converter, "maxTypeConversionDepth", { get: () => 20, configurable: true });
+    try {
+      converted.push({ reflection, type: context.converter.convertType(context.withScope(reflection), typeNode) });
+    } finally {
+      delete app.converter.maxTypeConversionDepth;
+    }
+  });
+  // TypeDoc sets the parameter's own, cut-off type after this event, so replace it once conversion ends.
+  app.converter.on(Converter.EVENT_RESOLVE_BEGIN, () => {
+    for (const { reflection, type } of converted) reflection.type = type;
+  });
+}
+
+/**
  * Load function called by TypeDoc
  */
 export function load(app) {
   console.log("Loading Mintlify TypeDoc plugin...");
 
   convertFlattenedTypesInFull(app);
+  convertInlineObjectParametersInFull(app);
 
   app.renderer.on(MarkdownPageEvent.END, (page) => {
     if (!page.contents) return;
@@ -82,6 +107,12 @@ export function load(app) {
     const isFunction = page.model?.kind === ReflectionKind.Function;
     const isClass = page.model?.kind === ReflectionKind.Class;
     const isInterface = page.model?.kind === ReflectionKind.Interface;
+
+    // A constant's description says what its value holds, so TypeDoc's heading-by-heading list of
+    // the value's shape goes, up to the next section at the same level.
+    if (page.model?.kind === ReflectionKind.Variable) {
+      content = content.replace(/^(#+) Type Declarations?\n[\s\S]*?(?=^\1 (?!#)|(?![\s\S]))/m, "");
+    }
 
     // 1. Remove breadcrumbs navigation
     content = content.replace(/^\[.*?\]\(.*?\)\s*\n+/m, "");

@@ -25,9 +25,20 @@ function schema(name: string, strings: string[], numbers: string[]) {
 const purchaseFields = ["bundleId", "environment", "transactionId", "originalTransactionId", "productId"];
 
 /**
- * App entity definitions for purchase grants and signed refund events. Save each definition
- * in the app's entities directory under its name before deploying the backend.
- * Only the service role can read or write these records.
+ * Definitions of the entities that `withIap()` keeps its records in. Save each one in your app's
+ * `base44/entities` folder as `<name>.jsonc` before you deploy the backend that uses `withIap()`.
+ * For more about entity files, see [Entity schemas](/developers/backend/resources/entities/entity-schemas).
+ *
+ * - **`ApplePurchaseGrant`**: One record for each credit pack, unlock, or subscription period
+ *   delivered to a user. Its fields are `bundleId`, `environment`, `appUserId`, `transactionId`,
+ *   `originalTransactionId`, `productId`, `type`, `status`, `quantity`, `credits`, `purchaseDate`,
+ *   `expiresDate`, and `signedDate`. Dates are in epoch milliseconds.
+ * - **`ApplePurchaseEvent`**: One record for each signed refund or revocation from Apple. Its
+ *   fields are `bundleId`, `environment`, `notificationUUID`, `notificationType`, `transactionId`,
+ *   `originalTransactionId`, `productId`, and `signedDate`.
+ *
+ * Every field is required, and only the service role can read or write the records. `withIap()`
+ * uses the service role internally, so the app's users never access them directly.
  */
 export const APPLE_PURCHASE_SCHEMAS = [
   schema("ApplePurchaseGrant", [...purchaseFields, "appUserId", "type", "status"],
@@ -39,6 +50,7 @@ export const APPLE_PURCHASE_SCHEMAS = [
  * Adds iOS in-app purchases to the request's payments module in backend code.
  * Configure both protected entities from `APPLE_PURCHASE_SCHEMAS` before accepting payments.
  * Keep product settings and credentials on the server.
+ * This is the usual way to add in-app purchases to a backend.
  *
  * @param base44 - The current request's Base44 client with service role access.
  * @param config - App identity, products, and an optional In-App Purchase key for live status.

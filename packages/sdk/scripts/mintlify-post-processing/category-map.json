@@ -3,15 +3,9 @@
   "interfaces": "Modules",
   "type-aliases": "Modules",
   "variables": "Modules",
-  "functions/appAccountTokenFor": "iOS in-app purchases",
-  "functions/createAppleProductCatalog": "iOS in-app purchases",
-  "functions/createApplePurchaseVerifier": "iOS in-app purchases",
-  "functions/createAppleSubscriptionService": "iOS in-app purchases",
-  "functions/withIap": "iOS in-app purchases",
-  "variables/APPLE_PURCHASE_SCHEMAS": "iOS in-app purchases",
-  "groupOrder": [
-    "Client",
-    "iOS in-app purchases",
-    "Modules"
-  ]
+  "functions/withIap": "In-app purchases",
+  "functions/createAppleProductCatalog": "In-app purchases",
+  "functions/appAccountTokenFor": "In-app purchases",
+  "functions/createApplePurchaseVerifier": "In-app purchases",
+  "functions/createAppleSubscriptionService": "In-app purchases"
 }

@@ -58,6 +58,15 @@ Rules for module descriptions:
 
 Every public method needs: description, `@param` tags, `@returns`, and at least one `@example`.
 
+Every field the reference shows needs its own description too. That covers each property of a public interface or type, and each property of an inline object type in a parameter or return value. Write a `/** ... */` comment on the property itself, not only in the parent's `@param`. Once each property has its own description, keep the parent's `@param` short, such as "The subscription to create.", so the page doesn't list the fields twice.
+
+```typescript
+createSubscriptionGroup(group: {
+  /** Internal reference name shown in App Store Connect. */
+  name: string;
+}): Promise<{ id: string }>;
+```
+
 ```typescript
 /**
  * Lists records with optional pagination and sorting.
@@ -105,7 +114,7 @@ Every public method needs: description, `@param` tags, `@returns`, and at least 
 
 ## Checklist before submitting a PR
 
-1. **JSDoc completeness:** Every public method has description, `@param`, `@returns`, and `@example`. Known error codes are in `@throws` tags, not the description.
+1. **JSDoc completeness:** Every public method has description, `@param`, `@returns`, and `@example`. Every field shown on the page, including properties of inline parameter and return types, has its own description. Known error codes are in `@throws` tags, not the description.
 2. **`@internal` on implementation:** Factory functions, config interfaces, and helpers are marked `@internal`.
 3. **Examples work:** Code examples are syntactically valid TypeScript and use the `base44.` call path.
 4. **Pipeline config:** New public types are in `types-to-expose.json`. Helper types that belong on another page are in `appended-articles.json`.

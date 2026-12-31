@@ -28,7 +28,7 @@ export type AppleSubscriptionPeriod = "ONE_WEEK" | "ONE_MONTH" | "TWO_MONTHS" | 
 export interface AppleProductCatalog {
   /**
    * Creates a one-time purchase with Family Sharing off. Apple reserves the product ID for this app.
-   * @param product - Product ID of up to 100 letters, digits, hyphens, periods, or underscores, internal reference name of up to 64 characters, and purchase type.
+   * @param product - The one-time purchase to create.
    * @returns Promise resolving to Apple's resource ID and the [StoreKit product ID](https://developer.apple.com/documentation/storekit/product/id).
    * @throws When the product is invalid, Apple rejects the request, or creation cannot be confirmed.
    * @example
@@ -37,10 +37,22 @@ export interface AppleProductCatalog {
    * const credits = await catalog.createProduct({ productId: "shop.credits.10", name: "Ten credits", type: "Consumable" });
    * ```
    */
-  createProduct(product: { productId: string; name: string; type: AppleOneTimeProductType }): Promise<{ id: string; productId: string }>;
+  createProduct(product: {
+    /** StoreKit product ID, up to 100 letters, digits, hyphens, periods, or underscores. */
+    productId: string;
+    /** Internal reference name shown in App Store Connect, up to 64 characters. */
+    name: string;
+    /** Kind of one-time purchase. */
+    type: AppleOneTimeProductType;
+  }): Promise<{
+    /** Apple's resource ID for the new product. */
+    id: string;
+    /** StoreKit product ID of the new product. */
+    productId: string;
+  }>;
   /**
    * Creates a group for plans that customers can switch between.
-   * @param group - Internal reference name for the new group.
+   * @param group - The subscription group to create.
    * @returns Promise resolving to the group ID to use when creating subscriptions.
    * @throws When the name is invalid, Apple rejects the request, or creation cannot be confirmed.
    * @example
@@ -49,10 +61,16 @@ export interface AppleProductCatalog {
    * const group = await catalog.createSubscriptionGroup({ name: "Membership" });
    * ```
    */
-  createSubscriptionGroup(group: { name: string }): Promise<{ id: string }>;
+  createSubscriptionGroup(group: {
+    /** Internal reference name shown in App Store Connect. */
+    name: string;
+  }): Promise<{
+    /** ID of the new group. Pass it as `groupId` to [`createSubscription()`](#createsubscription). */
+    id: string;
+  }>;
   /**
    * Creates an auto-renewable subscription with Family Sharing off. Checks up to 10,000 groups belonging to this app.
-   * @param subscription - StoreKit product ID, internal reference name, subscription group ID, and billing interval.
+   * @param subscription - The subscription to create.
    * @returns Promise resolving to Apple's resource ID and the StoreKit product ID.
    * @throws When the group cannot be verified, the subscription is invalid, Apple rejects the request, or creation cannot be confirmed.
    * @example
@@ -64,8 +82,20 @@ export interface AppleProductCatalog {
    * ```
    */
   createSubscription(subscription: {
-    productId: string; name: string; groupId: string; period: AppleSubscriptionPeriod;
-  }): Promise<{ id: string; productId: string }>;
+    /** StoreKit product ID, up to 100 letters, digits, hyphens, periods, or underscores. */
+    productId: string;
+    /** Internal reference name shown in App Store Connect, up to 64 characters. */
+    name: string;
+    /** ID of the subscription group, from [`createSubscriptionGroup()`](#createsubscriptiongroup). */
+    groupId: string;
+    /** Billing interval. */
+    period: AppleSubscriptionPeriod;
+  }): Promise<{
+    /** Apple's resource ID for the new subscription. */
+    id: string;
+    /** StoreKit product ID of the new subscription. */
+    productId: string;
+  }>;
 }
 
 const periods = new Set<AppleSubscriptionPeriod>([
@@ -116,6 +146,8 @@ function validateProduct(productId: string, name: string) {
 
 /**
  * Creates a server-side client to register products in [App Store Connect](https://developer.apple.com/documentation/appstoreconnectapi/post-v2-inapppurchases).
+ * Use it to create products from code, such as in a setup script, in place of creating them by
+ * hand in App Store Connect.
  * Restrict setup to the app owner. Use a server-configured app ID and owner-approved product definitions.
  * Keep the team API key on the server, and don't use it in checkout.
  * @param config - App identifier and App Store Connect team API credentials from server secrets.

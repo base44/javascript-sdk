@@ -54,6 +54,7 @@
     "interfaces/AppleSubscriptionService"
   ],
   "functions/withIap": [
+    "variables/APPLE_PURCHASE_SCHEMAS",
     "type-aliases/AppleProduct",
     "interfaces/AppleConsumableProduct",
     "interfaces/AppleNonConsumableProduct",
