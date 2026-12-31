@@ -117,6 +117,7 @@ export type {
   AgentNameRegistry,
   AgentAppMessageDelivery,
   AgentAppMessageParams,
+  AgentAppMessageRecipient,
   AgentAppMessageResult,
   AgentConversation,
   AgentMessage,

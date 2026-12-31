@@ -91,6 +91,22 @@ describe("Agents Module", () => {
       ).toEqual(result);
     });
 
+    test("naming the agent and the user instead of a conversation reaches that user", async () => {
+      const inNewChat = { ...result, conversation_id: "conv-9" };
+      const path = "/api/v1/agents/my%20agent/users/user%2F1";
+      scope
+        .post(`${path}/agent-messages`, { content: "Shipped." })
+        .matchHeader("Idempotency-Key", "order-1")
+        .reply(201, inNewChat);
+      scope.post(`${path}/system-messages`, { content: "Tell them." }).reply(200, inNewChat);
+      const to = { agentName: "my agent", userId: "user/1" };
+
+      expect(
+        await base44.agents.sendAgentMessage(to, { content: "Shipped.", idempotencyKey: "order-1" })
+      ).toEqual(inNewChat);
+      expect(await base44.agents.sendSystemMessage(to, { content: "Tell them." })).toEqual(inNewChat);
+    });
+
     test("without a key no idempotency header is sent", async () => {
       scope
         .post(`/api/apps/${appId}/agents/conversations/conv-1/system-messages`, { content: "Tell them." })
