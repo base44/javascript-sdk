@@ -31,15 +31,22 @@ jobs:
       issues: write
 
     steps:
-      - name: Checkout
+      - name: Checkout for the Wix gateway proxy
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          sparse-checkout: .github
+          persist-credentials: false
+
+      - name: Wix gateway proxy (mandatory)
+        uses: ./.github/actions/wix-gateway-proxy
+
+      - name: Checkout the SDK
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: main
           path: sdk
           persist-credentials: false
-
-      - name: Wix gateway proxy (mandatory)
-        uses: ./sdk/.github/actions/wix-gateway-proxy
 
       - name: mintlify-docs read token
         id: docs-token
