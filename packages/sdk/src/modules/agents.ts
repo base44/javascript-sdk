@@ -146,9 +146,10 @@ export function createAgentsModule({
     to: string | AgentAppMessageRecipient,
     { content, idempotencyKey }: AgentAppMessageParams
   ) => {
+    const channel = typeof to === "string" ? undefined : to.channel;
     return axios.post<any, AgentAppMessageResult>(
       appMessagesURL(to, kind),
-      { content },
+      channel ? { content, channel } : { content },
       idempotencyKey
         ? { headers: { "Idempotency-Key": idempotencyKey } }
         : undefined

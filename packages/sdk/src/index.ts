@@ -115,6 +115,7 @@ export type {
   AgentsModule,
   AgentName,
   AgentNameRegistry,
+  AgentAppMessageChannel,
   AgentAppMessageDelivery,
   AgentAppMessageParams,
   AgentAppMessageRecipient,

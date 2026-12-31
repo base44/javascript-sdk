@@ -173,6 +173,14 @@ export interface AgentAppMessageParams {
 }
 
 /**
+ * A place where a message that the app sent as the agent can go: the app's own chat, or the user's linked WhatsApp or Telegram chat.
+ *
+ * @internal
+ * @alpha Developer preview.
+ */
+export type AgentAppMessageChannel = "app_chat" | "whatsapp" | "telegram";
+
+/**
  * The user that {@linkcode AgentsModule.sendAgentMessage | sendAgentMessage()} and {@linkcode AgentsModule.sendSystemMessage | sendSystemMessage()} reach, and the agent that messages them.
  *
  * @internal
@@ -183,6 +191,8 @@ export interface AgentAppMessageRecipient {
   agentName: AgentName;
   /** ID of the app user, such as the `created_by_id` of a record they created or the `user_id` that a sign-up workflow gets. */
   userId: string;
+  /** The only place to send the message. If the user didn't link that channel or turned its messages off, or the send fails, the message goes to the app's chat instead. Defaults to the app's chat and the messaging channel the user linked to the agent. If they linked more than one, it's the one they use most. */
+  channel?: AgentAppMessageChannel;
 }
 
 /**
@@ -192,10 +202,10 @@ export interface AgentAppMessageRecipient {
  * @alpha Developer preview.
  */
 export interface AgentAppMessageDelivery {
-  /** Where the message went. The value is `'app_chat'`, the conversation in the app. */
-  channel: "app_chat";
-  /** The value is `'delivered'` when the message is in the conversation. Pushing it to a chat that's open is best effort, so a user whose chat missed the push sees the message the next time the conversation loads. */
-  status: "delivered";
+  /** Where the message went. The value is `'app_chat'` for a conversation in the app, or `'whatsapp'` or `'telegram'` for the user's linked chat there. */
+  channel: AgentAppMessageChannel;
+  /** The value is `'delivered'` when the message is in the conversation in the app, and `'sent'` when WhatsApp or Telegram accepted it. WhatsApp can hold a message until the user writes back if they haven't written for 24 hours, or fail to deliver it later. A message that fails later goes to the app's chat if it isn't there already. */
+  status: "delivered" | "sent";
 }
 
 /**
@@ -214,9 +224,9 @@ export interface AgentAppMessageResult {
     /** ISO 8601 timestamp of when the message was written. */
     created_date: string;
   };
-  /** ID of the conversation the message is in. Returned when you pass a user instead of a conversation ID. */
+  /** ID of the conversation the message is in. It's the one in the app, or the channel's own conversation when the message went only there. Returned when you pass a user instead of a conversation ID. */
   conversation_id?: string;
-  /** Where the message was delivered. */
+  /** Every place the message went. A messaging channel is listed only if it took the message. */
   deliveries: AgentAppMessageDelivery[];
 }
 
@@ -549,7 +559,9 @@ export interface AgentsModule {
    *
    * Writes the text as the agent's next message in the conversation, exactly as given. No AI model runs and no credits are spent. The agent treats the message as its own in later turns. Use it to tell users something at a moment your backend code chooses, such as when an order ships or a sale starts.
    *
-   * Pass the agent and the user to write in the conversation they used most recently with that agent in the app. A user who has none gets a new one. To write in a specific conversation instead, pass its ID. It must be a user's own conversation with one of the app's agents. The message is delivered to the conversation in the app. It isn't sent to WhatsApp or Telegram.
+   * Pass the agent and the user to write in the conversation they used most recently with that agent in the app. A user who has none gets a new one. To write in a specific conversation instead, pass its ID. It must be a user's own conversation with one of the app's agents.
+   *
+   * The message also goes to the WhatsApp or Telegram chat the user linked to the agent. If they linked both, it goes to the one they use most. Set `channel` to send it to one place only. When you pass a conversation ID, the message goes to a messaging channel only if that conversation is linked to it.
    *
    * Requires service role authentication, so call it from a backend function. A backend function that a workflow runs can call it too.
    *
@@ -584,6 +596,17 @@ export interface AgentsModule {
    *
    * @example
    * ```typescript
+   * // Send only to the user's WhatsApp chat
+   * const { deliveries } = await base44.asServiceRole.agents.sendAgentMessage(
+   *   { agentName: 'support-agent', userId: order.created_by_id, channel: 'whatsapp' },
+   *   { content: 'Your courier arrives in 10 minutes.' }
+   * );
+   * // The app's chat takes the message if WhatsApp can't
+   * console.log(deliveries[0].channel);
+   * ```
+   *
+   * @example
+   * ```typescript
    * // Write in a specific conversation
    * await base44.asServiceRole.agents.sendAgentMessage(conversationId, {
    *   content: 'A teammate is looking into this and will reply here.'
@@ -598,7 +621,9 @@ export interface AgentsModule {
   /**
    * Gives the agent an instruction and sends its reply to the user.
    *
-   * Runs one turn of the agent in the user's conversation, with your instruction as its input. Pass the agent and the user to run it in the conversation they used most recently with that agent in the app. A user who has none gets a new one. To run it in a specific conversation instead, pass its ID. The agent's reply becomes the next message in the conversation. The user never sees the instruction. Use it when the message should be personal, because the agent can read the conversation and the app's data that the user is allowed to see.
+   * Runs one turn of the agent in the user's conversation, with your instruction as its input. Pass the agent and the user to run it in the WhatsApp or Telegram chat they linked to the agent. A user who linked neither gets it in the conversation they used most recently with that agent in the app, or in a new one. To run it in a specific conversation instead, pass its ID. The user never sees the instruction. Use it when the message should be personal, because the agent can read the conversation and the app's data that the user is allowed to see.
+   *
+   * The agent's reply goes to the app's chat and to the linked messaging channel. Set `channel` to send it to one place only.
    *
    * The turn spends the workspace's credits like any turn of the agent. Because the user isn't in the chat, the agent only reads during this turn. It doesn't change data or run the app's backend functions. Calling the method again runs a new turn, unless you pass the same `idempotencyKey`.
    *

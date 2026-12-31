@@ -28,7 +28,8 @@
     "interfaces/AgentUserBudget",
     "interfaces/AgentCreditLimit",
     "interfaces/AgentCreditLimitCycle",
-    "interfaces/AgentCreditLimitParams"
+    "interfaces/AgentCreditLimitParams",
+    "type-aliases/AgentAppMessageChannel"
   ],
   "type-aliases/integrations": [
     "interfaces/CoreIntegrations",
