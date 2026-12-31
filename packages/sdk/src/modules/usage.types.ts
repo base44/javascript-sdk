@@ -1,11 +1,23 @@
 /**
  * What to group usage by in {@linkcode UsageModule.query | query()}.
  *
- * - `'user'`: One item per app user, plus one each for visitors and background work.
+ * - `'user'`: One item per app user, plus one per {@linkcode UsageReason | reason} for usage that names no user.
  * - `'tool'`: One item per tool, such as `'invoke_llm'`.
  * - `'day'`: One item per UTC day.
  */
 export type UsageGroupBy = "user" | "tool" | "day";
+
+/**
+ * Why usage names no app user.
+ *
+ * - `'schedule'`: A workflow ran on its schedule.
+ * - `'external_event'`: An outside service started it, such as a webhook, a connector event, or a payment.
+ * - `'signed_out'`: The app was called without a sign-in, by a visitor or by an outside service.
+ * - `'builder'`: A builder was testing the app.
+ * - `'expired'`: A user started it, but too long before the usage to still name them.
+ * - `'unknown'`: The starter couldn't be told.
+ */
+export type UsageReason = "schedule" | "external_event" | "signed_out" | "builder" | "expired" | "unknown";
 
 /**
  * Parameters for {@linkcode UsageModule.query | query()}.
@@ -17,6 +29,8 @@ export interface UsageQueryParams {
   until?: Date | string;
   /** Only this app user's usage. */
   user_id?: string;
+  /** Only usage that names no app user, for this reason. Can't be combined with `user_id`. */
+  reason?: UsageReason;
   /** Only this tool's usage, such as `'invoke_llm'`. */
   tool?: string;
   /** Group items by up to two of `'user'`, `'tool'`, and `'day'`. Without it, the result has the total only. */
@@ -41,15 +55,10 @@ export interface UsageAmount {
  * One group of a {@linkcode UsageResult}. It carries the keys it's grouped by.
  */
 export interface UsageItem extends UsageAmount {
-  /** The app user's ID, or `null` with a `reason` when no app user caused the usage. Set when grouped by `'user'`. */
+  /** The app user's ID, or `null` with a `reason` when the usage names no app user. Set when grouped by `'user'`. */
   user_id?: string | null;
-  /**
-   * Why `user_id` is `null`.
-   *
-   * - `'visitor'`: Someone used the app without signing in.
-   * - `'background'`: Work no app user started, such as service role calls, workflows, and automations.
-   */
-  reason?: "visitor" | "background" | null;
+  /** Why `user_id` is `null`, or `null` when there's a user. */
+  reason?: UsageReason | null;
   /** The tool, such as `'invoke_llm'`, `'generate_image'`, `'email_sent'`, or `'file_upload'`. Set when grouped by `'tool'`. */
   tool?: string | null;
   /** The UTC day, as `YYYY-MM-DD`. Set when grouped by `'day'`. */
@@ -67,8 +76,8 @@ export interface UsageResult {
   /** The unit of every `credits` value, which is the unit the app's workspace is billed in. */
   unit: "integration_credits" | "unified_credits";
   /**
-   * The first UTC day (`YYYY-MM-DD`) whose figures are complete, when the range starts earlier. Days before it are
-   * missing some per-user spend and read low. `null` when the whole range is complete.
+   * The first UTC day (`YYYY-MM-DD`) whose figures are complete, when the range starts earlier. On days before it,
+   * usage can be missing or can name the wrong user, so don't bill or limit a user by them. `null` when the whole range is complete.
    */
   complete_since: string | null;
   /** Everything the app used in the range, with the filters applied. */
@@ -98,6 +107,7 @@ export interface UsageModule {
    * @returns Promise resolving to the usage in the range. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws).
    * @throws `invalid_time_range`: The `since` time isn't before `until`.
    * @throws `invalid_group_by`: More than two groups, or a repeated or unknown one.
+   * @throws `invalid_filter`: Both `user_id` and `reason` were passed.
    * @throws `invalid_limit`: The `limit` is out of range.
    * @throws `invalid_cursor`: The cursor is invalid, expired, or from another query.
    * @throws `server_credentials_required`: The client isn't in service role authentication mode.

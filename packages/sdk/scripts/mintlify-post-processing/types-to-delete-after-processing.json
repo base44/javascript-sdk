@@ -31,5 +31,6 @@
   "UsageGroupBy",
   "UsageItem",
   "UsageQueryParams",
+  "UsageReason",
   "UsageResult"
 ]

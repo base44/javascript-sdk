@@ -17,6 +17,7 @@ export function createUsageModule(axios: AxiosInstance): UsageModule {
       const query = new URLSearchParams({ since: toIso(params.since) });
       if (params.until !== undefined) query.set("until", toIso(params.until));
       if (params.user_id !== undefined) query.set("user_id", params.user_id);
+      if (params.reason !== undefined) query.set("reason", params.reason);
       if (params.tool !== undefined) query.set("tool", params.tool);
       for (const group of params.group_by ?? []) query.append("group_by", group);
       if (params.limit !== undefined) query.set("limit", String(params.limit));
