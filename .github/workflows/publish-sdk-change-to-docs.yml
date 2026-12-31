@@ -2,8 +2,9 @@ name: Publish SDK Change to Docs
 
 # Opens a mintlify-docs PR with the docs impact of one SDK commit: regenerates the
 # reference before and after it, and applies only that diff to the published pages
-# (English and locale mirrors). Runs when a drift PR (bot/drift/*, opened by the
-# base44-github-actions app) merges; can be dispatched for any commit.
+# (English and locale mirrors). Runs when a PR from SDK drift (bot/drift/*) or the docs
+# radar (bot/docs-radar/*) merges, both opened by the base44-github-actions app. Can be
+# dispatched for any commit.
 #
 # The docs PR is marked as waiting for the SDK release that contains the commit and
 # opened as a draft; mintlify-docs' release gate keeps it a draft until then.
@@ -55,7 +56,7 @@ jobs:
         uses: ./.github/actions/wix-gateway-proxy
 
       # Branch names aren't proof of anything, so the PR's author must be the bot too.
-      - name: Was this a drift PR?
+      - name: Was this a drift or docs radar PR?
         id: pr
         env:
           GH_TOKEN: ${{ github.token }}
@@ -67,9 +68,9 @@ jobs:
             exit 0
           fi
           pr=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
-            --jq "[.[] | select(.merged_at != null and (.head.ref | startswith(\"bot/drift/\")) and .user.login == \"${SDK_BOT}\")][0] // empty")
+            --jq "[.[] | select(.merged_at != null and (.head.ref | startswith(\"bot/drift/\") or startswith(\"bot/docs-radar/\")) and .user.login == \"${SDK_BOT}\")][0] // empty")
           if [ -z "$pr" ]; then
-            echo "Not a merged drift PR; nothing to publish."
+            echo "Not a merged drift or docs radar PR; nothing to publish."
             echo "publish=false" >> "$GITHUB_OUTPUT"
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"
