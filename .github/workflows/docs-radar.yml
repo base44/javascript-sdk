@@ -1,0 +1,127 @@
+name: Docs radar
+
+# Opens pull requests with JSDoc changes that the docs radar in mintlify-docs prepared. It
+# checked them for anything that isn't public before saving them, and radar_publish.py makes
+# sure again that only JSDoc and lists of string values change. When one merges,
+# publish-sdk-change-to-docs.yml opens the docs PR.
+#
+# The docs bot's key reads mintlify-docs, so it lives in the `drift` environment, which only
+# main can use. These logs are public: the script prints PR numbers and kinds of errors only.
+
+on:
+  schedule:
+    # After the radar's run is over, so it can still take back what it prepared until then.
+    - cron: "17 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-radar
+  cancel-in-progress: false
+
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    environment: drift
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          path: sdk
+          persist-credentials: false
+
+      - name: Wix gateway proxy (mandatory)
+        uses: ./sdk/.github/actions/wix-gateway-proxy
+
+      - name: mintlify-docs read token
+        id: docs-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.DOCS_BOT_APP_ID }}
+          private-key: ${{ secrets.DOCS_BOT_PRIVATE_KEY }}
+          owner: base44-dev
+          repositories: mintlify-docs
+          permission-contents: read
+
+      - name: Look for prepared changes
+        id: prepared
+        env:
+          GH_TOKEN: ${{ steps.docs-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          # No branch or no folder means there's nothing yet. Any other error fails the run.
+          if ! found=$(gh api "repos/base44-dev/mintlify-docs/contents/sdk?ref=bot/docs-radar-state" --jq length 2> "$RUNNER_TEMP/error"); then
+            grep -q "HTTP 404" "$RUNNER_TEMP/error" || { echo "::error::The prepared changes couldn't be read"; exit 1; }
+            found=0
+          fi
+          echo "any=$([ "$found" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout the radar's scripts
+        if: steps.prepared.outputs.any == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: base44-dev/mintlify-docs
+          ref: main
+          path: docs
+          sparse-checkout: .github/scripts
+          token: ${{ steps.docs-token.outputs.token }}
+          persist-credentials: false
+
+      - name: Checkout the prepared changes
+        if: steps.prepared.outputs.any == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: base44-dev/mintlify-docs
+          ref: bot/docs-radar-state
+          path: state
+          sparse-checkout: sdk
+          token: ${{ steps.docs-token.outputs.token }}
+          persist-credentials: false
+
+      - name: Set up Python
+        if: steps.prepared.outputs.any == 'true'
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+
+      - name: javascript-sdk write token
+        id: sdk-token
+        if: steps.prepared.outputs.any == 'true'
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.BASE44_GITHUB_ACTIONS_APP_ID }}
+          private-key: ${{ secrets.BASE44_GITHUB_ACTIONS_APP_PRIVATE_KEY }}
+          owner: base44
+          repositories: javascript-sdk
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Open the pull requests
+        if: steps.prepared.outputs.any == 'true'
+        env:
+          GH_TOKEN: ${{ steps.sdk-token.outputs.token }}
+        run: python3 docs/.github/scripts/radar_publish.py --sdk sdk --state state
+
+      - name: Open or comment on the failure issue
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Opening the docs radar's pull requests failed"
+          gh label create drift --color 0E8A16 --description "Opened by the docs drift workflows" --force
+          issue=$(gh issue list --state open --label drift --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+          if [ -z "$issue" ]; then
+            gh issue create --title "$title" --label drift --body "Failed: $RUN_URL
+
+          Close this issue once it's fixed; the next failure opens a new one."
+          fi
