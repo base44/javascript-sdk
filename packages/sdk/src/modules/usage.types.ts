@@ -53,15 +53,14 @@ export interface UsageItem extends UsageAmount {
  * The result of {@linkcode UsageModule.query | query()}.
  */
 export interface UsageResult {
-  /** Start of the range, inclusive, as an ISO 8601 timestamp. */
+  /** Start of the range, inclusive, as an ISO 8601 timestamp. It's later than the `since` you passed when usage data starts later. */
   since: string;
   /** End of the range, exclusive, as an ISO 8601 timestamp. */
   until: string;
   /** The unit of every `credits` value, which is the unit the app's workspace is billed in. */
   unit: "integration_credits" | "unified_credits";
   /**
-   * The first UTC day (`YYYY-MM-DD`) whose figures are complete, when the range starts earlier. On days before it,
-   * usage can be missing or can name the wrong user, so don't bill or limit a user by them. `null` when the whole range is complete.
+   * The UTC day (`YYYY-MM-DD`) usage data starts, when you asked for a range that starts earlier. The result holds nothing from before that day. `null` when the whole range you asked for is covered.
    */
   complete_since: string | null;
   /** Everything the app used in the range, with the filters applied. */
@@ -85,11 +84,14 @@ export interface UsageModule {
   /**
    * Reads the app's usage between two times.
    *
+   * Usage data starts on the same UTC day for every app. If `since` is earlier, the result starts on that day, and `complete_since` names it. Check it before you bill or limit a user by a whole period.
+   *
    * The range is exact to the second. Items add up to the total. With `group_by`, results come in pages of up to `limit` items, so pass `next_cursor` back as `cursor` until it's `null`. Usage is kept for 13 months.
    *
    * @param params - The range, filters, and grouping.
    * @returns Promise resolving to the usage in the range. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws).
    * @throws `invalid_time_range`: The `since` time isn't before `until`.
+   * @throws `before_usage_start`: The range ends before usage data starts. The error message names the day.
    * @throws `invalid_group_by`: More than two groups, or a repeated or unknown one.
    * @throws `invalid_limit`: The `limit` is out of range.
    * @throws `invalid_cursor`: The cursor is invalid, expired, or from another query.
