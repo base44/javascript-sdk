@@ -40,7 +40,6 @@
       "UsageResult",
       "UsageItem",
       "UsageAmount",
-      "UsageReason",
       "UsageGroupBy"
     ],
     {

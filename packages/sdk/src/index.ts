@@ -219,7 +219,6 @@ export type {
   UsageItem,
   UsageModule,
   UsageQueryParams,
-  UsageReason,
   UsageResult,
 } from "./modules/usage.types.js";
 

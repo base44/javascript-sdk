@@ -52,7 +52,6 @@
     "interfaces/UsageResult",
     "interfaces/UsageItem",
     "interfaces/UsageAmount",
-    "type-aliases/UsageReason",
     "type-aliases/UsageGroupBy"
   ]
 }
