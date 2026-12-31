@@ -98,7 +98,7 @@ describe("Agents Module", () => {
         credits_used_this_month: 40,
         month: "2027-01",
       };
-      const path = `/api/apps/${appId}/agents/my%20agent/users/user%2F1/budget`;
+      const path = "/api/v1/agents/my%20agent/users/user%2F1/budget";
       scope.get(path).reply(200, budget);
       scope.put(path, { monthly_credit_limit: 500 }).reply(200, { ...budget, monthly_credit_limit: 500 });
       scope.put(path, { monthly_credit_limit: null }).reply(200, budget);
