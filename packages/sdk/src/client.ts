@@ -152,14 +152,16 @@ function buildClient(
       ? getBuildCommitHeaders()
       : {};
 
+  const experimentHeaders: Record<string, string> = experimentsContext ? {
+    "Base44-Visitor-Id": experimentsContext.identity.visitorId,
+    "Base44-Experiment-Preview": JSON.stringify(experimentsContext.preview ?? {}),
+  } : {};
+
   const headers = {
     ...(callerBuildCommit ? {} : buildCommitHeaders),
     ...requestHeaders,
     "X-App-Id": String(appId),
-    ...(experimentsContext ? {
-      "Base44-Visitor-Id": experimentsContext.identity.visitorId,
-      "Base44-Experiment-Preview": JSON.stringify(experimentsContext.preview ?? {}),
-    } : {}),
+    ...experimentHeaders,
   };
 
   // Base44-State is the platform's signed proof that the caller passed the
@@ -335,6 +337,7 @@ function buildClient(
       getAuthHeaders: () => {
         const headers: Record<string, string> = {
           ...buildCommitHeaders,
+          ...experimentHeaders,
           ...clientIdentityHeaders,
         };
         // Get current token from storage or initial config
@@ -401,7 +404,7 @@ function buildClient(
     connectors: createConnectorsModule(serviceRoleAxiosClient, appId),
     functions: createFunctionsModule(serviceRoleFunctionsAxiosClient, appId, {
       getAuthHeaders: () => {
-        const headers: Record<string, string> = { ...clientIdentityHeaders };
+        const headers: Record<string, string> = { ...experimentHeaders, ...clientIdentityHeaders };
         // Use service token for authorization
         if (serviceToken) {
           headers["Authorization"] = `Bearer ${serviceToken}`;

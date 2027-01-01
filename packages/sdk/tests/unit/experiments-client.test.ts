@@ -200,6 +200,11 @@ describe("client experiments integration", () => {
     const headers = new Headers(transport.mock.calls[0][1]?.headers);
     expect(headers.get("Base44-Visitor-Id")).toBe("visitor");
     expect(headers.get("Base44-Experiment-Preview")).toBe('{"checkout":false}');
+    vi.stubGlobal("fetch", transport);
+    await client.functions.fetch("/stream");
+    const functionHeaders = new Headers(transport.mock.calls[1][1]?.headers);
+    expect(functionHeaders.get("Base44-Visitor-Id")).toBe("visitor");
+    expect(functionHeaders.get("Base44-Experiment-Preview")).toBe('{"checkout":false}');
     client.cleanup();
   });
 
