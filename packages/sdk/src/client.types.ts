@@ -102,6 +102,8 @@ export interface CreateClientConfig {
    * Platform-validated context for local flag evaluation. Request-scoped on servers.
    * Automatically read from the platform bootstrap in browsers and trusted headers
    * by {@linkcode createClientFromRequest | createClientFromRequest()}. Not an authorization credential.
+   *
+   * @internal
    */
   experiments?: ExperimentsContext;
   /**
