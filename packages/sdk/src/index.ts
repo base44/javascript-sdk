@@ -120,6 +120,8 @@ export type {
   AgentAppMessageParams,
   AgentAppMessageRecipient,
   AgentAppMessageResult,
+  WhatsAppTemplateParams,
+  WhatsAppTemplateReceipt,
   AgentConversation,
   AgentMessage,
   AgentMessageReasoning,

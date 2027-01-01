@@ -5,6 +5,8 @@ import {
   AgentAppMessageParams,
   AgentAppMessageRecipient,
   AgentAppMessageResult,
+  WhatsAppTemplateParams,
+  WhatsAppTemplateReceipt,
   AgentConversation,
   AgentMessage,
   AgentsModule,
@@ -151,6 +153,20 @@ export function createAgentsModule({
     );
   };
 
+  const sendWhatsAppTemplate = (
+    conversationId: string,
+    { name, language, category, optedIn, parameters = [], idempotencyKey }: WhatsAppTemplateParams
+  ) => {
+    if (optedIn !== true || !idempotencyKey?.trim() || !conversationId?.trim()) {
+      throw new Error("WhatsApp requires consent, a conversation ID and an idempotency key.");
+    }
+    return axios.post<any, WhatsAppTemplateReceipt>(
+      `${baseURL}/conversations/${pathSegment(conversationId)}/whatsapp-template-messages`,
+      { name, language, category, opted_in: optedIn, parameters },
+      { headers: { "Idempotency-Key": idempotencyKey } }
+    );
+  };
+
   const sendAgentMessage = sendAppMessage("agent-messages");
   const sendSystemMessage = sendAppMessage("system-messages");
 
@@ -164,6 +180,7 @@ export function createAgentsModule({
     getWhatsAppConnectURL,
     getTelegramConnectURL,
     sendAgentMessage,
+    sendWhatsAppTemplate,
     sendSystemMessage,
   };
 }

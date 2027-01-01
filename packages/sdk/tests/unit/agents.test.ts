@@ -69,6 +69,30 @@ describe("Agents Module", () => {
       deliveries: [{ channel: "app_chat", status: "delivered" }],
     };
 
+    test("sends a specific approved template with only the allowed fields", async () => {
+      const client = createClient({ serverUrl, appId, serviceToken: "secret" });
+      const template = { name: "result_v1", language: "en", category: "utility" as const };
+      const receipt = { status: "accepted", message_id: "wamid.example" };
+      scope
+        .post(`/api/apps/${appId}/agents/conversations/conv-1/whatsapp-template-messages`,
+          { ...template, opted_in: true, parameters: ["fractions"] })
+        .matchHeader("Authorization", "Bearer secret")
+        .matchHeader("Idempotency-Key", "order-1")
+        .reply(202, receipt);
+      const params = { ...template, parameters: ["fractions"], optedIn: true as const,
+        idempotencyKey: "order-1", to: "ignored" };
+      expect(await client.asServiceRole.agents.sendWhatsAppTemplate("conv-1", params)).toEqual(receipt);
+    });
+
+    test("rejects invalid WhatsApp requests before sending", () => {
+      const send = base44.agents.sendWhatsAppTemplate;
+      const params = { name: "result_v1", language: "en", category: "utility" as const,
+        optedIn: true as const, idempotencyKey: "test" };
+      expect(() => send("..", params)).toThrow();
+      expect(() => send("conv", { ...params, idempotencyKey: "" })).toThrow();
+      expect(() => send("conv", { ...params, optedIn: false as any })).toThrow();
+    });
+
     test("sendAgentMessage posts only the content, with the idempotency key as a header", async () => {
       scope
         .post(`/api/apps/${appId}/agents/conversations/conv%2F1/agent-messages`, { content: "Shipped." })
