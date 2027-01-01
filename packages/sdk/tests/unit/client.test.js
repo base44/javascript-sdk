@@ -234,7 +234,7 @@ describe('createClientFromRequest', () => {
     };
 
     expect(() => createClientFromRequest(mockRequest)).toThrow(
-      'Base44-App-Id header is required, but is was not found on the request'
+      'Base44-App-Id header is required, but it was not found on the request'
     );
   });
 
