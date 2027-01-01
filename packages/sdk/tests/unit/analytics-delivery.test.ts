@@ -121,7 +121,7 @@ describe("analytics delivery", () => {
     expect(addListener).not.toHaveBeenCalled();
   });
 
-  test("experiment goals keep the identity they were tracked with across a login and logout", async () => {
+  test("experiment goals keep the identity and credentials they were tracked with across a login and logout", async () => {
     const user = makeClient({ experiments: experiments() });
     user.analytics.track({ eventName: "anonymous" });
     user.setToken("token-a");
@@ -134,6 +134,7 @@ describe("analytics delivery", () => {
       expect.objectContaining({ event_name: "authenticated", user_id: "user-a", session_id: "visitor" }),
       expect.objectContaining({ event_name: "logged_out", user_id: null, session_id: "visitor" }),
     ]);
+    expect(batches().map((request) => request.headers.get("Authorization"))).toEqual([null, "Bearer token-a", null]);
     expect(adapter.mock.calls.filter(([request]) => request.url.endsWith("/entities/User/me"))).toHaveLength(1);
   });
 
@@ -223,6 +224,21 @@ describe("analytics delivery", () => {
     await delivery;
     expect(events().map((event) => event.event_name).sort()).toEqual(["__experiment_exposure__", "purchase", "upsell"]);
     expect(events().every((event) => event.session_id === "visitor")).toBe(true);
+  });
+
+  test("an exposure dropped by a full queue is recorded by a later read", async () => {
+    config.maxQueueSize = 1;
+    const two = experiments();
+    two.config.experiments.push({ ...two.config.experiments[0], id: "exp-2", flag_key: "pricing" });
+    const user = makeClient({ experiments: two });
+    for (let round = 0; round < 2; round++) {
+      user.experiments.isEnabled("checkout");
+      user.experiments.isEnabled("pricing");
+      const delivery = user.experiments.flush();
+      await vi.advanceTimersByTimeAsync(1);
+      await delivery;
+    }
+    expect(events().map((event) => event.properties.experiment_id)).toEqual(["exp", "exp-2"]);
   });
 
   test("exposures follow the visitor's analytics consent", async () => {

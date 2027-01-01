@@ -24,9 +24,8 @@ export function createExposureTracker({
       const { experiment_id, run_version, variant_key } = assignment;
       const key = JSON.stringify([experiment_id, run_version, variant_key, identity.userId, identity.visitorId]);
       if (tracked.has(key)) return;
-      tracked.add(key);
       const authorization = identity.userId ? axiosClient.defaults.headers.common.Authorization : null;
-      queue.enqueue({
+      const queued = queue.enqueue({
         event_id: uuid(),
         event_name: "__experiment_exposure__",
         timestamp: new Date().toISOString(),
@@ -34,6 +33,7 @@ export function createExposureTracker({
         page_url: pageUrl ?? (typeof window === "undefined" ? "/" : window.location.pathname),
         properties: { experiment_id, run_version, variant_key, source },
       }, typeof authorization === "string" ? authorization : null, identity.userId);
+      if (queued) tracked.add(key);
     },
     flush: queue.flush,
   };

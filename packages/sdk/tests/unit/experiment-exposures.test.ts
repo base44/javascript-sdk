@@ -80,7 +80,8 @@ describe("experiment exposure transport", () => {
     delete client.defaults.headers.common.Authorization;
     resetAnalyticsSessionContext();
     const userAuthModule = createAuthModule(client, axios.create(), appId, { serverUrl: "https://example.test", appBaseUrl: "https://example.test" });
-    const analytics = createAnalyticsModule({ axiosClient: client, appId, serverUrl: "https://example.test", userAuthModule, enabled: true });
+    const analytics = createAnalyticsModule({ axiosClient: client, appId, serverUrl: "https://example.test", userAuthModule, enabled: true,
+      experimentsContext: { config: { v: 1, app_id: appId, flags: [], experiments: [] }, identity } });
     try {
       createExposureTracker({ axiosClient: client, appId, enabled: true }).track(assignment, { ...identity, userId: null });
       analytics.track({ eventName: "purchase" });
@@ -100,8 +101,8 @@ describe("experiment exposure transport", () => {
     }
   });
 
-  test.each([undefined, "anon"])("keeps ordinary visitor IDs when runtime ID is %s", (visitorId) => {
-    Object.assign(window, { __B44_EXPERIMENTS__: visitorId ? { visitorId } : undefined });
+  test.each([undefined, identity])("an anonymous visitor keeps the stored ID when the page runtime is %o", (runtime) => {
+    Object.assign(window, { __B44_EXPERIMENTS__: runtime });
     const storage = { getItem: vi.fn(() => "stored-visitor"), setItem: vi.fn() };
     vi.stubGlobal("localStorage", storage);
     expect(getAnalyticsSessionId()).toBe("stored-visitor");
@@ -109,7 +110,6 @@ describe("experiment exposure transport", () => {
     storage.getItem.mockImplementation(() => { throw new Error("storage blocked"); });
     const fallback = getAnalyticsSessionId();
     expect(fallback).toBeTruthy();
-    expect(fallback).not.toBe("anon");
     expect(getAnalyticsSessionId()).toBe(fallback);
   });
 

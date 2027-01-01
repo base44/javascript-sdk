@@ -104,11 +104,12 @@ function createAnalyticsQueue(axiosClient: AxiosInstance, appId: string, config:
   }
 
   return {
-    enqueue(event: Event | Promise<Event>, authorization: string | null, userId: string | null | Promise<string | null>) {
-      if (entries.length >= (config.maxQueueSize ?? 1000)) return;
+    enqueue(event: Event | Promise<Event>, authorization: string | null, userId: string | null | Promise<string | null>): boolean {
+      if (entries.length >= (config.maxQueueSize ?? 1000)) return false;
       entries.push({ event: Promise.resolve(event).catch(() => undefined), authorization,
         userId: Promise.resolve(userId).catch(() => null) });
       schedule();
+      return true;
     },
     async flush() {
       clearTimeout(timer);

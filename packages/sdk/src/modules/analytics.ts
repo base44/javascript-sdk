@@ -87,7 +87,10 @@ const defaultConfiguration: AnalyticsModuleOptions = {
 //// shared queue for analytics events     ////
 ///////////////////////////////////////////////
 
-type QueuedEvent = TrackEventData & { session?: Promise<SessionContext> };
+type QueuedEvent = TrackEventData & {
+  session?: Promise<SessionContext>;
+  authorization?: string | null;
+};
 
 type DeliveryState = {
   requestsQueue: QueuedEvent[];
@@ -258,11 +261,17 @@ export const createAnalyticsModule = ({
   let clearHeartBeatProcessor: (() => void) | undefined = undefined;
   const trackBatchUrl = `${serverUrl}/api/apps/${appId}/analytics/track/batch`;
 
-  const batchRequestFallback = async (events: AnalyticsApiRequestData[]) => {
+  const batchRequestFallback = async (
+    events: AnalyticsApiRequestData[],
+    authorization?: string | null
+  ) => {
     await axiosClient.request({
       method: "POST",
       url: `/apps/${appId}/analytics/track/batch`,
       data: { events },
+      ...(authorization !== undefined && {
+        headers: { Authorization: authorization },
+      }),
     } as AnalyticsApiBatchRequest);
   };
 
@@ -298,7 +307,19 @@ export const createAnalyticsModule = ({
 
     try {
       if (!options.isBeacon || !beaconRequest(events)) {
-        await batchRequestFallback(events);
+        const credentials = new Set(
+          eventsData.map(({ authorization }) => authorization)
+        );
+        await Promise.allSettled(
+          [...credentials].map((authorization) =>
+            batchRequestFallback(
+              events.filter(
+                (_, index) => eventsData[index].authorization === authorization
+              ),
+              authorization
+            )
+          )
+        );
       }
     } catch {
       // do nothing
@@ -359,14 +380,16 @@ export const createAnalyticsModule = ({
       );
       event.properties = withExperimentPreview(params.properties, preview);
       event.session = session;
+      const authorization = userAuthModule.hasToken()
+        ? axiosClient.defaults.headers.common.Authorization
+        : null;
+      event.authorization =
+        typeof authorization === "string" ? authorization : null;
 
       if (typeof window === "undefined") {
-        const authorization = userAuthModule.hasToken()
-          ? axiosClient.defaults.headers.common.Authorization
-          : null;
         queue.enqueue(
           toApiRequestDataWithSession(event),
-          typeof authorization === "string" ? authorization : null,
+          event.authorization,
           session.then(({ user_id }) => user_id ?? null)
         );
         return;
@@ -706,12 +729,16 @@ export function getAnalyticsConfigFromUrlParams():
 // When the id can't be persisted (React Native has no `localStorage`), keep
 // it stable for the process instead of minting a fresh one per call.
 function getFallbackSessionId(): string {
-  return (analyticsSharedState.fallbackSessionId ??= generateUuid());
+  return (analyticsSharedState.fallbackSessionId ??= createSessionId());
+}
+
+// The platform's experiments script stores its visitor id on consent, so an id
+// needed before that has to be the same one.
+function createSessionId(): string {
+  return getExperimentsRuntime()?.visitorId || generateUuid();
 }
 
 export function getAnalyticsSessionId(): string {
-  const visitorId = getExperimentsRuntime()?.visitorId;
-  if (visitorId && visitorId !== "anon") return visitorId;
   if (typeof window === "undefined" || !isAnalyticsAllowed()) {
     return getFallbackSessionId();
   }
@@ -721,7 +748,7 @@ export function getAnalyticsSessionId(): string {
     );
     if (!sessionId) {
       // An id used before consent was granted carries on, so it is stored now.
-      const newSessionId = analyticsSharedState.fallbackSessionId ?? generateUuid();
+      const newSessionId = analyticsSharedState.fallbackSessionId ?? createSessionId();
       localStorage.setItem(
         ANALYTICS_SESSION_ID_LOCAL_STORAGE_KEY,
         newSessionId
