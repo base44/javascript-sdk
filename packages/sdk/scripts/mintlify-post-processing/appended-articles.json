@@ -25,6 +25,10 @@
     "interfaces/AgentAppMessageRecipient",
     "interfaces/AgentAppMessageResult",
     "interfaces/AgentAppMessageDelivery",
+    "interfaces/AgentUserBudget",
+    "interfaces/AgentCreditLimit",
+    "interfaces/AgentCreditLimitCycle",
+    "interfaces/AgentCreditLimitParams",
     "type-aliases/AgentAppMessageChannel"
   ],
   "type-aliases/integrations": [

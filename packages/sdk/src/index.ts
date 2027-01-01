@@ -121,12 +121,16 @@ export type {
   AgentAppMessageRecipient,
   AgentAppMessageResult,
   AgentConversation,
+  AgentCreditLimit,
+  AgentCreditLimitCycle,
+  AgentCreditLimitParams,
   AgentMessage,
   AgentMessageReasoning,
   AgentMessageToolCall,
   AgentMessageUsage,
   AgentMessageCustomContext,
   AgentMessageMetadata,
+  AgentUserBudget,
   CreateConversationParams,
 } from "./modules/agents.types.js";
 

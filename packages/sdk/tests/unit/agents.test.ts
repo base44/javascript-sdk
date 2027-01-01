@@ -91,6 +91,24 @@ describe("Agents Module", () => {
       ).toEqual(result);
     });
 
+    test("getUserBudget and setUserBudget reach one user's budget with one agent", async () => {
+      const monthly = (credits: number) => ({ credits, cycle: { type: "monthly" as const } });
+      const budget = {
+        limit: null,
+        applied_limit: monthly(100),
+        credits_used: 40,
+        resets_at: "2027-02-01T00:00:00Z",
+      };
+      const path = "/api/v1/agents/my%20agent/users/user%2F1/budget";
+      scope.get(path).reply(200, budget);
+      scope.put(path, { limit: monthly(500) }).reply(200, { ...budget, limit: monthly(500) });
+      scope.put(path, { limit: null }).reply(200, budget);
+
+      expect(await base44.agents.getUserBudget("my agent", "user/1")).toEqual(budget);
+      expect((await base44.agents.setUserBudget("my agent", "user/1", monthly(500))).limit).toEqual(monthly(500));
+      expect(await base44.agents.setUserBudget("my agent", "user/1", null)).toEqual(budget);
+    });
+
     test("naming the agent and the user instead of a conversation reaches that user", async () => {
       const inNewChat = { ...result, conversation_id: "conv-9" };
       const path = "/api/v1/agents/my%20agent/users/user%2F1";

@@ -231,6 +231,60 @@ export interface AgentAppMessageResult {
 }
 
 /**
+ * When a credit limit starts again.
+ *
+ * @internal
+ * @alpha Developer preview.
+ */
+export interface AgentCreditLimitCycle {
+  /** The kind of cycle. With `monthly`, the credits start again on the first of each month, in UTC. */
+  type: "monthly";
+}
+
+/**
+ * The credits a user can use with an agent in each cycle.
+ *
+ * @internal
+ * @alpha Developer preview.
+ */
+export interface AgentCreditLimit {
+  /** Credits the user can use in each cycle. */
+  credits: number;
+  /** When the credits start again. */
+  cycle: AgentCreditLimitCycle;
+}
+
+/**
+ * Limit to set with {@linkcode AgentsModule.setUserBudget | setUserBudget()}.
+ *
+ * @internal
+ * @alpha Developer preview.
+ */
+export interface AgentCreditLimitParams {
+  /** Whole credits the user can use in each cycle, from `0` to `1000000`. */
+  credits: number;
+  /** When the credits start again. Defaults to a monthly cycle. */
+  cycle?: AgentCreditLimitCycle;
+}
+
+/**
+ * A user's credit limit with an agent and what they've used of it.
+ *
+ * @internal
+ * @alpha Developer preview.
+ */
+export interface AgentUserBudget {
+  /** The user's own limit, or `null` when they have the limit that the agent gives every user. */
+  limit: AgentCreditLimit | null;
+  /** The limit that applies to the user, which is their own or else the agent's limit for every user. The value is `null` when no limit applies, as for the app's owner and editors. */
+  applied_limit: AgentCreditLimit | null;
+  /** Credits used for the user in the current cycle. Includes the agent's replies, what a running reply holds, and what the agent's tools and functions were charged. Counted only while a limit applies to the user. */
+  credits_used: number;
+  /** ISO 8601 timestamp of when the next cycle starts and `credits_used` goes back to `0`. */
+  resets_at: string;
+}
+
+/**
  * Configuration for creating the agents module.
  * @internal
  */
@@ -613,4 +667,68 @@ export interface AgentsModule {
     to: string | AgentAppMessageRecipient,
     params: AgentAppMessageParams
   ): Promise<AgentAppMessageResult>;
+
+  /**
+   * Gets a user's credit limit with an agent and what they've used of it.
+   *
+   * Use it to show users what they have left, or to check whether a user reached their limit.
+   *
+   * Requires service role authentication, so call it from a backend function.
+   *
+   * @internal
+   * @alpha Developer preview. Works only for agents that can limit credits per user.
+   *
+   * @param agentName - The name of the agent.
+   * @param userId - ID of the app user.
+   * @returns Promise resolving to the user's limit and usage in the current cycle. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-3).
+   * @throws `server_credentials_required`: The client isn't using service role authentication.
+   * @throws `agent_not_found`: The app has no agent with that name.
+   * @throws `app_user_not_found`: The app has no user with that ID.
+   * @throws `agent_not_supported`: The agent can't limit credits per user.
+   * @throws `rate_limited`: You made too many requests in a minute. The base limit is 60 requests a minute, and paid plans raise it.
+   *
+   * @example
+   * ```typescript
+   * // Work out what a user has left in this cycle
+   * const budget = await base44.asServiceRole.agents.getUserBudget('support-agent', user.id);
+   * if (budget.applied_limit) {
+   *   const left = Math.max(0, budget.applied_limit.credits - budget.credits_used);
+   *   console.log(`${left} credits left until ${budget.resets_at}`);
+   * }
+   * ```
+   */
+  getUserBudget(agentName: AgentName, userId: string): Promise<AgentUserBudget>;
+
+  /**
+   * Gives a user their own credit limit with an agent.
+   *
+   * The user's own limit replaces the limit that the agent gives every user, starting with their next message. What they already used in the current cycle stays counted. Use it to give a user more when they pay for a higher plan. The agent's own monthly budget still applies, so a user's limit never raises what the agent can spend in total.
+   *
+   * Requires service role authentication, so call it from a backend function.
+   *
+   * @internal
+   * @alpha Developer preview. Works only for agents that can limit credits per user.
+   *
+   * @param agentName - The name of the agent.
+   * @param userId - ID of the app user.
+   * @param limit - The credits the user can use in each cycle. Pass `null` to remove the user's own limit and go back to the agent's limit for every user.
+   * @returns Promise resolving to the user's new limit and usage in the current cycle. Rejects with a [`Base44Error`](/developers/references/sdk/getting-started/work-with-sdk#error-handling) whose `code` is one of the values under [Throws](#throws-4).
+   * @throws `server_credentials_required`: The client isn't using service role authentication.
+   * @throws `agent_not_found`: The app has no agent with that name.
+   * @throws `app_user_not_found`: The app has no user with that ID.
+   * @throws `agent_not_supported`: The agent can't limit credits per user.
+   * @throws `invalid_request`: The credits aren't a whole number from 0 to 1,000,000, or the cycle type is unknown.
+   * @throws `rate_limited`: You made too many requests in a minute. The base limit is 60 requests a minute, and paid plans raise it.
+   *
+   * @example
+   * ```typescript
+   * // Raise a user's limit after they pay for a higher plan
+   * await base44.asServiceRole.agents.setUserBudget('support-agent', user.id, { credits: 500 });
+   * ```
+   */
+  setUserBudget(
+    agentName: AgentName,
+    userId: string,
+    limit: AgentCreditLimitParams | null
+  ): Promise<AgentUserBudget>;
 }
