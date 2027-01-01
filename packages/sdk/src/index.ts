@@ -34,7 +34,6 @@ export type {
 };
 
 export * from "./types.js";
-export type { ExperimentsConfig, ExperimentsContext, ExperimentsIdentity } from "./modules/experiments-config.types.js";
 
 // Module types
 export type {

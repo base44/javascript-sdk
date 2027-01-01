@@ -1,7 +1,7 @@
 import axios, { type AxiosInstance } from "axios";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createExposureTracker } from "../../src/modules/experiment-exposures.js";
-import { createAnalyticsModule, getAnalyticsSessionId, resetAnalyticsSessionContext } from "../../src/modules/analytics.js";
+import { createAnalyticsModule, getAnalyticsSessionId, getClientAnalyticsQueue, resetAnalyticsSessionContext } from "../../src/modules/analytics.js";
 import { createAuthModule } from "../../src/modules/auth.js";
 
 const assignment = { experiment_id: "experiment-1", run_version: 1, variant_key: "control" };
@@ -56,6 +56,16 @@ describe("experiment exposure transport", () => {
     });
     const event = request.mock.calls[0][0].data.events[0];
     expect(new Date(event.timestamp).toISOString()).toBe(event.timestamp);
+  });
+
+  test("an exposure discarded before delivery is recorded on the next read", async () => {
+    const tracker = createExposureTracker({ axiosClient: client, appId, enabled: true });
+    tracker.track(assignment, identity);
+    getClientAnalyticsQueue(client, appId).discard();
+    tracker.track(assignment, identity);
+    await tracker.flush();
+    expect(request).toHaveBeenCalledOnce();
+    expect(request.mock.calls[0][0].data.events).toHaveLength(1);
   });
 
   test("deduplicates reads and batches distinct assignments only within the same identity", async () => {

@@ -32,7 +32,7 @@ export function createExposureTracker({
         session_id: identity.visitorId,
         page_url: pageUrl ?? (typeof window === "undefined" ? "/" : window.location.pathname),
         properties: { experiment_id, run_version, variant_key, source },
-      }, typeof authorization === "string" ? authorization : null, identity.userId);
+      }, typeof authorization === "string" ? authorization : null, identity.userId, () => tracked.delete(key));
       if (queued) tracked.add(key);
     },
     flush: queue.flush,

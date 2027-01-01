@@ -276,9 +276,12 @@ export function createAuthModule(
     setToken(token: string, saveToStorage = true) {
       if (!token) return;
 
+      const sameToken =
+        hasAccessToken &&
+        axios.defaults.headers.common["Authorization"] === `Bearer ${token}`;
       // Same reasoning as in `logout`: the identity changes here, so anything
       // resolved for the previous one must not be handed to later callers.
-      clearPendingMe();
+      if (!sameToken) clearPendingMe();
       resetAnalyticsSessionContext(axios);
       hasAccessToken = true;
 
@@ -287,7 +290,7 @@ export function createAuthModule(
       functionsAxiosClient.defaults.headers.common[
         "Authorization"
       ] = `Bearer ${token}`;
-      notifyAuthState({ status: "pending" });
+      if (!sameToken) notifyAuthState({ status: "pending" });
 
       if (saveToStorage) saveAccessToken(token, {});
     },

@@ -4,7 +4,7 @@ import type { AnalyticsApiRequestData, AnalyticsModuleOptions } from "./analytic
 /** @internal */
 export const DELIVERY_BUDGET_MS = 5000;
 type Event = AnalyticsApiRequestData & { event_id?: string };
-type Entry = { event: Promise<Event | undefined>; authorization: string | null; userId: Promise<string | null> };
+type Entry = { event: Promise<Event | undefined>; authorization: string | null; userId: Promise<string | null>; onDiscard?: () => void };
 type PreparedEntry = { event: Event; authorization: string | null; userId: string | null };
 const queues = new WeakMap<AxiosInstance, ReturnType<typeof createAnalyticsQueue>>();
 
@@ -104,10 +104,10 @@ function createAnalyticsQueue(axiosClient: AxiosInstance, appId: string, config:
   }
 
   return {
-    enqueue(event: Event | Promise<Event>, authorization: string | null, userId: string | null | Promise<string | null>): boolean {
+    enqueue(event: Event | Promise<Event>, authorization: string | null, userId: string | null | Promise<string | null>, onDiscard?: () => void): boolean {
       if (entries.length >= (config.maxQueueSize ?? 1000)) return false;
       entries.push({ event: Promise.resolve(event).catch(() => undefined), authorization,
-        userId: Promise.resolve(userId).catch(() => null) });
+        userId: Promise.resolve(userId).catch(() => null), onDiscard });
       schedule();
       return true;
     },
@@ -118,7 +118,7 @@ function createAnalyticsQueue(axiosClient: AxiosInstance, appId: string, config:
       await Promise.all([...pending]);
     },
     discard() {
-      entries.length = 0;
+      for (const entry of entries.splice(0)) entry.onDiscard?.();
     },
     cleanup() {
       clearTimeout(timer);

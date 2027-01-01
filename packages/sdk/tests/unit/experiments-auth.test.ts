@@ -89,6 +89,24 @@ describe("experiments with real SDK auth", () => {
     expect(b.runtime.userId).toBe("recovered-user");
   });
 
+  test("setting the token that is already in use keeps the resolved user", async () => {
+    const b = setup();
+    vi.spyOn(b.api, "post").mockResolvedValueOnce({ access_token: "login-token", user: { id: "logged-in" } });
+    await b.module.ready();
+    await b.auth.loginViaEmailPassword("user@example.test", "password");
+    b.auth.setToken("login-token", false);
+    expect(b.module.getSnapshot()).toEqual({ flags: { checkout: true }, isLoading: false });
+
+    b.auth.setToken("other-token", false);
+    const ready = b.module.ready();
+    const me = b.auth.me();
+    b.auth.setToken("other-token", false);
+    b.requests[0].resolve({ id: "other-user" } as User);
+    await me;
+    expect(await ready).toEqual({ flags: { checkout: true }, isLoading: false });
+    expect(b.runtime.userId).toBe("other-user");
+  });
+
   test("email login changes an active anonymous experiment session to the resolved user", async () => {
     const b = setup();
     expect(await b.module.ready()).toEqual({ flags: { checkout: false }, isLoading: false });
