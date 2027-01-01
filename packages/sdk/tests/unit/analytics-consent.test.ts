@@ -134,13 +134,13 @@ describe("analytics follows the owner's choice and the visitor's consent", () =>
 
   test("consent: an id used before a grant is the one the page's experiments script stores", async () => {
     loadPage("consent");
-    Object.assign(window, { __B44_EXPERIMENTS__: { visitorId: "page-visitor" } });
-    expect(getAnalyticsSessionId()).toBe("page-visitor");
+    Object.assign(window, { __B44_EXPERIMENTS__: { visitorId: "page-visitor", anonymousId: "chat-owner" } });
+    expect(getAnalyticsSessionId()).toBe("chat-owner");
     expect(storage.has(SESSION_ID_KEY)).toBe(false);
 
     consentListener!.grant();
     await vi.advanceTimersByTimeAsync(0);
-    expect(storage.get(SESSION_ID_KEY)).toBe("page-visitor");
+    expect(storage.get(SESSION_ID_KEY)).toBe("chat-owner");
   });
 
   test("off: nothing is stored or sent, whatever the consent", async () => {

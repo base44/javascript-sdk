@@ -12,6 +12,8 @@ export interface ExperimentsRuntime {
   flags: Record<string, boolean>;
   assignments: ExperimentAssignment[];
   visitorId: string;
+  /** Owns the visitor's anonymous chats; can differ from the visitor ID on a server-rendered page. */
+  anonymousId?: string;
   userId: string | null;
   pendingUser: boolean;
   setUser(id: string | null): void;

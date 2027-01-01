@@ -732,10 +732,10 @@ function getFallbackSessionId(): string {
   return (analyticsSharedState.fallbackSessionId ??= createSessionId());
 }
 
-// The platform's experiments script stores its visitor id on consent, so an id
-// needed before that has to be the same one.
+// The platform's experiments script stores this id on consent, so an id needed
+// while none is stored has to be the same one.
 function createSessionId(): string {
-  return getExperimentsRuntime()?.visitorId || generateUuid();
+  return getExperimentsRuntime()?.anonymousId || generateUuid();
 }
 
 export function getAnalyticsSessionId(): string {
