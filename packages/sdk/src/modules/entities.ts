@@ -21,6 +21,7 @@ import {
   UpdateManyResult,
 } from "./entities.types";
 import { RoomsSocket } from "../utils/socket-utils.js";
+import { pathSegment } from "../utils/url-path.js";
 
 /**
  * Configuration for the entities module.
@@ -107,7 +108,7 @@ function createEntityHandler<T = any>(
   entityName: string,
   getSocket: () => ReturnType<typeof RoomsSocket>
 ): EntityHandler<T> {
-  const baseURL = `/apps/${appId}/entities/${entityName}`;
+  const baseURL = `/apps/${appId}/entities/${pathSegment(entityName)}`;
 
   const fieldsParam = (fields?: readonly (keyof T)[]) =>
     Array.isArray(fields) ? fields.join(",") : (fields as string | undefined);
@@ -159,7 +160,7 @@ function createEntityHandler<T = any>(
 
     // Get entity by ID
     async get(id: string): Promise<T & Omit<EntityReadExtraFields, keyof T>> {
-      return axios.get(`${baseURL}/${id}`) as Promise<T & Omit<EntityReadExtraFields, keyof T>>;
+      return axios.get(`${baseURL}/${pathSegment(id)}`) as Promise<T & Omit<EntityReadExtraFields, keyof T>>;
     },
 
     // Create new entity
@@ -169,12 +170,12 @@ function createEntityHandler<T = any>(
 
     // Update entity by ID
     async update(id: string, data: Partial<T>): Promise<T> {
-      return axios.put(`${baseURL}/${id}`, data) as Promise<T>;
+      return axios.put(`${baseURL}/${pathSegment(id)}`, data) as Promise<T>;
     },
 
     // Delete entity by ID
     async delete(id: string): Promise<DeleteResult> {
-      return axios.delete(`${baseURL}/${id}`);
+      return axios.delete(`${baseURL}/${pathSegment(id)}`);
     },
 
     // Delete multiple entities based on query
