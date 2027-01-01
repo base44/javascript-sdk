@@ -1,4 +1,5 @@
 import { getAccessToken } from "../utils/auth-utils.js";
+import { pathSegment } from "../utils/url-path.js";
 import { ModelFilterParams } from "../types.js";
 import {
   AgentAppMessageParams,
@@ -27,9 +28,9 @@ export function createAgentsModule({
     return axios.get<any, AgentConversation[]>(`${baseURL}/conversations`);
   };
 
-  const getConversation = (conversationId: string) => {
+  const getConversation = async (conversationId: string) => {
     return axios.get<any, AgentConversation | undefined>(
-      `${baseURL}/conversations/${conversationId}`
+      `${baseURL}/conversations/${pathSegment(conversationId)}`
     );
   };
 
@@ -51,7 +52,7 @@ export function createAgentsModule({
     message: AgentMessage
   ) => {
     return axios.post<any, AgentMessage>(
-      `${baseURL}/conversations/v2/${conversation.id}/messages`,
+      `${baseURL}/conversations/v2/${pathSegment(conversation.id)}/messages`,
       message
     );
   };

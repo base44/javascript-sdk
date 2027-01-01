@@ -1,5 +1,6 @@
 import { AxiosInstance } from "axios";
 import { FunctionsFetchInit, FunctionsModule, FunctionsModuleConfig } from "./functions.types";
+import { relativePath } from "../utils/url-path.js";
 
 /**
  * Creates the functions module for the Base44 SDK.
@@ -77,7 +78,7 @@ export function createFunctionsModule(
       }
 
       return axios.post(
-        `/apps/${appId}/functions/${functionName}`,
+        `/apps/${appId}/functions/${relativePath(functionName)}`,
         formData || data,
         { headers: { "Content-Type": contentType } }
       );
@@ -86,7 +87,7 @@ export function createFunctionsModule(
     // Fetch a backend function endpoint directly.
     async fetch(path: string, init: FunctionsFetchInit = {}) {
       const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-      const primaryPath = `/functions${normalizedPath}`;
+      const primaryPath = `/functions${relativePath(normalizedPath)}`;
 
       const headers = toHeaders(init.headers);
 
