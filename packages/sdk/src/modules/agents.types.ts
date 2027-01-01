@@ -8,6 +8,38 @@ import { ModelFilterParams } from "../types.js";
 export interface AgentNameRegistry {}
 
 /**
+ * Parameters for an approved WhatsApp template.
+ * @internal
+ * @alpha Developer preview.
+ */
+export interface WhatsAppTemplateParams {
+  /** App-local name of the approved template, up to 63 characters. */
+  name: string;
+  /** Exact approved language code, such as `en_US`. */
+  language: string;
+  /** The approved category the recipient consented to. */
+  category: "utility" | "marketing";
+  /** Set to true only after checking current consent for this purpose. */
+  optedIn: true;
+  /** Up to 10 body values in placeholder order, each 1 to 256 characters. Defaults to an empty list. */
+  parameters?: string[];
+  /** A stable key for this event, reused on retries. */
+  idempotencyKey: string;
+}
+
+/**
+ * WhatsApp accepted the send. Verify device delivery separately.
+ * @internal
+ * @alpha Developer preview.
+ */
+export interface WhatsAppTemplateReceipt {
+  /** The provider accepted the request. */
+  status: "accepted";
+  /** The provider's message ID. */
+  message_id: string;
+}
+
+/**
  * Union of all agent names from the [`AgentNameRegistry`](#agentnameregistry). Defaults to `string` when no types have been generated.
  *
  * @example
@@ -563,6 +595,43 @@ export interface AgentsModule {
     to: string | AgentAppMessageRecipient,
     params: AgentAppMessageParams
   ): Promise<AgentAppMessageResult>;
+
+  /**
+   * Sends an approved WhatsApp template to a signed-in user's existing linked conversation.
+   * Use the service role in a backend function. This only targets WhatsApp.
+   * Check consent and the approved language and category before each send.
+   *
+   * @internal
+   * @alpha Developer preview.
+   * @param conversationId - ID of the user's existing private WhatsApp conversation.
+   * @param params - Template, consent, body values and a stable event key.
+   * @returns Promise resolving to provider acceptance and a message ID. Verify delivery separately.
+   * @throws `service_role_required` when the caller lacks service role access.
+   * @throws `channel_unavailable` when the conversation cannot receive messages.
+   * @throws `template_unavailable` when approval, language or category no longer matches.
+   * @throws `template_parameters` when the supplied values do not match the template.
+   * @throws `send_rejected` when WhatsApp refuses the message.
+   * @throws `send_unconfirmed` when the outcome is uncertain. Check WhatsApp before retrying.
+   * @example
+   * ```typescript
+   * // Send the requested worksheet update after checking consent
+   * const receipt = await base44.asServiceRole.agents.sendWhatsAppTemplate(
+   *   conversationId,
+   *   {
+   *     name: 'practice_sheet_v1',
+   *     language: 'en',
+   *     category: 'utility',
+   *     optedIn: true,
+   *     parameters: ['fractions'],
+   *     idempotencyKey: `worksheet-${worksheet.id}`
+   *   }
+   * );
+   * ```
+   */
+  sendWhatsAppTemplate(
+    conversationId: string,
+    params: WhatsAppTemplateParams
+  ): Promise<WhatsAppTemplateReceipt>;
 
   /**
    * Gives the agent an instruction and sends its reply to the user.
