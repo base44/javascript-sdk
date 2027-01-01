@@ -186,7 +186,8 @@ function watchAnalyticsConsent() {
   );
 }
 
-function onConsentChange(listener: (granted: boolean) => void) {
+/** @internal */
+export function onConsentChange(listener: (granted: boolean) => void) {
   consentSharedState.listeners.push(listener);
   return () => {
     const listeners = consentSharedState.listeners;

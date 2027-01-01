@@ -376,6 +376,7 @@ function buildClient(
     cleanup: () => {
       userModules.analytics.cleanup();
       experiments.cleanup();
+      exposureTracker.cleanup();
       actorsModule.closeAll();
       if (socket) {
         socket.disconnect();

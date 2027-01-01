@@ -2,6 +2,7 @@ import axios, { type AxiosInstance } from "axios";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createExposureTracker } from "../../src/modules/experiment-exposures.js";
 import { createAnalyticsModule, getAnalyticsSessionId, getClientAnalyticsQueue, resetAnalyticsSessionContext } from "../../src/modules/analytics.js";
+import { getSharedInstance } from "../../src/utils/sharedInstance.js";
 import { getAnalyticsQueue } from "../../src/modules/analytics-queue.js";
 import { createAuthModule } from "../../src/modules/auth.js";
 
@@ -67,6 +68,34 @@ describe("experiment exposure transport", () => {
     await tracker.flush();
     expect(request).toHaveBeenCalledOnce();
     expect(request.mock.calls[0][0].data.events).toHaveLength(1);
+  });
+
+  test("an exposure read before the banner repeats the consent is sent once it does", async () => {
+    const consent = getSharedInstance("analytics-consent", () => ({})) as {
+      analyticsMode: string | null; consentGranted: boolean; listeners: Array<(granted: boolean) => void>;
+    };
+    const before = { ...consent };
+    Object.assign(consent, { analyticsMode: "consent", consentGranted: false });
+    try {
+      const tracker = createExposureTracker({ axiosClient: client, appId, enabled: true });
+      tracker.track(assignment, identity);
+      tracker.track(assignment, identity);
+      await tracker.flush();
+      expect(request).not.toHaveBeenCalled();
+
+      consent.consentGranted = true;
+      for (const listener of [...consent.listeners]) listener(true);
+      await tracker.flush();
+      expect(request).toHaveBeenCalledOnce();
+      tracker.track(assignment, identity);
+      await tracker.flush();
+      expect(request).toHaveBeenCalledOnce();
+      expect(request.mock.calls[0][0].data.events).toHaveLength(1);
+      tracker.cleanup();
+      expect(consent.listeners).toHaveLength(before.listeners.length);
+    } finally {
+      Object.assign(consent, before);
+    }
   });
 
   test("an exposure refused while it is being sent is recorded on the next read", async () => {
