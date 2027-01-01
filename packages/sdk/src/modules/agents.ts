@@ -1,7 +1,9 @@
 import { getAccessToken } from "../utils/auth-utils.js";
+import { pathSegment } from "../utils/url-path.js";
 import { ModelFilterParams } from "../types.js";
 import {
   AgentAppMessageParams,
+  AgentAppMessageRecipient,
   AgentAppMessageResult,
   AgentConversation,
   AgentMessage,
@@ -26,9 +28,9 @@ export function createAgentsModule({
     return axios.get<any, AgentConversation[]>(`${baseURL}/conversations`);
   };
 
-  const getConversation = (conversationId: string) => {
+  const getConversation = async (conversationId: string) => {
     return axios.get<any, AgentConversation | undefined>(
-      `${baseURL}/conversations/${conversationId}`
+      `${baseURL}/conversations/${pathSegment(conversationId)}`
     );
   };
 
@@ -50,7 +52,7 @@ export function createAgentsModule({
     message: AgentMessage
   ) => {
     return axios.post<any, AgentMessage>(
-      `${baseURL}/conversations/v2/${conversation.id}/messages`,
+      `${baseURL}/conversations/v2/${pathSegment(conversation.id)}/messages`,
       message
     );
   };
@@ -128,16 +130,21 @@ export function createAgentsModule({
     }
   };
 
-  const appMessagesURL = (conversationId: string, kind: string) =>
-    `${baseURL}/conversations/${encodeURIComponent(conversationId)}/${kind}`;
+  const appMessagesURL = (to: string | AgentAppMessageRecipient, kind: string) =>
+    typeof to === "string"
+      ? `${baseURL}/conversations/${encodeURIComponent(to)}/${kind}`
+      : `/v1/agents/${encodeURIComponent(
+          to.agentName
+        )}/users/${encodeURIComponent(to.userId)}/${kind}`;
 
   const sendAppMessage = (kind: string) => (
-    conversationId: string,
+    to: string | AgentAppMessageRecipient,
     { content, idempotencyKey }: AgentAppMessageParams
   ) => {
+    const channel = typeof to === "string" ? undefined : to.channel;
     return axios.post<any, AgentAppMessageResult>(
-      appMessagesURL(conversationId, kind),
-      { content },
+      appMessagesURL(to, kind),
+      channel ? { content, channel } : { content },
       idempotencyKey
         ? { headers: { "Idempotency-Key": idempotencyKey } }
         : undefined

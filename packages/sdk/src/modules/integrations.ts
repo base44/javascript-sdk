@@ -1,6 +1,7 @@
 import { AxiosInstance } from "axios";
 import { IntegrationsModule } from "./integrations.types.js";
 import { createCustomIntegrationsModule } from "./custom-integrations.js";
+import { pathSegment } from "../utils/url-path.js";
 
 /**
  * Creates the integrations module for the Base44 SDK.
@@ -90,7 +91,7 @@ export function createIntegrationsModule(
                 // For Core package
                 if (packageName === "Core") {
                   return axios.post(
-                    `/apps/${appId}/integration-endpoints/Core/${endpointName}`,
+                    `/apps/${appId}/integration-endpoints/Core/${pathSegment(endpointName)}`,
                     formData || data,
                     { headers: { "Content-Type": contentType } }
                   );
@@ -98,7 +99,7 @@ export function createIntegrationsModule(
 
                 // For other packages
                 return axios.post(
-                  `/apps/${appId}/integration-endpoints/installable/${packageName}/integration-endpoints/${endpointName}`,
+                  `/apps/${appId}/integration-endpoints/installable/${pathSegment(packageName)}/integration-endpoints/${pathSegment(endpointName)}`,
                   formData || data,
                   { headers: { "Content-Type": contentType } }
                 );

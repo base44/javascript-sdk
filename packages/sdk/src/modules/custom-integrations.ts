@@ -4,6 +4,7 @@ import {
   CustomIntegrationCallParams,
   CustomIntegrationCallResponse,
 } from "./custom-integrations.types.js";
+import { pathSegment, relativePath } from "../utils/url-path.js";
 
 /**
  * Creates the custom integrations module for the Base44 SDK.
@@ -41,7 +42,7 @@ export function createCustomIntegrationsModule(
 
       // Make the API call
       const response = await axios.post(
-        `/apps/${appId}/integrations/custom/${slug}/${operationId}`,
+        `/apps/${appId}/integrations/custom/${pathSegment(slug)}/${relativePath(operationId)}`,
         body
       );
 
