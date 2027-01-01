@@ -59,7 +59,6 @@ function initializeSocket(
   }) as Socket<RoomsSocketEventsMap["listen"], RoomsSocketEventsMap["emit"]>;
 
   socket.on("connect", async () => {
-    console.log("connect", socket.id);
     return handlers.connect?.();
   });
 
