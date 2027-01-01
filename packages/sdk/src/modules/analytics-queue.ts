@@ -5,7 +5,7 @@ import type { AnalyticsApiRequestData, AnalyticsModuleOptions } from "./analytic
 export const DELIVERY_BUDGET_MS = 5000;
 type Event = AnalyticsApiRequestData & { event_id?: string };
 type Entry = { event: Promise<Event | undefined>; authorization: string | null; userId: Promise<string | null>; onDiscard?: () => void };
-type PreparedEntry = { event: Event; authorization: string | null; userId: string | null };
+type PreparedEntry = { event: Event; authorization: string | null; userId: string | null; onDiscard?: () => void };
 const queues = new WeakMap<AxiosInstance, ReturnType<typeof createAnalyticsQueue>>();
 
 /** @internal One transport queue per client, shared by exposures and server-side goals. */
@@ -44,7 +44,11 @@ function createAnalyticsQueue(axiosClient: AxiosInstance, appId: string, config:
         const attempts = exposures.length ? 3 : 1;
         for (let attempt = 0; attempt < attempts; attempt++) {
           try {
-            if (controller.signal.aborted || !isAllowed()) return;
+            if (controller.signal.aborted) return;
+            if (!isAllowed()) {
+              for (const entry of group) entry.onDiscard?.();
+              return;
+            }
             await axiosClient.request({
               method: "POST", url: `/apps/${appId}/analytics/track/batch`,
               headers: { Authorization: group[0].authorization },
@@ -69,7 +73,7 @@ function createAnalyticsQueue(axiosClient: AxiosInstance, appId: string, config:
       let preparedAll = false;
       const preparation = Promise.all(batch.map(async (entry) => {
         const [event, userId] = await Promise.all([entry.event, entry.userId]);
-        if (event && !controller.signal.aborted) ready.push({ event, userId, authorization: entry.authorization });
+        if (event && !controller.signal.aborted) ready.push({ event, userId, authorization: entry.authorization, onDiscard: entry.onDiscard });
         wake();
       })).then(() => { preparedAll = true; wake(); });
       while (!preparedAll || ready.length) {
