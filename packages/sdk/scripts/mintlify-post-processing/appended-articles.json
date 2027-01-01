@@ -47,5 +47,12 @@
     "type-aliases/PaymentsErrorCode",
     "type-aliases/PurchaseStatus",
     "type-aliases/PaymentsRecurringFrequency"
+  ],
+  "interfaces/UsageModule": [
+    "interfaces/UsageQueryParams",
+    "interfaces/UsageResult",
+    "interfaces/UsageItem",
+    "interfaces/UsageAmount",
+    "type-aliases/UsageGroupBy"
   ]
 }

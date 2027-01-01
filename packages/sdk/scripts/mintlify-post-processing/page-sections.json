@@ -35,6 +35,13 @@
     [
       "AppPublicSettings"
     ],
+    [
+      "UsageQueryParams",
+      "UsageResult",
+      "UsageItem",
+      "UsageAmount",
+      "UsageGroupBy"
+    ],
     {
       "title": "Errors",
       "types": [

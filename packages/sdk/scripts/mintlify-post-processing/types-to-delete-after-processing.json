@@ -26,5 +26,10 @@
   "VoiceSessionMessage",
   "VoiceSessionOptions",
   "service-role-actors",
-  "user-connectors"
+  "user-connectors",
+  "UsageAmount",
+  "UsageGroupBy",
+  "UsageItem",
+  "UsageQueryParams",
+  "UsageResult"
 ]
