@@ -1,4 +1,7 @@
 {
+  "interfaces/ExperimentsModule": [
+    "interfaces/ExperimentsSnapshot"
+  ],
   "interfaces/AppConnectionsModule": ["interfaces/AppConnection"],
   "interfaces/ConnectorsModule": [
     "type-aliases/ConnectorIntegrationType",

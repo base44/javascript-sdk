@@ -33,6 +33,9 @@ import type {
   CreateClientOptions,
 } from "./client.types.js";
 import { createAnalyticsModule } from "./modules/analytics.js";
+import { createExperimentsModule } from "./modules/experiments.js";
+import { createExposureTracker } from "./modules/experiment-exposures.js";
+import { EXPERIMENTS_CONTEXT_HEADER, getBrowserExperimentsContext, readExperimentsContext } from "./modules/experiments-context.js";
 import {
   createPaymentsModule,
   createServiceRolePaymentsModule,
@@ -113,6 +116,7 @@ function buildClient(
 
   // Normalize appBaseUrl to always be a string (empty if not provided or invalid)
   const normalizedAppBaseUrl = typeof appBaseUrl === "string" ? appBaseUrl : "";
+  const experimentsContext = config.experiments ?? getBrowserExperimentsContext(appId);
 
   const socketConfig: RoomsSocketConfig = {
     serverUrl,
@@ -133,6 +137,8 @@ function buildClient(
     return socket;
   };
 
+  const { [EXPERIMENTS_CONTEXT_HEADER]: inheritedExperimentsContext, ...requestHeaders } = optionalHeaders ?? {};
+
   // The build commit goes on every API call, so the backend can tell which
   // frontend bundle a request came from. One set by the caller, in any
   // casing, replaces it; resolving that once here keeps every call path,
@@ -146,10 +152,16 @@ function buildClient(
       ? getBuildCommitHeaders()
       : {};
 
+  const experimentHeaders: Record<string, string> = experimentsContext ? {
+    "Base44-Visitor-Id": experimentsContext.identity.visitorId,
+    "Base44-Experiment-Preview": JSON.stringify(experimentsContext.preview ?? {}),
+  } : {};
+
   const headers = {
     ...(callerBuildCommit ? {} : buildCommitHeaders),
-    ...optionalHeaders,
+    ...requestHeaders,
     "X-App-Id": String(appId),
+    ...experimentHeaders,
   };
 
   // Base44-State is the platform's signed proof that the caller passed the
@@ -231,6 +243,23 @@ function buildClient(
     headers,
   });
 
+  const exposureTracker = createExposureTracker({
+    axiosClient,
+    appId,
+    enabled: analytics?.enabled ?? true,
+    source: typeof window === "undefined" ? "backend" : "browser",
+    pageUrl: experimentsContext?.pageUrl,
+  });
+  const experiments = createExperimentsModule({
+    appId,
+    getAuth: () => userAuthModule,
+    trackExposure: exposureTracker.track,
+    flushEvents: async () => {
+      await Promise.all([exposureTracker.flush(), userModules.analytics.flush()]);
+    },
+    context: experimentsContext,
+  });
+
   const userAuthModule = createAuthModule(
     axiosClient,
     functionsAxiosClient,
@@ -239,6 +268,7 @@ function buildClient(
       appBaseUrl: normalizedAppBaseUrl,
       serverUrl,
       token,
+      onAuthStateChange: experiments.onAuthStateChange,
     }
   );
 
@@ -251,6 +281,14 @@ function buildClient(
     if (accessToken) {
       userAuthModule.setToken(accessToken);
     }
+  }
+  if (experimentsContext) {
+    const { userId, status } = experimentsContext.identity;
+    // The document's cookie identity may differ from this client's localStorage token.
+    const needsClientIdentity = typeof window !== "undefined" && userAuthModule.hasToken() &&
+      experimentsContext.config.experiments.some((experiment) => experiment.assign_by === "user");
+    experiments.onAuthStateChange(status === "pending" || needsClientIdentity ? { status: "pending" } :
+      userId ? { status: "authenticated", userId } : { status: "anonymous" });
   }
 
   const actorsModule = createActorsModule({
@@ -294,10 +332,12 @@ function buildClient(
     integrations: createIntegrationsModule(axiosClient, appId),
     connectors: createUserConnectorsModule(axiosClient, appId),
     auth: userAuthModule,
+    experiments: experiments.module,
     functions: createFunctionsModule(functionsAxiosClient, appId, {
       getAuthHeaders: () => {
         const headers: Record<string, string> = {
           ...buildCommitHeaders,
+          ...experimentHeaders,
           ...clientIdentityHeaders,
         };
         // Get current token from storage or initial config
@@ -333,10 +373,13 @@ function buildClient(
       appId,
       userAuthModule,
       enabled: analytics?.enabled ?? true,
+      experimentsContext,
     }),
     actors: actorsModule.module,
     cleanup: () => {
       userModules.analytics.cleanup();
+      experiments.cleanup();
+      exposureTracker.cleanup();
       actorsModule.closeAll();
       if (socket) {
         socket.disconnect();
@@ -361,7 +404,7 @@ function buildClient(
     connectors: createConnectorsModule(serviceRoleAxiosClient, appId),
     functions: createFunctionsModule(serviceRoleFunctionsAxiosClient, appId, {
       getAuthHeaders: () => {
-        const headers: Record<string, string> = { ...clientIdentityHeaders };
+        const headers: Record<string, string> = { ...experimentHeaders, ...clientIdentityHeaders };
         // Use service token for authorization
         if (serviceToken) {
           headers["Authorization"] = `Bearer ${serviceToken}`;
@@ -420,7 +463,10 @@ function buildClient(
       appId: String(appId),
       serverUrl,
       functionsVersion,
-      platformHeaders: optionalHeaders,
+      platformHeaders: {
+        ...headers,
+        ...(inheritedExperimentsContext ? { [EXPERIMENTS_CONTEXT_HEADER]: inheritedExperimentsContext } : {}),
+      },
     }),
 
     /**
@@ -614,6 +660,9 @@ export function createClientFromRequest(request: Request): Base44Client {
 
   // Prepare additional headers to propagate
   const additionalHeaders: Record<string, string> = {};
+  const encodedExperiments = request.headers.get(EXPERIMENTS_CONTEXT_HEADER);
+  const experimentsContext = readExperimentsContext(encodedExperiments, appId);
+  if (experimentsContext && encodedExperiments) additionalHeaders[EXPERIMENTS_CONTEXT_HEADER] = encodedExperiments;
   if (stateHeader) {
     additionalHeaders["Base44-State"] = stateHeader;
   }
@@ -637,5 +686,6 @@ export function createClientFromRequest(request: Request): Base44Client {
     serviceToken: serviceRoleToken,
     functionsVersion: functionsVersion ?? undefined,
     headers: additionalHeaders,
+    experiments: experimentsContext ? { ...experimentsContext, pageUrl: request.url ? new URL(request.url).pathname : "/" } : undefined,
   }, { sendBuildCommit: false });
 }

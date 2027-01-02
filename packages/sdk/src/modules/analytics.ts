@@ -11,6 +11,9 @@ import {
 import { getSharedInstance } from "../utils/sharedInstance.js";
 import type { AuthModule } from "./auth.types";
 import { generateUuid, isReactNative } from "../utils/common.js";
+import { getExperimentsRuntime } from "./experiments-runtime.types.js";
+import type { ExperimentsContext } from "./experiments-config.types.js";
+import { DELIVERY_BUDGET_MS, getAnalyticsQueue } from "./analytics-queue.js";
 
 export const USER_HEARTBEAT_EVENT_NAME = "__user_heartbeat_event__";
 export const ANALYTICS_INITIALIZATION_EVENT_NAME = "__initialization_event__";
@@ -84,16 +87,33 @@ const defaultConfiguration: AnalyticsModuleOptions = {
 //// shared queue for analytics events     ////
 ///////////////////////////////////////////////
 
+type QueuedEvent = TrackEventData & {
+  session?: Promise<SessionContext>;
+  authorization?: string | null;
+};
+
+type DeliveryState = {
+  requestsQueue: QueuedEvent[];
+  isProcessing: boolean;
+  sessionContext: SessionContext | null;
+  sessionContextPromise: Promise<SessionContext> | null;
+};
+
+const createDeliveryState = (): DeliveryState => ({
+  requestsQueue: [],
+  isProcessing: false,
+  sessionContext: null,
+  sessionContextPromise: null,
+});
+
 const ANALYTICS_SHARED_STATE_NAME = "analytics";
 // shared state//
 const analyticsSharedState = getSharedInstance(
   ANALYTICS_SHARED_STATE_NAME,
   () => ({
-    requestsQueue: [] as TrackEventData[],
-    isProcessing: false,
+    ...createDeliveryState(),
     isHeartBeatProcessing: false,
     wasInitializationTracked: false,
-    sessionContext: null as SessionContext | null,
     sessionStartTime: null as string | null,
     // Memoized session id for when `localStorage` can't persist one — see
     // getAnalyticsSessionId.
@@ -104,6 +124,8 @@ const analyticsSharedState = getSharedInstance(
     } as Required<AnalyticsModuleOptions>,
   })
 );
+
+const clientDeliveryStates = new WeakMap<AxiosInstance, DeliveryState>();
 
 ///////////////////////////////////////////////
 //// visitor consent                       ////
@@ -164,7 +186,8 @@ function watchAnalyticsConsent() {
   );
 }
 
-function onConsentChange(listener: (granted: boolean) => void) {
+/** @internal */
+export function onConsentChange(listener: (granted: boolean) => void) {
   consentSharedState.listeners.push(listener);
   return () => {
     const listeners = consentSharedState.listeners;
@@ -175,12 +198,36 @@ function onConsentChange(listener: (granted: boolean) => void) {
 
 ///////////////////////////////////////////////
 
+/** @internal */
+export function isAnalyticsEnabled(enabled: boolean): boolean {
+  return (
+    enabled &&
+    Boolean(analyticsSharedState.config?.enabled) &&
+    !isReactNative &&
+    consentSharedState.analyticsMode !== "off"
+  );
+}
+
+/** @internal */
+export function getClientAnalyticsQueue(
+  axiosClient: AxiosInstance,
+  appId: string
+) {
+  return getAnalyticsQueue(
+    axiosClient,
+    appId,
+    analyticsSharedState.config,
+    isAnalyticsAllowed
+  );
+}
+
 export interface AnalyticsModuleArgs {
   axiosClient: AxiosInstance;
   serverUrl: string;
   appId: string;
   userAuthModule: AuthModule;
   enabled: boolean;
+  experimentsContext?: ExperimentsContext;
 }
 
 export const createAnalyticsModule = ({
@@ -189,35 +236,43 @@ export const createAnalyticsModule = ({
   appId,
   userAuthModule,
   enabled,
+  experimentsContext,
 }: AnalyticsModuleArgs) => {
   // prevent overflow of events //
   const { maxQueueSize, throttleTime, batchSize } = analyticsSharedState.config;
   watchAnalyticsConsent();
+  const queue = getClientAnalyticsQueue(axiosClient, appId);
 
   // Disable analytics on React Native. It defines `window` but not `document`,
   // so the per-callsite `typeof window` guards below aren't enough to keep it
   // from touching `document` (e.g. `document.referrer` on init). Node/SSR is
   // still handled by those `window` guards, so this doesn't affect it.
-  if (
-    !enabled ||
-    !analyticsSharedState.config?.enabled ||
-    isReactNative ||
-    consentSharedState.analyticsMode === "off"
-  ) {
+  if (!isAnalyticsEnabled(enabled)) {
     return {
       track: () => {},
+      flush: async () => {},
       cleanup: () => {},
     };
   }
 
+  const state = experimentsContext ? createDeliveryState() : analyticsSharedState;
+  if (experimentsContext) clientDeliveryStates.set(axiosClient, state);
+  const deliveries = new Set<Promise<void>>();
+
   let clearHeartBeatProcessor: (() => void) | undefined = undefined;
   const trackBatchUrl = `${serverUrl}/api/apps/${appId}/analytics/track/batch`;
 
-  const batchRequestFallback = async (events: AnalyticsApiRequestData[]) => {
+  const batchRequestFallback = async (
+    events: AnalyticsApiRequestData[],
+    authorization?: string | null
+  ) => {
     await axiosClient.request({
       method: "POST",
       url: `/apps/${appId}/analytics/track/batch`,
       data: { events },
+      ...(authorization !== undefined && {
+        headers: { Authorization: authorization },
+      }),
     } as AnalyticsApiBatchRequest);
   };
 
@@ -236,29 +291,72 @@ export const createAnalyticsModule = ({
     }
   };
 
-  const flush = async (
-    eventsData: TrackEventData[],
+  const deliver = async (
+    eventsData: QueuedEvent[],
     options: { isBeacon?: boolean } = {}
   ) => {
     // Consent may have been withdrawn while these events waited.
     if (eventsData.length === 0 || !isAnalyticsAllowed()) return;
 
-    const sessionContext_ = await getSessionContext(userAuthModule);
-    const events = eventsData.map(
-      transformEventDataToApiRequestData(sessionContext_)
-    );
+    const events = experimentsContext
+      ? await Promise.all(eventsData.map(toApiRequestDataWithSession))
+      : eventsData.map(
+          transformEventDataToApiRequestData(
+            await getSessionContext(userAuthModule, state)
+          )
+        );
 
     try {
       if (!options.isBeacon || !beaconRequest(events)) {
-        await batchRequestFallback(events);
+        const credentials = new Set(
+          eventsData.map(({ authorization }) => authorization)
+        );
+        await Promise.allSettled(
+          [...credentials].map((authorization) =>
+            batchRequestFallback(
+              events.filter(
+                (_, index) => eventsData[index].authorization === authorization
+              ),
+              authorization
+            )
+          )
+        );
       }
     } catch {
       // do nothing
     }
   };
 
+  const flush = (
+    eventsData: QueuedEvent[],
+    options?: { isBeacon?: boolean }
+  ) => {
+    const delivery = deliver(eventsData, options).finally(() =>
+      deliveries.delete(delivery)
+    );
+    deliveries.add(delivery);
+    return delivery;
+  };
+
+  const flushPending = async () => {
+    while (state.requestsQueue.length > 0) {
+      void flush(state.requestsQueue.splice(0, batchSize));
+    }
+    if (deliveries.size === 0) return;
+    const pending = [...deliveries];
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.all(pending),
+      new Promise<void>((resolve) => {
+        timeout = setTimeout(resolve, DELIVERY_BUDGET_MS);
+      }),
+    ]);
+    clearTimeout(timeout);
+    for (const delivery of pending) deliveries.delete(delivery);
+  };
+
   const startProcessing = () => {
-    startAnalyticsProcessor(flush, {
+    startAnalyticsProcessor(state, flush, {
       throttleTime,
       batchSize,
     });
@@ -267,20 +365,43 @@ export const createAnalyticsModule = ({
   const track = (params: TrackEventParams) => {
     if (
       !isAnalyticsAllowed() ||
-      analyticsSharedState.requestsQueue.length >= maxQueueSize
+      state.requestsQueue.length >= maxQueueSize
     ) {
       return;
     }
     const intrinsicData = getEventIntrinsicData();
-    analyticsSharedState.requestsQueue.push({
+    const event: QueuedEvent = {
       ...params,
       ...intrinsicData,
-    });
+    };
+    if (experimentsContext) {
+      const { identity, preview } = experimentsContext;
+      const session = getSessionContext(userAuthModule, state).then(
+        ({ user_id }) => ({ user_id, session_id: identity.visitorId })
+      );
+      event.properties = withExperimentPreview(params.properties, preview);
+      event.session = session;
+      const authorization = userAuthModule.hasToken()
+        ? axiosClient.defaults.headers.common.Authorization
+        : null;
+      event.authorization =
+        typeof authorization === "string" ? authorization : null;
+
+      if (typeof window === "undefined") {
+        queue.enqueue(
+          toApiRequestDataWithSession(event),
+          event.authorization,
+          session.then(({ user_id }) => user_id ?? null)
+        );
+        return;
+      }
+    }
+    state.requestsQueue.push(event);
     startProcessing();
   };
 
   const onDocVisible = () => {
-    startAnalyticsProcessor(flush, {
+    startAnalyticsProcessor(state, flush, {
       throttleTime,
       batchSize,
     });
@@ -289,13 +410,14 @@ export const createAnalyticsModule = ({
   };
 
   const onDocHidden = () => {
-    stopAnalyticsProcessor();
+    stopAnalyticsProcessor(state);
     clearHeartBeatProcessor?.();
     trackSessionDurationEvent(track);
 
     //  flush entire queue on visibility change and hope for the best //
-    const eventsData = analyticsSharedState.requestsQueue.splice(0);
+    const eventsData = state.requestsQueue.splice(0);
     flush(eventsData, { isBeacon: true });
+    void queue.flush();
   };
 
   const onVisibilityChange = () => {
@@ -326,7 +448,7 @@ export const createAnalyticsModule = ({
 
   const stop = () => {
     isStarted = false;
-    stopAnalyticsProcessor();
+    stopAnalyticsProcessor(state);
     clearHeartBeatProcessor?.();
     if (typeof window !== "undefined") {
       window.removeEventListener("visibilitychange", onVisibilityChange);
@@ -338,50 +460,54 @@ export const createAnalyticsModule = ({
       start();
     } else {
       stop();
-      analyticsSharedState.requestsQueue.splice(0);
+      state.requestsQueue.splice(0);
+      queue.discard();
     }
   });
 
   const cleanup = () => {
     stopWatchingConsent();
     stop();
+    queue.cleanup();
   };
 
   if (isAnalyticsAllowed()) start();
 
   return {
     track,
+    flush: flushPending,
     cleanup,
   };
 };
 
-function stopAnalyticsProcessor() {
-  analyticsSharedState.isProcessing = false;
+function stopAnalyticsProcessor(state: DeliveryState) {
+  state.isProcessing = false;
 }
 
 async function startAnalyticsProcessor(
-  handleTrack: (eventsData: TrackEventData[]) => Promise<void>,
+  state: DeliveryState,
+  handleTrack: (eventsData: QueuedEvent[]) => Promise<void>,
   options?: {
     throttleTime: number;
     batchSize: number;
   }
 ) {
-  if (analyticsSharedState.isProcessing) {
+  if (state.isProcessing) {
     // only one instance of the analytics processor can be running at a time //
     return;
   }
-  analyticsSharedState.isProcessing = true;
+  state.isProcessing = true;
 
   const { throttleTime = 1000, batchSize = 30 } = options ?? {};
   while (
-    analyticsSharedState.isProcessing &&
-    analyticsSharedState.requestsQueue.length > 0
+    state.isProcessing &&
+    state.requestsQueue.length > 0
   ) {
-    const requests = analyticsSharedState.requestsQueue.splice(0, batchSize);
+    const requests = state.requestsQueue.splice(0, batchSize);
     requests.length && (await handleTrack(requests));
     await new Promise((resolve) => setTimeout(resolve, throttleTime));
   }
-  analyticsSharedState.isProcessing = false;
+  state.isProcessing = false;
 }
 
 function startHeartBeatProcessor(track: (params: TrackEventParams) => void) {
@@ -493,7 +619,28 @@ function transformEventDataToApiRequestData(sessionContext: SessionContext) {
   });
 }
 
-let sessionContextPromise: Promise<SessionContext> | null = null;
+async function toApiRequestDataWithSession(
+  eventData: QueuedEvent
+): Promise<AnalyticsApiRequestData> {
+  return transformEventDataToApiRequestData((await eventData.session) ?? {})(
+    eventData
+  );
+}
+
+function withExperimentPreview(
+  properties: TrackEventParams["properties"],
+  preview: ExperimentsContext["preview"] = {}
+) {
+  const active = Object.fromEntries(
+    Object.entries(preview).filter(([, value]) => typeof value === "boolean")
+  );
+  const result = { ...properties };
+  delete result.__b44_experiment_preview;
+  if (Object.keys(active).length > 0) {
+    result.__b44_experiment_preview = JSON.stringify(active);
+  }
+  return properties || Object.keys(result).length > 0 ? result : undefined;
+}
 
 /**
  * Clears the memoized analytics session context.
@@ -505,15 +652,19 @@ let sessionContextPromise: Promise<SessionContext> | null = null;
  *
  * @internal
  */
-export function resetAnalyticsSessionContext() {
-  analyticsSharedState.sessionContext = null;
-  sessionContextPromise = null;
+export function resetAnalyticsSessionContext(axiosClient?: AxiosInstance) {
+  const state =
+    (axiosClient && clientDeliveryStates.get(axiosClient)) ??
+    analyticsSharedState;
+  state.sessionContext = null;
+  state.sessionContextPromise = null;
 }
 
 async function getSessionContext(
-  userAuthModule: AuthModule
+  userAuthModule: AuthModule,
+  state: DeliveryState
 ): Promise<SessionContext> {
-  if (!analyticsSharedState.sessionContext) {
+  if (!state.sessionContext) {
     // With no token there is no identity to resolve: `me()` can only answer 401,
     // which the browser logs to the console before any handler here sees it. On
     // a public page that request is the sole reason an error appears, so skip
@@ -522,9 +673,9 @@ async function getSessionContext(
       return { user_id: null, session_id: getAnalyticsSessionId() };
     }
 
-    if (!sessionContextPromise) {
+    if (!state.sessionContextPromise) {
       const sessionId = getAnalyticsSessionId();
-      sessionContextPromise = userAuthModule
+      state.sessionContextPromise = userAuthModule
         .me()
         .then((user) => ({
           user_id: user.id,
@@ -535,7 +686,7 @@ async function getSessionContext(
           session_id: sessionId,
         }));
     }
-    const pending = sessionContextPromise;
+    const pending = state.sessionContextPromise;
     const context = await pending;
     // Publish only if this lookup is still the current one. A reset that lands
     // while the request is in flight nulls `sessionContextPromise`, and an
@@ -543,12 +694,12 @@ async function getSessionContext(
     // for the rest of the session. The awaited value is still returned: these
     // events were queued before the identity changed, so that is who they
     // belong to.
-    if (sessionContextPromise === pending) {
-      analyticsSharedState.sessionContext = context;
+    if (state.sessionContextPromise === pending) {
+      state.sessionContext = context;
     }
     return context;
   }
-  return analyticsSharedState.sessionContext;
+  return state.sessionContext;
 }
 
 export function getAnalyticsConfigFromUrlParams():
@@ -579,7 +730,13 @@ export function getAnalyticsConfigFromUrlParams():
 // When the id can't be persisted (React Native has no `localStorage`), keep
 // it stable for the process instead of minting a fresh one per call.
 function getFallbackSessionId(): string {
-  return (analyticsSharedState.fallbackSessionId ??= generateUuid());
+  return (analyticsSharedState.fallbackSessionId ??= createSessionId());
+}
+
+// The platform's experiments script stores this id on consent, so an id needed
+// while none is stored has to be the same one.
+function createSessionId(): string {
+  return getExperimentsRuntime()?.anonymousId || generateUuid();
 }
 
 export function getAnalyticsSessionId(): string {
@@ -592,7 +749,7 @@ export function getAnalyticsSessionId(): string {
     );
     if (!sessionId) {
       // An id used before consent was granted carries on, so it is stored now.
-      const newSessionId = analyticsSharedState.fallbackSessionId ?? generateUuid();
+      const newSessionId = analyticsSharedState.fallbackSessionId ?? createSessionId();
       localStorage.setItem(
         ANALYTICS_SESSION_ID_LOCAL_STORAGE_KEY,
         newSessionId

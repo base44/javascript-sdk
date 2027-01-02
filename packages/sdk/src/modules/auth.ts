@@ -3,6 +3,7 @@ import { AxiosInstance } from "axios";
 import { getAccessToken, removeAccessToken, saveAccessToken } from "../utils/auth-utils.js";
 import {
   AuthModuleOptions,
+  AuthState,
   AuthModule,
   User,
   VerifyOtpParams,
@@ -128,7 +129,9 @@ export function createAuthModule(
   // requests would leave the app rendering a stale identity after logout or a
   // session swap.
   let pendingMe: Promise<User> | null = null;
+  let identityGeneration = 0;
   const clearPendingMe = () => {
+    identityGeneration += 1;
     pendingMe = null;
   };
 
@@ -136,6 +139,13 @@ export function createAuthModule(
   // to the identity transitions below (`setToken`, `logout`) instead of to the
   // header a caller may have set on the instance directly.
   let hasAccessToken = Boolean(options.token);
+  const notifyAuthState = (state: AuthState) => {
+    try {
+      options.onAuthStateChange?.(state);
+    } catch {
+      // Optional observers must not interrupt authentication or logout redirects.
+    }
+  };
 
   return {
     hasToken() {
@@ -144,13 +154,30 @@ export function createAuthModule(
 
     // Get current user information
     async me() {
+      const generation = identityGeneration;
       const sentAuthorization = axios.defaults.headers.common["Authorization"];
       const request: Promise<User> =
         pendingMe ??
         axios
           .get<any, User>(`/apps/${appId}/entities/User/me`)
+          .then((user) => {
+            if (generation === identityGeneration) {
+              notifyAuthState(
+                user?.id
+                  ? { status: "authenticated", userId: user.id }
+                  : { status: "anonymous" }
+              );
+            }
+            return user;
+          })
           .catch((error) => {
             clearTokenOnRejection(error, sentAuthorization);
+            if (generation === identityGeneration) {
+              const status = error?.status ?? error?.response?.status;
+              notifyAuthState({
+                status: status === 401 || status === 403 ? "anonymous" : "error",
+              });
+            }
             throw error;
           })
           .finally(() => {
@@ -228,8 +255,9 @@ export function createAuthModule(
       // Drop identity resolved under the previous session: a `me()` already in
       // flight would otherwise resolve into callers that run after the logout.
       clearPendingMe();
-      resetAnalyticsSessionContext();
+      resetAnalyticsSessionContext(axios);
       hasAccessToken = false;
+      notifyAuthState({ status: "anonymous" });
 
       // Only do the rest if in a browser environment
       if (typeof window !== "undefined") {
@@ -248,10 +276,13 @@ export function createAuthModule(
     setToken(token: string, saveToStorage = true) {
       if (!token) return;
 
+      const sameToken =
+        hasAccessToken &&
+        axios.defaults.headers.common["Authorization"] === `Bearer ${token}`;
       // Same reasoning as in `logout`: the identity changes here, so anything
       // resolved for the previous one must not be handed to later callers.
-      clearPendingMe();
-      resetAnalyticsSessionContext();
+      if (!sameToken) clearPendingMe();
+      resetAnalyticsSessionContext(axios);
       hasAccessToken = true;
 
       // handle token change for axios clients
@@ -259,6 +290,7 @@ export function createAuthModule(
       functionsAxiosClient.defaults.headers.common[
         "Authorization"
       ] = `Bearer ${token}`;
+      if (!sameToken) notifyAuthState({ status: "pending" });
 
       if (saveToStorage) saveAccessToken(token, {});
     },
@@ -283,6 +315,7 @@ export function createAuthModule(
 
         if (access_token) {
           this.setToken(access_token);
+          if (typeof user?.id === "string") notifyAuthState({ status: "authenticated", userId: user.id });
         }
 
         return {

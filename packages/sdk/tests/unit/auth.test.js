@@ -246,6 +246,48 @@ describe('Auth Module', () => {
 
       expect(analyticsState.sessionContext).toBeNull();
     });
+
+    test('setToken() attributes subsequent browser analytics to the new user', async () => {
+      vi.stubGlobal('window', {
+        location: { origin: appBaseUrl, pathname: '/', search: '' },
+        localStorage: { getItem: () => null },
+        addEventListener: vi.fn(), removeEventListener: vi.fn(),
+      });
+      const analyticsState = getSharedInstance('analytics', () => ({}));
+      const wasInitialized = analyticsState.wasInitializationTracked;
+      analyticsState.wasInitializationTracked = true;
+      let browserClient;
+      try {
+        browserClient = createClient({ serverUrl, appId, appBaseUrl });
+        scope.get(`/api/apps/${appId}/entities/User/me`)
+          .matchHeader('authorization', 'Bearer old-access-token')
+          .reply(200, { id: 'old-user' });
+        scope.post(`/api/apps/${appId}/analytics/track/batch`, (body) =>
+          body.events.length === 1 && body.events[0].event_name === 'before_login' && body.events[0].user_id === 'old-user')
+          .matchHeader('authorization', 'Bearer old-access-token')
+          .reply(200, { accepted: 1 });
+        browserClient.auth.setToken('old-access-token', false);
+        browserClient.analytics.track({ eventName: 'before_login' });
+        await browserClient.experiments.flush();
+
+        scope.get(`/api/apps/${appId}/entities/User/me`)
+          .matchHeader('authorization', 'Bearer new-access-token')
+          .reply(200, { id: 'new-user' });
+        scope.post(`/api/apps/${appId}/analytics/track/batch`, (body) =>
+          body.events.length === 1 && body.events[0].event_name === 'after_login' && body.events[0].user_id === 'new-user')
+          .matchHeader('authorization', 'Bearer new-access-token')
+          .reply(200, { accepted: 1 });
+        browserClient.auth.setToken('new-access-token', false);
+        browserClient.analytics.track({ eventName: 'after_login' });
+        await browserClient.experiments.flush();
+
+        expect(scope.isDone()).toBe(true);
+      } finally {
+        browserClient?.cleanup();
+        analyticsState.wasInitializationTracked = wasInitialized;
+        vi.unstubAllGlobals();
+      }
+    });
   });
 
   describe('updateMe()', () => {
@@ -1042,4 +1084,4 @@ describe('Auth Module', () => {
       global.window = originalWindow;
     });
   });
-}); 
+});
