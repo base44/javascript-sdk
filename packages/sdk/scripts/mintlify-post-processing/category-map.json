@@ -1,5 +1,11 @@
 {
   "functions": "Client",
   "interfaces": "Modules",
-  "type-aliases": "Modules"
+  "type-aliases": "Modules",
+  "variables": "Modules",
+  "functions/withIap": "In-app purchases",
+  "functions/createAppleProductCatalog": "In-app purchases",
+  "functions/appAccountTokenFor": "In-app purchases",
+  "functions/createApplePurchaseVerifier": "In-app purchases",
+  "functions/createAppleSubscriptionService": "In-app purchases"
 }

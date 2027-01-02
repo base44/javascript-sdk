@@ -131,9 +131,11 @@ function updateDocsJson(repoDir, sdkFiles) {
     const p = (kind, file) => `${prefix}${basePath}/${kind}/${file}`;
 
     // Groups follow the category map's key order. A key that names one page, such as
-    // "functions/useChat", moves that page out of its kind's group into its own.
+    // "functions/useChat", moves that page out of its kind's group into its own. A group made only
+    // of such pages keeps them in the category map's order, so the map can put the main page first.
     const pageGroups = Object.entries(categoryMap).filter(([key]) => key.includes("/"));
     const movedPages = new Set(pageGroups.map(([key]) => key));
+    const kindGroups = new Set();
     for (const [kind, group] of Object.entries(categoryMap)) {
       if (kind.includes("/")) {
         const [pageKind, file] = kind.split("/");
@@ -141,7 +143,10 @@ function updateDocsJson(repoDir, sdkFiles) {
         continue;
       }
       const files = (sdkFiles[kind] ?? []).filter((f) => !movedPages.has(`${kind}/${f}`));
-      if (files.length > 0) addToGroup(group, files.map((f) => p(kind, f)));
+      if (files.length > 0) {
+        addToGroup(group, files.map((f) => p(kind, f)));
+        kindGroups.add(group);
+      }
     }
 
     return Array.from(groupMap.entries()).map(([group, pages]) => ({
@@ -152,7 +157,9 @@ function updateDocsJson(repoDir, sdkFiles) {
       // "i" < "t"), instead of interleaving both kinds alphabetically by
       // module name. Keep in sync with the same fix in
       // file-processing/file-processing.js's generateDocsJson.
-      pages: pages.sort((a, b) => a.split("/").pop().localeCompare(b.split("/").pop())),
+      pages: kindGroups.has(group)
+        ? pages.sort((a, b) => a.split("/").pop().localeCompare(b.split("/").pop()))
+        : pages,
     }));
   };
 
@@ -213,14 +220,14 @@ function updateDocsJson(repoDir, sdkFiles) {
       }
       if (!existing) continue;
 
-      // Preserve existing subgroup labels (translated per locale) by position.
-      // Falls back to the English category-map label when no existing subgroup
-      // sits at that index (e.g. a locale that gains a new subgroup).
+      // Preserve existing subgroup labels (translated per locale). A subgroup keeps the label
+      // of the existing subgroup that already holds one of its pages, so a new subgroup
+      // added between others doesn't take a neighbor's label. A subgroup with no pages
+      // there yet falls back to the English category-map label.
       const existingSubgroups = Array.isArray(existing.pages) ? existing.pages : [];
-      const localizedPages = sdkReferencePages.map((g, i) => ({
-        ...g,
-        group: existingSubgroups[i]?.group ?? g.group,
-      }));
+      const labelFor = (g) =>
+        existingSubgroups.find((s) => (s.pages ?? []).some((page) => g.pages.includes(page)))?.group ?? g.group;
+      const localizedPages = sdkReferencePages.map((g) => ({ ...g, group: labelFor(g) }));
 
       existing.icon = existing.icon ?? "brackets-curly";
       existing.expanded = true;

@@ -47,5 +47,23 @@
     "type-aliases/PaymentsErrorCode",
     "type-aliases/PurchaseStatus",
     "type-aliases/PaymentsRecurringFrequency"
+  ],
+  "functions/createAppleProductCatalog": [
+    "interfaces/AppleProductCatalog"
+  ],
+  "functions/createAppleSubscriptionService": [
+    "interfaces/AppleSubscriptionService"
+  ],
+  "functions/withIap": [
+    "variables/APPLE_PURCHASE_SCHEMAS",
+    "type-aliases/AppleProduct",
+    "interfaces/AppleConsumableProduct",
+    "interfaces/AppleNonConsumableProduct",
+    "interfaces/AppleSubscriptionProduct"
+  ],
+  "interfaces/IapModule": [
+    "type-aliases/AppleSubscriptionAccess",
+    "interfaces/AppleActiveSubscriptionAccess",
+    "interfaces/AppleInactiveSubscriptionAccess"
   ]
 }

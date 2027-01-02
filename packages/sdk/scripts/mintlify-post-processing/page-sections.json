@@ -4,7 +4,9 @@
     "ActorConnectable": "Session methods",
     "Connection": "Connection methods",
     "ActorSubscription": "Subscription methods",
-    "ServiceRolePaymentsModule": "Service role methods"
+    "ServiceRolePaymentsModule": "Service role methods",
+    "AppleProductCatalog": "Catalog methods",
+    "AppleSubscriptionService": "Service methods"
   },
   "typeDefinitionGroups": [
     [
@@ -40,6 +42,34 @@
       "types": [
         "PaymentsErrorCode"
       ]
+    },
+    [
+      "AppleProduct",
+      "AppleConsumableProduct",
+      "AppleNonConsumableProduct",
+      "AppleSubscriptionProduct"
+    ],
+    [
+      "AppleSubscriptionAccess",
+      "AppleActiveSubscriptionAccess",
+      "AppleInactiveSubscriptionAccess"
+    ],
+    {
+      "title": "Purchase entities",
+      "types": [
+        "APPLE_PURCHASE_SCHEMAS"
+      ]
     }
+  ],
+  "typesExpandedOnlyOn": {
+    "Base44Client": [
+      "functions/createClient",
+      "functions/createClientFromRequest"
+    ]
+  },
+  "flattenedTypes": [
+    "AppleAppIdentity",
+    "ApplePurchaseConfig",
+    "AppleSubscriptionConfig"
   ]
 }

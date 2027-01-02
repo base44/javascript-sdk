@@ -372,6 +372,66 @@ function enrichTypeNameWithGenerics(typeName, returnTypeFromSignature) {
   return typeName;
 }
 
+/**
+ * A Returns section whose value is itself a function, such as a verifier or a request handler.
+ * TypeDoc writes the function's call signature with its own Parameters and Returns headings, which
+ * would otherwise read as two properties of the return value. Render them as the returned
+ * function's parameters and result instead, with each type's properties inlined.
+ */
+function renderReturnedFunction(sectionLines, methodName, page, context, linkedTypeNames, writeLinkedTypesFile) {
+  const callLine = sectionLines.findIndex((line) => /^>\s*\(/.test(line));
+  if (callLine === -1 || !page?.model) return null;
+  const owner = page.model.signatures?.length
+    ? page.model
+    : page.model.children?.find((child) => child.name === methodName);
+  const inner = owner?.signatures?.[0]?.type?.declaration?.signatures?.[0];
+  if (!inner) return null;
+
+  const typeLabel = (type) => {
+    if (!type) return "any";
+    if (type.type === "reference") {
+      const args = type.typeArguments?.map(typeLabel).join(", ");
+      return args ? `${type.name}<${args}>` : type.name;
+    }
+    if (type.type === "intrinsic") return type.name;
+    if (type.type === "array") return `${typeLabel(type.elementType)}[]`;
+    if (type.type === "union") return type.types.map(typeLabel).join(" | ");
+    return type.name || "object";
+  };
+  const propertiesOf = (type) =>
+    type?.type === "reference" ? extractPropertiesFromLinkedType({ typeName: type.name, typePath: type.name }, context) : [];
+  const summary = (reflection) => (reflection?.comment?.summary ?? []).map((part) => part.text).join("").trim();
+
+  const parameters = (inner.parameters ?? []).map((parameter) => {
+    const required = parameter.flags?.isOptional ? "" : " required";
+    const properties = propertiesOf(parameter.type);
+    const nested = properties.length
+      ? `\n<Accordion title="Properties">\n\n${buildResponseFieldsSection(properties, linkedTypeNames, writeLinkedTypesFile)
+          .replace(/<(\/?)ResponseField name=/g, "<$1ParamField body=").replace(/<\/ResponseField>/g, "</ParamField>")}\n</Accordion>\n`
+      : "";
+    // A parameter of a function type has no comment of its own, so its type's comment describes it.
+    const description = summary(parameter) ||
+      (parameter.type?.type === "reference" ? getLinkedTypeDescription({ typeName: parameter.type.name }, context) : "");
+    return `<ParamField body="${escapeAttribute(parameter.name)}" type="${escapeAttribute(typeLabel(parameter.type))}"${required}>\n\n${description}\n\n</ParamField>\n${nested}`;
+  });
+
+  // A promise resolves to its first type argument, whose properties are the result's.
+  const resolved = inner.type?.type === "reference" && inner.type.name === "Promise" ? inner.type.typeArguments?.[0] : inner.type;
+  const resultProperties = propertiesOf(resolved);
+  // A function with nothing to show, such as an unsubscribe callback, keeps its plain signature.
+  if (!inner.parameters?.length && resultProperties.length === 0) return null;
+  const result = [`\`${typeLabel(inner.type)}\``, ""];
+  if (resultProperties.length) {
+    result.push(buildResponseFieldsSection(resultProperties, linkedTypeNames, writeLinkedTypesFile).trimEnd());
+  }
+
+  const lead = sectionLines.slice(0, callLine).join("\n").trim();
+  const output = ["", lead, "", sectionLines[callLine].trim(), ""];
+  if (parameters.length) output.push(`<Accordion title="Function parameters">\n\n${parameters.join("\n")}\n</Accordion>`, "");
+  output.push(`<Accordion title="Function returns">\n\n${result.join("\n").trim()}\n\n</Accordion>`, "");
+  return output.filter((line, index, all) => !(line === "" && all[index - 1] === ""));
+}
+
 function rewriteReturnSections(content, options) {
   const {
     heading,
@@ -464,6 +524,12 @@ function rewriteReturnSections(content, options) {
           sigLineIdx >= 0 ? linkedTypeMap.get(sigLineIdx) : null;
         const context =
           app && page ? { app, page, currentPagePath: page.url } : null;
+
+        const returnedFunction = renderReturnedFunction(sectionLines, null, page, context, linkedTypeNames, writeLinkedTypesFile);
+        if (returnedFunction) {
+          result.push(...returnedFunction);
+          continue;
+        }
 
         // Get the type name for display - prefer linkedTypeInfo.typeName, fallback to returnTypeFromSignature
         const returnTypeName =
@@ -566,6 +632,14 @@ function rewriteReturnSections(content, options) {
         sigLineIdx >= 0 ? signatureMap.get(sigLineIdx) : null;
       const linkedTypeInfo =
         sigLineIdx >= 0 ? linkedTypeMap.get(sigLineIdx) : null;
+
+      const methodName = sigLineIdx >= 0 ? lines[sigLineIdx].match(/^>\s*\*\*(\w+)\*\*/)?.[1] : null;
+      const returnedFunction = renderReturnedFunction(
+        sectionLines, methodName, page, { app, page, currentPagePath: page.url }, linkedTypeNames, writeLinkedTypesFile);
+      if (returnedFunction) {
+        result.push(...returnedFunction);
+        continue;
+      }
 
       // Get the type name for display - prefer linkedTypeInfo.typeName, fallback to returnTypeFromSignature
       const returnTypeName =

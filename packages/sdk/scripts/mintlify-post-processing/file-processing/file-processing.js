@@ -312,9 +312,10 @@ function scanDocsContent() {
     interfaces: [],
     classes: [],
     typeAliases: [],
+    variables: [],
   };
 
-  const sections = ["functions", "interfaces", "classes", "type-aliases"];
+  const sections = ["functions", "interfaces", "classes", "type-aliases", "variables"];
 
   for (const section of sections) {
     const sectionDir = path.join(CONTENT_DIR, section);
@@ -405,6 +406,20 @@ function generateDocsJson(docsContent) {
         expanded: true,
         pages: docsContent.typeAliases,
       });
+    }
+  }
+
+  // Constants, such as APPLE_PURCHASE_SCHEMAS, join their category map group like type aliases.
+  if (docsContent.variables.length > 0 && categoryMap.variables) {
+    const groupName = getGroupName("variables", categoryMap);
+    const existingGroup = groups.find((g) => g.group === groupName);
+    if (existingGroup) {
+      existingGroup.pages.push(...docsContent.variables);
+      existingGroup.pages.sort((a, b) =>
+        a.split("/").pop().localeCompare(b.split("/").pop())
+      );
+    } else {
+      groups.push({ group: groupName, expanded: true, pages: docsContent.variables });
     }
   }
 
@@ -818,7 +833,7 @@ function linkMergedTypesInPage(content, typeNames) {
     // A renamed module's links already use its slug, such as `service-role-payments`.
     const rename = getModuleRename(typeName);
     const linkRegex = new RegExp(
-      `\\]\\((?:\\.\\./(?:interfaces|type-aliases|classes|functions)/)?(?:${typeName}${rename ? `|${rename}` : ""})(?:\\.mdx|\\.md)?(#[\\w-]*)?\\)`,
+      `\\]\\((?:\\.\\./(?:interfaces|type-aliases|classes|functions|variables)/)?(?:${typeName}${rename ? `|${rename}` : ""})(?:\\.mdx|\\.md)?(#[\\w-]*)?\\)`,
       "g"
     );
     content = content.replace(
@@ -1517,7 +1532,9 @@ function groupIntroSections(content) {
   
   // Find the first main section heading (Methods, EntityHandler, Properties, etc.)
   // These mark the end of intro/overview sections
-  const mainSectionNames = ["Methods", "Properties", "Type Definitions", ...Object.keys(TYPES_WITH_OWN_METHODS)];
+  // The first type of a type definition group starts its section, so it ends the intro too.
+  const groupStarts = TYPE_DEFINITION_GROUPS.map((group) => (Array.isArray(group) ? group : group.types)[0]);
+  const mainSectionNames = ["Methods", "Properties", "Type Definitions", ...Object.keys(TYPES_WITH_OWN_METHODS), ...groupStarts];
   let mainSectionIndex = -1;
   
   for (let i = insertIndex; i < lines.length; i++) {
@@ -2306,27 +2323,43 @@ function parseStringUnion(content, typeName) {
 }
 
 /**
- * A field whose type is the union, with the union's comment after the field's own description. The
- * type label keeps the union's name, for the import. A comment that doesn't name every value in
- * backticks gets a line that lists them.
+ * The type labels that carry a string union's values, and how a field with that label names them:
+ * the union itself, or a list or a map of it.
+ */
+function stringUnionTypeForms(typeName) {
+  return [
+    { pattern: `${typeName}|\\[${typeName}\\]\\([^)]*\\)`, lead: "It's" },
+    { pattern: `(?:readonly )?${typeName}\\[\\]|(?:Readonly)?Array<${typeName}>`, lead: "Each item is" },
+    { pattern: `(?:Readonly<|Partial<)?Record<string, ${typeName}>>?`, lead: "Each value is" },
+  ];
+}
+
+/**
+ * A field whose type is the union, or a list or map of it, with the union's comment after the
+ * field's own description. The type label keeps the union's name, for the import. A comment that
+ * doesn't name every value in backticks gets a line that lists them.
  */
 function inlineStringUnions(content, unions) {
   let modified = false;
   for (const [typeName, { values, details }] of unions) {
-    const field = new RegExp(
-      `(<(ResponseField|ParamField) [^>]*type=")(?:${typeName}|\\[${typeName}\\]\\([^)]*\\))("[^>]*>)([\\s\\S]*?)\\n*(</\\2>)`,
-      "g"
-    );
-    content = content.replace(field, (_match, open, _tag, attributes, description, close) => {
-      modified = true;
-      const namesEvery = values.every((value) => new RegExp(`\`'?${value}'?\``).test(details));
-      const quoted = values.map((value) => `\`'${value}'\``);
-      const valueLine = namesEvery
-        ? ""
-        : `It's ${quoted.length > 2 ? `${quoted.slice(0, -1).join(", ")}, or ${quoted.at(-1)}` : quoted.join(" or ")}.`;
-      const added = [details, valueLine].filter(Boolean).join("\n\n");
-      return `${open}${typeName}${attributes}\n\n${[description.trim(), added].filter(Boolean).join("\n\n")}\n\n${close}`;
-    });
+    for (const { pattern, lead } of stringUnionTypeForms(typeName)) {
+      const field = new RegExp(
+        `(<(ResponseField|ParamField) [^>]*type=")(${pattern})("[^>]*>)([\\s\\S]*?)\\n*(</\\2>)`,
+        "g"
+      );
+      content = content.replace(field, (_match, open, _tag, label, attributes, description, close) => {
+        modified = true;
+        const namesEvery = values.every((value) => new RegExp(`\`'?${value}'?\``).test(details));
+        const quoted = values.map((value) => `\`'${value}'\``);
+        const valueLine = namesEvery
+          ? ""
+          : `${lead} ${quoted.length > 2 ? `${quoted.slice(0, -1).join(", ")}, or ${quoted.at(-1)}` : quoted.join(" or ")}.`;
+        const added = [details, valueLine].filter(Boolean).join("\n\n");
+        // A link to the union's removed page becomes its plain name.
+        const type = label.replace(/^\[([^\]]+)\]\([^)]*\)$/, "$1");
+        return `${open}${type}${attributes}\n\n${[description.trim(), added].filter(Boolean).join("\n\n")}\n\n${close}`;
+      });
+    }
   }
   return { content, modified };
 }
@@ -2356,8 +2389,9 @@ function collectInlinedStringUnions(contentDir) {
         const content = fs.readFileSync(entryPath, "utf-8");
         for (const typeName of unions.keys()) {
           // A field's type attribute, or a property's signature line before it becomes a field.
+          const forms = stringUnionTypeForms(typeName).map(({ pattern }) => pattern).join("|");
           const usage = new RegExp(
-            `type="${typeName}"|^> \\*\\*[\\w$]+\\*\\*\\??: (?:\\[\`?${typeName}\`?\\]\\([^)]*\\)|\`${typeName}\`)\\s*$`,
+            `type="(?:${forms})"|^> \\*\\*[\\w$]+\\*\\*\\??: (?:\\[\`?${typeName}\`?\\]\\([^)]*\\)|\`${typeName}\`)\\s*$`,
             "m"
           );
           if (usage.test(content)) used.add(typeName);
@@ -2422,7 +2456,7 @@ function deleteTypesAfterProcessing(docsDir) {
   }
 
   const contentDir = path.join(docsDir, "content");
-  const sections = ["functions", "interfaces", "classes", "type-aliases"];
+  const sections = ["functions", "interfaces", "classes", "type-aliases", "variables"];
 
   for (const section of sections) {
     const sectionDir = path.join(contentDir, section);
@@ -2882,14 +2916,30 @@ function groupIntroTypes(content, groups = TYPE_DEFINITION_GROUPS) {
   return content;
 }
 
+/**
+ * In a grouped type's signature, such as `AppleProduct = AppleConsumableProduct | ...`, a type
+ * that has its own heading on the page links to it.
+ */
+function linkGroupedTypeSignatures(content) {
+  const headings = new Set([...content.matchAll(/^#{2,4} (\w+)$/gm)].map((m) => m[1]));
+  for (const group of TYPE_DEFINITION_GROUPS) {
+    for (const typeName of Array.isArray(group) ? group : group.types) {
+      if (!headings.has(typeName)) continue;
+      content = content.replace(new RegExp(`^> \\*\\*${typeName}\\*\\* = .*$`, "m"), (signature) =>
+        signature.replace(/(?<!\[)`(\w+)`/g, (code, name) =>
+          (headings.has(name) && name !== typeName ? `[\`${name}\`](#${name.toLowerCase()})` : code)));
+    }
+  }
+  return content;
+}
+
 function applyInlineTypesAndGroupIntros(dir) {
-  if (INLINE_TYPES.length === 0 && !TYPE_DEFINITION_GROUPS.some((group) => !Array.isArray(group) && group.intro)) return;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const entryPath = path.join(dir, entry.name);
     if (entry.isDirectory()) applyInlineTypesAndGroupIntros(entryPath);
     else if (entry.name.endsWith(".mdx")) {
       const content = fs.readFileSync(entryPath, "utf-8");
-      const converted = groupIntroTypes(inlineTypesIntoFields(content));
+      const converted = linkGroupedTypeSignatures(groupIntroTypes(inlineTypesIntoFields(content)));
       if (converted !== content) fs.writeFileSync(entryPath, converted, "utf-8");
     }
   }
