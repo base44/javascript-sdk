@@ -127,6 +127,16 @@ describe("browser experiments", () => {
     expect((await retry).flags.checkout).toBe(true);
   });
 
+  test("a failed refresh keeps the flags of the identity already known", async () => {
+    const b = setup(true);
+    const ready = b.module.ready();
+    b.settle(0, { status: "authenticated", userId: "user-1" });
+    await ready;
+    b.onAuthStateChange({ status: "error" });
+    expect(b.module.getSnapshot()).toEqual({ flags: { checkout: true }, isLoading: false });
+    expect(b.runtime.userId).toBe("user-1");
+  });
+
   test("invalid authentication resolves to visitor flags instead of user enrollment", async () => {
     const b = setup(true);
     const ready = b.module.ready();

@@ -109,6 +109,8 @@ export function createExperimentsModule({
 
   function onAuthStateChange(next: AuthState) {
     if (disposed) return;
+    const isResolved = state?.status === "authenticated" || state?.status === "anonymous";
+    if (next.status === "error" && isResolved) return;
     state = next;
     if (!active) return;
     if (!context) runtime = getExperimentsRuntime(appId);
